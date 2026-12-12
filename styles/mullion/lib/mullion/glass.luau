@@ -591,13 +591,14 @@ end
 
 -- A macOS 27 menu's own background: the frosted system blur menus use
 -- (OmniWM draws a "popover" root as NSVisualEffectView behind the window),
--- not the clearer Liquid Glass of the popovers, lifted to the kit's lighter
--- grey by its fill, with the kit's 40% #666666
+-- not the clearer Liquid Glass of the popovers. In dark mode a 7% white
+-- lift brings it to the native menu's grey (#42-#46 over a dark desktop,
+-- measured beside a real menu) while the colour behind still shows through;
+-- the kit's #5A5A5A 50% fill made it opaque and too light. The kit's 40% #666666
 -- inner rim (15% light) and 12 pt corners. Menus fade in in place, without
 -- the popovers' slide.
 local MENU_RIM = table.freeze({ light = "#66666626", dark = "#66666666" })
--- The kit's menu fill over that blur: dark #5A5A5A 50%, light #E6E6E6 55%.
-local MENU_TINT = table.freeze({ light = "#E6E6E68C", dark = "#5A5A5A80" })
+local MENU_LIFT = table.freeze({ light = "#FFFFFF00", dark = "#FFFFFF12" })
 local MENU_ENTER = table.freeze({ opacity = 0, curve = "fastEffects" })
 
 function glass.menuPanel(ctx: Context, props: any)
@@ -606,7 +607,7 @@ function glass.menuPanel(ctx: Context, props: any)
     props.center = false
     props.radius = glass.MENU.radius
     props.material = "popover"
-    props.fill = tint(ctx, MENU_TINT)
+    props.fill = tint(ctx, MENU_LIFT)
     props.border = tint(ctx, MENU_RIM)
     props.borderWidth = 0.5
     props.open = 0.12
