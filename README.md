@@ -36,14 +36,14 @@ The style lives in `styles/mullion/`; only that folder is installed. The optiona
 
 `flex/mullion-airpods/` is an OmniFlex recipe, listed in Community on its own: it puts AirPods noise control in the sound panel (see [docs/noise-control.md](docs/noise-control.md)). Raise its `version` in `package.luau` to publish a change.
 
-The tools `make check` and `make test` use (luau, luau-lsp, shellcheck, actionlint) are pinned in `mise.toml`, with checksums in `mise.lock`; `mise install` sets them up. The Makefile calls them by name, so run it through mise, or activate mise in your shell first:
+The tools `make check` and `make test` use (luau, luau-lsp, shellcheck, actionlint, swiftlint) are pinned in `mise.toml`, with checksums in `mise.lock`; `mise install` sets them up. The Makefile calls them by name, so run it through mise, or activate mise in your shell first:
 
 ```sh
 mise exec -- make check test
 ```
 
 ```sh
-make check      # type-check the style, OmniWM's widgets against the libs it replaces, and the Luau tests; strings, Swift helper build, lint
+make check      # type-check the style, OmniWM's widgets against the libs it replaces, and the Luau tests; the Flex recipe, Swift helper build, lint
 make test       # unit tests: all of tests/ (zsh and Luau, needs luau) plus swift test for the helper
 make install    # check and test, back up the installed copy, then update ~/.config/omniwm/shell/mullion in place
 make uninstall  # switch to the default style if this one is in use, then move it to ~/.config/omniwm/shell/.backups/make-mullion-<date>

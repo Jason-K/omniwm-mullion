@@ -54,14 +54,14 @@ jobs:
           cp omniwm/Sources/OmniWM/Resources/omniwm.d.luau "$RUNNER_TEMP/shell/"
           cp -R omniwm/Sources/OmniWM/ShellDefault "$RUNNER_TEMP/shell/default"
           echo "OMNIWM_SHELL=$RUNNER_TEMP/shell" >> "$GITHUB_ENV"
-      # luau, luau-lsp, shellcheck, actionlint and swiftlint, pinned in
-      # mise.toml.
+      # luau, luau-lsp, shellcheck and actionlint, pinned in mise.toml.
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: 2026.12.4
-      - run: actionlint
+          install_args: luau github:JohnnyMorganz/luau-lsp shellcheck actionlint
       # Locally a missing tool only skips its check; here every check must run.
-      # mullion-helper's Swift is checked once, in the swift job.
+      # mullion-helper's Swift is checked once, in the swift job, swiftlint
+      # included (make lint-swift).
       - name: Check and test
         shell: bash
         run: |
@@ -82,10 +82,17 @@ jobs:
     timeout-minutes: 15
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      # Install only the versions and checksums recorded in mise.lock.
+      MISE_LOCKED: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      # swiftlint, pinned in mise.toml; the job needs no other tool from it.
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.4
+          install_args: swiftlint
       # mullion-helper needs Swift 6.2 or later. Its version is part of the
       # cache key, so a new Xcode on the runner starts from a clean build.
       - name: Swift version
@@ -107,8 +114,8 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          make check-swift test-swift 2>&1 | tee "$RUNNER_TEMP/check.log"
+          make lint-swift check-swift test-swift 2>&1 | tee "$RUNNER_TEMP/check.log"
           if grep -E 'skipped' "$RUNNER_TEMP/check.log"; then
-            echo "::error::The Swift checks were skipped: the Command Line Tools are missing"
+            echo "::error::A Swift check was skipped: swiftlint or the Command Line Tools are missing"
             exit 1
           fi
