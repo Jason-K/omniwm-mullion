@@ -41,10 +41,15 @@ CTL=$WORK/omniwmctl
 : >|$PUBLISHED
 
 # pods-control stand-in: records its arguments and answers like the tool.
+# Conversation Awareness fails while $CA_FAILS is there.
 CALLS=$WORK/calls
+CA_FAILS=$WORK/ca-fails
 PODS=$WORK/pods-control
 print -r -- '#!/bin/sh
 printf "%s\n" "$*" >> '${(qq)CALLS}'
+case "$*" in
+    *"conversation-awareness get"*) [ -e '${(qq)CA_FAILS}' ] && { echo "{\"result\":\"error\",\"error\":\"timeout\"}"; exit 0; } ;;
+esac
 case "$*" in
     *"listening-mode list"*) echo "{\"result\":\"ok\",\"device\":\"Pods\",\"listeningMode\":\"adaptive\",\"supportedListeningModes\":[\"off\",\"adaptive\"]}" ;;
     *"conversation-awareness get"*) echo "{\"result\":\"ok\",\"device\":\"Pods\",\"conversationAwareness\":\"off\"}" ;;
@@ -107,9 +112,31 @@ refresh >/dev/null
 wait
 collect_jobs >/dev/null
 check "awareness: read for another reading" "$(grep -c 'conversation-awareness get' $CALLS)" "1"
+# A failed read leaves no value to keep: the next reading reads it again.
+: >|$CA_FAILS
+airpods_base='{"device":"Other"}'
+next_airpods=0
+refresh >/dev/null
+wait
+collect_jobs >/dev/null
+check "awareness: failed" "$airpods_ca" ""
+rm -f $CA_FAILS
+: >|$CALLS
+next_airpods=0
+refresh >/dev/null
+wait
+collect_jobs >/dev/null
+check "awareness: read after a failure" "$(grep -c 'conversation-awareness get' $CALLS)" "1"
+check "awareness: value after a failure" "$airpods_ca" "off"
 # No pair: the saved one goes.
 airpods_apply '{"device":null,"mode":null,"modes":[],"error":"no-device"}' >/dev/null
 check "device file gone" "$([[ -e $AIRPODS_DEVICE_FILE ]] && print kept || print gone)" "gone"
+# A pair file an earlier run left goes on a first reading without a pair.
+mkdir -p ${AIRPODS_DEVICE_FILE:h}
+print -rn -- Old >|$AIRPODS_DEVICE_FILE
+zsh -c 'source "$1"; CTL=$2; airpods_apply "{\"device\":null,\"mode\":null,\"modes\":[],\"error\":\"no-device\"}"' \
+    zsh $ROOT/styles/mullion/widgets/helper/provider.zsh $WORK/omniwmctl >/dev/null
+check "leftover device file gone" "$([[ -e $AIRPODS_DEVICE_FILE ]] && print kept || print gone)" "gone"
 : >|$CALLS
 action airpods-refresh '{"device":"Pods"}' >/dev/null
 wait
@@ -143,10 +170,12 @@ check "other action reads AirPods" "$(grep -c '"state","mode"' $WORK/collected)"
 airpods_enabled=
 : >|$CALLS
 check "off: action" "$(action airpods-refresh '{}' | $JQ -c '.[2:]')" '[false,"Noise control is turned off"]'
+check "off: device file there before" "$([[ -e $AIRPODS_DEVICE_FILE ]] && print kept || print gone)" "kept"
 next_airpods=0
 refresh >/dev/null
 wait
 check "off: not run" "$(wc -l <$CALLS | tr -d ' ')" "0"
+check "off: device file gone" "$([[ -e $AIRPODS_DEVICE_FILE ]] && print kept || print gone)" "gone"
 check "off by option" "$(OMNIWM_PROVIDER_OPTIONS='{"noiseControl":false}' zsh -c 'source "$1"; print -r -- ${airpods_enabled:-off}' zsh $ROOT/styles/mullion/widgets/helper/provider.zsh)" "off"
 airpods_enabled=1
 
@@ -157,6 +186,12 @@ airpods_apply '{"error":"not-installed"}' >/dev/null
 check "missing poll" "$(( next_airpods - SECONDS > AIRPODS_IDLE_POLL ))" "1"
 airpods_apply 'nonsense' >/dev/null
 check "bad reading ignored" "$airpods_state" '{"error":"not-installed"}'
+
+# Stopping removes the pair file.
+airpods_save_device Pods
+check "stop: device file there before" "$(cat $AIRPODS_DEVICE_FILE)" "Pods"
+( stop ) >/dev/null
+check "stop: device file gone" "$([[ -e $AIRPODS_DEVICE_FILE ]] && print kept || print gone)" "gone"
 
 # A missing tool and bad output each still give one JSON object.
 find_pods() { PODS= }

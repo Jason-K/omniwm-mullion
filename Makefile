@@ -64,7 +64,8 @@ lint-swift:
 # Unit tests: every tests/*.test.zsh (the helper provider: its loop and
 # stopping, call links, the statusBar parser, the Calendar query, meeting
 # alerts, device readings, the menu bar, shortcut hints and Dim Inactive
-# Windows readings, background reads, timeouts, and its AirPods actions),
+# Windows readings, background reads, timeouts, and its AirPods actions;
+# the Flex recipe's pods-control wrapper),
 # every tests/*.test.luau (the Luau libraries: call links, the agenda,
 # gauges, the media and weather panels, shell values, batteries, menu bar
 # tiles, slider drags, the scroll HUD and scroll steps, Wi-Fi levels and

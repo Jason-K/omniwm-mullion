@@ -719,12 +719,12 @@ airpods_read() {
     [[ -n $out ]] || out='{"device":null,"mode":null,"modes":[],"error":"bad-output"}'
     # Conversation Awareness ("on" or "off") for the sound panel, left out
     # when the AirPods do not report it. Read when airpods_start asked for
-    # it or the mode reading changed; otherwise the last value is kept. This
-    # runs in a background job, so it sees those as they were when the job
-    # started.
+    # it, the mode reading changed or there is no value to keep (the last
+    # read failed); otherwise the last value is kept. This runs in a
+    # background job, so it sees those as they were when the job started.
     if [[ $out == *'"error":null}' ]]; then
         local ca=$airpods_ca
-        if [[ -n $airpods_ca_due || $out != "$airpods_base" ]]; then
+        if [[ -n $airpods_ca_due || $out != "$airpods_base" || -z $ca ]]; then
             ca=$($JQ -r 'objects | select(.result == "ok") | .conversationAwareness
                 | select(. == "on" or . == "off")' <<<"$(pods_raw conversation-awareness get)" 2>/dev/null)
         fi
@@ -757,10 +757,12 @@ airpods_state='{}'
 airpods_published=
 airpods_published_at=0
 # The last mode reading without Conversation Awareness, and its value, for
-# airpods_read; the pair written to AIRPODS_DEVICE_FILE.
+# airpods_read; the pair written to AIRPODS_DEVICE_FILE, at first a
+# newline, which no pair's name holds, so the first reading writes the file
+# or removes one an earlier run left.
 airpods_base=
 airpods_ca=
-airpods_device_saved=
+airpods_device_saved=$'\n'
 airpods_apply() {
     local -a out
     out=("${(@f)$($JQ -r --argjson at $EPOCHSECONDS 'objects
@@ -1408,7 +1410,11 @@ refresh() {
         next_logitech=$(( SECONDS + DEVICE_POLL ))
         start_job logitech logitech_read
     fi
-    if [[ -n $airpods_enabled ]] && (( SECONDS >= next_airpods )); then
+    if [[ -z $airpods_enabled ]]; then
+        # No readings: a pair file an earlier run left goes, so the Flex
+        # recipe does not keep naming it.
+        airpods_save_device ''
+    elif (( SECONDS >= next_airpods )); then
         # Until the reading arrives; airpods_apply plans the next one.
         next_airpods=$(( SECONDS + AIRPODS_POLL ))
         airpods_start
@@ -1433,6 +1439,9 @@ stop() {
     for name in ${(k)job_pid}; do
         stop_job $name
     done
+    # The pair goes with the readings, so the Flex recipe leaves the choice
+    # to pods-control.
+    rm -f $AIRPODS_DEVICE_FILE 2>/dev/null
     # Device batteries the helper no longer renews go too.
     local -A off=(
         mullion.menubar '{"off":true}'
