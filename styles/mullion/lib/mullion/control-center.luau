@@ -32,7 +32,9 @@ local function inlineWifiModel(ctx)
         available = data ~= nil,
         power = data ~= nil and data.power == true,
         connected = connected,
-        -- Steadied like the bar's fan (pills.steadyWifiLevel), so the two agree.
+        -- Steadied with the same thresholds and margin as the bar's fan
+        -- (pills.steadyWifiLevel); each keeps its own history, so near a
+        -- threshold the two can differ.
         level = pills.steadyWifiLevel(ctx, { rssi = if data then data.rssi else nil, connected = connected,
             level = if connected then 0 else -1 }),
         details = {},
@@ -334,14 +336,17 @@ end
 -- mullion.dimming (widgets/helper/provider.zsh), within a few seconds of a
 -- change. A click flips the tile at once (ctx.state.ccDim) and keeps that
 -- until the helper's reading changes, or for DIM_HOLD seconds, so a helper
--- that is not running does not leave the tile stuck.
+-- that is not running does not leave the tile stuck. A changed reading ends
+-- the click, so dimming turned back another way within DIM_HOLD shows.
 local DIM_HOLD = 10
 local function dimming(ctx)
     local reading = vars.read(ctx, "mullion.dimming")
     local known: boolean? = if reading and reading.off ~= true then reading.enabled == true else nil
     local on = known == true
     local pending = ctx.state.ccDim
-    if pending and pending.from == known and (known == nil or os.time() - pending.at < DIM_HOLD) then
+    if pending and pending.from ~= known then
+        ctx.state.ccDim = nil
+    elseif pending and (known == nil or os.time() - pending.at < DIM_HOLD) then
         on = pending.on
     end
     local function toggle(next)

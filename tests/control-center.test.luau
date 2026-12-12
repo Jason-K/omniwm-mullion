@@ -81,9 +81,14 @@ do
     toggle(ctx)
     check("toggle runs", ran[#ran], "toggle-inactive-dimming")
     check("flipped at once", (controlCenter.dimming(ctx)), true)
-    -- The helper's reading changes: it rules again.
+    -- The helper's reading changes: it rules again, and the click ends.
     values["mullion.dimming"] = on
     check("confirmed", (controlCenter.dimming(ctx)), true)
+    check("confirmed: click ended", ctx.state.ccDim, nil)
+    -- Turned off another way within DIM_HOLD: the reading shows, not the
+    -- click, though the reading is back to what it was before the click.
+    values["mullion.dimming"] = off
+    check("off again", (controlCenter.dimming(ctx)), false)
 end
 
 -- A reading that does not change (a helper that stopped without saying so)

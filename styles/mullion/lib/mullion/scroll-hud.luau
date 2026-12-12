@@ -9,6 +9,12 @@
 
 local hud = {}
 
+-- hud.step's options. hold: seconds after a step during which the next one
+-- builds on the level that step aimed at, whatever OmniWM reports meanwhile.
+export type StepOptions = {
+    hold: number?,
+}
+
 hud.DURATION = 1.2
 
 -- Marks `key` active in `state` for `duration` seconds (default 1.2 s) and
@@ -76,11 +82,35 @@ end
 
 -- One scroll step of `delta` percent on the control `key` whose level is
 -- `live` (0..100): shows the HUD with the level the step aims at, and
--- returns that level.
-function hud.step(state: { [string]: any }, key: string, live: number?, delta: number, now: number?): number
-    local target = math.clamp(math.round(base(state, key, live, now) + delta), 0, 100)
+-- returns that level. It builds on the level `base` gives, or with
+-- `options.hold`, on the last step's level for that long after it, so a fast
+-- flick never loses a step (Brightness), and on `live` after. The last
+-- step's level and time are kept in state[key .. "Target"] and
+-- state[key .. "At"].
+function hud.step(
+    state: { [string]: any },
+    key: string,
+    live: number?,
+    delta: number,
+    now: number?,
+    options: StepOptions?
+): number
+    local current = now or os.clock()
+    local hold = if options then options.hold else nil
+    local from
+    if hold ~= nil then
+        local last, at = state[key .. "Target"], state[key .. "At"]
+        from = if type(last) == "number" and type(at) == "number" and current - at <= hold then last
+            elseif type(live) == "number" then live
+            else 0
+    else
+        from = base(state, key, live, current)
+    end
+    local target = math.clamp(math.round(from + delta), 0, 100)
     state[key .. "Base"] = live
-    hud.touch(state, key, target, now)
+    state[key .. "Target"] = target
+    state[key .. "At"] = current
+    hud.touch(state, key, target, current)
     return target
 end
 

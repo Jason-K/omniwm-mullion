@@ -3,7 +3,8 @@
 --
 -- Tests for styles/mullion/lib/mullion/scroll-hud.luau: transient scroll-HUD
 -- active window, extension on repeated scrolls, expiration, timer cleanup,
--- and the level a scroll step builds on (hud.step, hud.shown).
+-- and the level a scroll step builds on, with and without a hold (hud.step,
+-- hud.shown).
 -- Run: luau tests/scroll-hud.test.luau
 
 local hud = require("../styles/mullion/lib/mullion/scroll-hud")
@@ -88,6 +89,29 @@ do
     check("shown after the HUD", hud.shown(state, "b", 0, 30), 0)
     check("step after the HUD", hud.step(state, "b", 0, 2, 30), 2)
     check("no live level", hud.shown({}, "v", nil), 0)
+end
+
+-- With a hold (Brightness), a step within the hold of the last one builds on
+-- that step's level even when OmniWM reports another; after it, on live.
+do
+    local state: { [string]: any } = {}
+    local hold = { hold = 1 }
+    check("hold: first step from live", hud.step(state, "b", 40, 5, 20, hold), 45)
+    check("hold: quick second step", hud.step(state, "b", 40, 5, 20.2, hold), 50)
+    -- OmniWM reports the first step meanwhile: the flick still adds up.
+    check("hold: step past a report", hud.step(state, "b", 45, 5, 20.5, hold), 55)
+    check("hold: shown once reported", hud.shown(state, "b", 50, 20.6), 50)
+    -- At the end of the hold (inclusive) it still builds on the last level.
+    check("hold: at its end", hud.step(state, "b", 50, 5, 21.5, hold), 60)
+    -- Past it, a step starts from the live level, though the HUD still shows.
+    check("hold: past it", hud.step(state, "b", 58, 5, 22.6, hold), 63)
+    check("hold: clamped", hud.step(state, "b", 98, 5, 30, hold), 100)
+    check("hold: no live level", hud.step({}, "v", nil, 5, 0, hold), 5)
+    -- Without the hold the same report is built on (Volume).
+    local plain: { [string]: any } = {}
+    hud.step(plain, "v", 40, 5, 20)
+    hud.step(plain, "v", 40, 5, 20.2)
+    check("no hold: step from the report", hud.step(plain, "v", 45, 5, 20.4), 50)
 end
 
 if failures > 0 then

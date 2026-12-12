@@ -18,6 +18,8 @@ local setting = util.setting
 
 -- Trackpad points per step; a mouse wheel notch is one step.
 local SCROLL_POINTS = 12
+-- Scroll steps within a second of the last one build on its level.
+local BRIGHTNESS_HOLD: scrollHud.StepOptions = { hold = 1 }
 
 local function scroll(ctx, event)
     local brightness = ctx.data.brightness
@@ -28,10 +30,11 @@ local function scroll(ctx, event)
     if steps == 0 then
         return
     end
-    -- Up (positive) brightens. Steps build on the value last set while
-    -- OmniWM may not have reported it yet (scroll-hud.luau).
+    -- Up (positive) brightens. For a second after a step the next one builds
+    -- on the value last set, which OmniWM may not have reported yet, so a
+    -- quick flick of several steps is not counted as one (scroll-hud.luau).
     local value = scrollHud.step(ctx.state, "brightnessHud", math.round(brightness.value),
-        steps * setting(ctx, "step", 5))
+        steps * setting(ctx, "step", 5), nil, BRIGHTNESS_HOLD)
     omniwm.run("brightness set " .. tostring(value))
 end
 

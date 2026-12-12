@@ -8,9 +8,8 @@
 -- is active: window/keyboard mode, high CPU/temperature/disk, memory pressure,
 -- upcoming meeting, Wi-Fi outage (when Wi-Fi isn't shown in the System
 -- capsule), Keep Awake, Secure Input, or Now Playing.
--- Settings (widgets/live/settings.luau): cpuAlert, temperatureAlert, diskAlert,
--- memoryAlert, meetingMinutes, wifiAlert, keepAwake,
--- secureInput.
+-- Settings (widgets/live/settings.luau): cpuAlert, temperatureAlert,
+-- diskAlert, memoryAlert, meetingMinutes, wifiAlert, keepAwake, secureInput.
 
 local look = require("../lib/look")
 local media = require("../lib/media")

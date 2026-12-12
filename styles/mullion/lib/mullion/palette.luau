@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 -- Copyright (C) 2026 olujicz
 --
--- Modified by olujicz: 2026-12-07 to 2026-12-12.
+-- Modified by olujicz: 2026-12-07 to 2026-12-13.
 -- The command palette in plain Liquid Glass, as OmniWM's Default (no rim or
 -- shadow on top of the glass), with the selected row, mode and tile in a
 -- strong accent fill and white text like Spotlight (stronger than the bar's
@@ -13,6 +13,8 @@
 -- add(hooks, theme) puts the palette hooks into a skin's hook table; theme
 -- gives the colours and motion (hover, pressFill, selected, selectedText,
 -- separator, press, spring, hairline, popoverTint).
+
+local glass = require("./glass")
 
 local ICON = 28
 local INNER = 8
@@ -208,13 +210,9 @@ function palette.add(hooks, theme)
 
     -- The width of a trailing hint or badge text: measured where OmniShell
     -- can (in the system font; shortcut badges draw monospaced), else about
-    -- 7 pt a character.
+    -- 7 pt a character (glass.textWidth).
     local function textWidth(ctx, text: string, size: number, weight: string): number
-        local format = ctx and ctx.format
-        if format and format.measure then
-            return math.ceil((format.measure(text, { size = size, weight = weight })))
-        end
-        return (utf8.len(text) or #text) * 7
+        return glass.textWidth(ctx, text, size, weight, 7)
     end
 
     -- The width of a badge's text, as badge() draws it.
@@ -263,14 +261,14 @@ function palette.add(hooks, theme)
             end
             reserved = math.clamp(est, 48, TRAILING)
         end
-        local textWidth = math.max(width - 2 * INNER - (if hasIcon then ICON + 10 else 0) - reserved, 1)
+        local titleW = math.max(width - 2 * INNER - (if hasIcon then ICON + 10 else 0) - reserved, 1)
         local title = ui.text{ text = item.title, size = 13, weight = "medium", color = text,
-            maxWidth = math.max(textWidth - (if item.pinned then 14 else 0), 1) }
+            maxWidth = math.max(titleW - (if item.pinned then 14 else 0), 1) }
         local label = { grow = 1, gap = 2, center = false,
             if item.pinned then ui.row{ gap = 4, title, ui.symbol{ name = "pin.fill", size = 10, color = faint } }
                 else title }
         if item.subtitle ~= "" then
-            label[#label + 1] = ui.text{ text = item.subtitle, size = 11, color = faint, maxWidth = textWidth }
+            label[#label + 1] = ui.text{ text = item.subtitle, size = 11, color = faint, maxWidth = titleW }
         end
         -- Keyboard selection snaps instantaneously like native Spotlight; mouse
         -- hover and click press stay smooth.
