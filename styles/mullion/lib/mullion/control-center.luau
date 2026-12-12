@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- Copyright (C) 2026 olujicz
 --
--- Native macOS 27 Golden Gate Control Center: the Overview's floating glass
--- modules, and toggles and sliders in the other tabs.
+-- Native macOS 27 Golden Gate Control Center: one smoky Liquid Glass sheet,
+-- like every other Mullion popover, holding the Overview's modules, and
+-- toggles and sliders in the other tabs.
 
 local glass = require("./glass")
 local controls = require("./controls-ui")
 local drag = require("./slider-drag")
-local hold = require("./media-hold")
 local media = require("./media-panel")
 local networkPanels = require("./network-panels")
 local power = require("./power")
@@ -15,8 +15,6 @@ local vars = require("./vars")
 
 local controlCenter = {}
 local TAB_SLIDE = table.freeze({ response = 0.26, bounce = 0.12 })
--- How far the tab bar sits in from the popover's edges.
-local TAB_INSET = 6
 local function rssiBars(rssi: number?): number
     if not rssi then
         return 0
@@ -193,22 +191,19 @@ local function upgradeControlCenterNode(ctx, node, depth: number, labels: Labels
     end
 end
 
-local function activeBadgeColors(ctx, active: boolean, activeTint: string?)
-    local tint = activeTint or "accent"
+-- A module badge's fill and glyph colour, the same as glass.badge in the
+-- Bluetooth and Wi-Fi rows: filled (accent, or activeTint) when on, grey
+-- when off.
+local function activeBadgeColors(active: boolean, activeTint: string?)
     if not active then
         return "foreground/0.12", "secondaryForeground"
     end
-    if glass.isLight(ctx) then
-        return tint, "accentForeground"
-    end
-    -- Dark Mode native macOS 27 Control Center: crisp white circular badge with
-    -- accent-tinted glyph inside.
-    return "#FFFFFFFF", tint
+    return activeTint or "accent", "accentForeground"
 end
 
-local function floatingModule(ctx, props)
-    props.material = "glass"
-    props.fill = props.fill or glass.popoverTint(ctx)
+-- A module card on the Control Center sheet (glass.CARD_FILL, as look.group).
+local function floatingModule(props)
+    props.fill = props.fill or glass.CARD_FILL
     if props.onClick ~= nil then
         props.hover = props.hover or glass.HOVER
         glass.pressable(props, 0.97)
@@ -225,12 +220,12 @@ local function capsuleTile(L, ctx, opts)
     local w: number = opts.w
     local h: number = opts.h or 56
     local textW = math.max(40, w - 70)
-    local badgeFill, iconColor = activeBadgeColors(ctx, opts.active, opts.tint)
+    local badgeFill, iconColor = activeBadgeColors(opts.active, opts.tint)
     local icon = if opts.rune
         then ui.path{ w = 18, h = 18, viewBox = { 0, 0, 24, 24 }, d = glass.BT_RUNE,
             border = iconColor, borderWidth = 1.8 }
         else L.glyph{ name = opts.symbol, w = 17, h = 17, color = iconColor, pulse = opts.pulse }
-    return ui.row(floatingModule(ctx, {
+    return ui.row(floatingModule({
         w = w, h = h, radius = h / 2, pad = 10, gap = 9,
         onClick = opts.onClick, onRightClick = opts.onRightClick, help = opts.help,
         opacity = if opts.disabled then 0.55 else nil,
@@ -246,7 +241,7 @@ end
 local function circleToggle(L, ctx, opts)
     local size: number = opts.size or 56
     local on = opts.active == true
-    local badgeFill, iconColor = activeBadgeColors(ctx, on, opts.tint)
+    local badgeFill, iconColor = activeBadgeColors(on, opts.tint)
     local props = {
         w = size, h = size, radius = size / 2,
         onClick = opts.onClick, onRightClick = opts.onRightClick, help = opts.help,
@@ -254,73 +249,8 @@ local function circleToggle(L, ctx, opts)
         badgeDisc(badgeFill, L.glyph{ name = opts.symbol, w = opts.iconSize or 17, h = opts.iconSize or 17,
             color = iconColor, pulse = opts.pulse }),
     }
-    floatingModule(ctx, props)
+    floatingModule(props)
     return ui.stack(props)
-end
-
-local function mediaSquircle(L, ctx, w: number, h: number)
-    local m = hold.media(ctx, "ccMediaHold", ctx.data.media)
-    local hasMedia = m ~= nil and m.title ~= ""
-    local inner = w - 20
-    local artSize = 36
-    local cover
-    -- Concentric with the 22 pt squircle outer radius (22 - 10 pad = 12).
-    if hasMedia and m.artwork then
-        cover = ui.image{ image = m.artwork, w = artSize, h = artSize, radius = 12,
-            shadow = "#00000036", shadowRadius = 4, shadowOffset = { x = 0, y = 1 } }
-    elseif hasMedia then
-        cover = ui.stack{ w = artSize, h = artSize, radius = 12, fill = "foreground/0.10",
-            ui.icon{ app = m.bundle, w = 22, h = 22, placeholder = "music.note" } }
-    else
-        cover = ui.stack{ w = artSize, h = artSize, radius = 12, fill = "foreground/0.10",
-            L.glyph{ name = "music.note", w = 18, h = 18, color = "secondaryForeground" } }
-    end
-    -- Reopen by bundle id like media-panel.luau so players whose main window
-    -- is closed (Spotifast, Spotify) actually reappear.
-    local artRow = if hasMedia
-        then ui.row{ w = inner,
-            ui.stack(glass.pressable({ w = artSize, h = artSize, radius = 12,
-                onClick = media.openPlayer(m.bundle, "media open"),
-                help = "Open", cover }, 0.94)),
-            ui.box{ grow = 1 } }
-        else ui.row{ w = inner, cover, ui.box{ grow = 1 } }
-
-    local title = if hasMedia then m.title else "Media"
-    local subtitle = if hasMedia then media.subtitle(m) else "Nothing is playing"
-
-    local playSymbol = if hasMedia and m.playing then "pause.fill" else "play.fill"
-    local transportColor = if hasMedia then "foreground" else "secondaryForeground/0.55"
-    local function transportBtn(key: string, symbol: string, cmd: (string | (any) -> ())?, size: number, pulse, help: string, dx: number?)
-        local btn = { key = key, w = 26, h = 26, radius = 13,
-            hover = if cmd then glass.HOVER else nil, onClick = cmd,
-            help = if cmd then help else nil,
-            L.glyph{ name = symbol, size = size, weight = "medium", dx = dx, color = transportColor,
-                pulse = pulse, animate = glass.GENTLE } }
-        if cmd then
-            glass.pressable(btn, 0.90)
-        end
-        return ui.stack(btn)
-    end
-    local toggle = if hasMedia then hold.toggle(m, "media toggle") else nil
-    local transport = ui.row{ w = inner, gap = 6,
-        ui.box{ grow = 1 },
-        transportBtn("cc-prev", "backward.fill", if hasMedia then "media previous" else nil, 14, nil, "Previous"),
-        transportBtn("cc-play", playSymbol, toggle, 16,
-            if hasMedia then glass.bounce(if m.playing then "cc-play" else "cc-pause") else nil,
-            if hasMedia and m.playing then "Pause" else "Play",
-            if playSymbol == "play.fill" then 1 else nil),
-        transportBtn("cc-next", "forward.fill", if hasMedia then "media next" else nil, 14, nil, "Next"),
-        ui.box{ grow = 1 } }
-
-    return ui.column(floatingModule(ctx, {
-        w = w, h = h, radius = 22, pad = 10, gap = 2, center = false,
-        artRow,
-        ui.column{ w = inner, gap = 1, center = false,
-            L.text{ text = title, size = 13, weight = "semibold", maxWidth = inner },
-            L.text{ text = subtitle, size = 11, color = "secondaryForeground", maxWidth = inner } },
-        ui.box{ grow = 1 },
-        transport,
-    }))
 end
 
 local function primaryDisplay(ctx)
@@ -350,7 +280,7 @@ end
 
 local GAP, PILL_H = 10, 56
 
--- Wi-Fi and Bluetooth capsules stacked beside the Now Playing squircle.
+-- Wi-Fi and Bluetooth capsules side by side.
 local function heroRow(L, ctx, outerW: number)
     local halfW = (outerW - GAP) / 2
 
@@ -389,24 +319,22 @@ local function heroRow(L, ctx, outerW: number)
         else "On"
 
     return ui.row{ w = outerW, gap = GAP,
-        ui.column{ w = halfW, gap = GAP, center = false,
-            capsuleTile(L, ctx, {
-                w = halfW, h = PILL_H, active = wifiActive, symbol = wifiSymbol,
-                title = wifiTitle, subtitle = wifiSub,
-                onClick = function(next) next.state.overviewDetail = "wifi" end,
-                onRightClick = "wifi settings",
-                help = "Show Wi-Fi details (right-click for Settings)",
-            }),
-            capsuleTile(L, ctx, {
-                w = halfW, h = PILL_H, active = btActive, rune = true,
-                title = "Bluetooth", subtitle = btSub,
-                onClick = if bt and not btGranted then "bluetooth authorize"
-                    else function(next) next.state.overviewDetail = "bluetooth" end,
-                onRightClick = "bluetooth settings",
-                help = if bt and not btGranted then "Allow Bluetooth Access"
-                    else "Show Bluetooth details (right-click for Settings)",
-            }) },
-        mediaSquircle(L, ctx, halfW, PILL_H * 2 + GAP) }
+        capsuleTile(L, ctx, {
+            w = halfW, h = PILL_H, active = wifiActive, symbol = wifiSymbol,
+            title = wifiTitle, subtitle = wifiSub,
+            onClick = function(next) next.state.overviewDetail = "wifi" end,
+            onRightClick = "wifi settings",
+            help = "Show Wi-Fi details (right-click for Settings)",
+        }),
+        capsuleTile(L, ctx, {
+            w = halfW, h = PILL_H, active = btActive, rune = true,
+            title = "Bluetooth", subtitle = btSub,
+            onClick = if bt and not btGranted then "bluetooth authorize"
+                else function(next) next.state.overviewDetail = "bluetooth" end,
+            onRightClick = "bluetooth settings",
+            help = if bt and not btGranted then "Allow Bluetooth Access"
+                else "Show Bluetooth details (right-click for Settings)",
+        }) }
 end
 
 -- OmniWM's Dim Inactive Windows: whether it is on, and the tile's click.
@@ -501,7 +429,7 @@ end
 
 -- A floating pill with a title over a slider row.
 local function sliderPill(L, ctx, outerW: number, title: string, row)
-    return ui.column(floatingModule(ctx, {
+    return ui.column(floatingModule({
         w = outerW, radius = 24, pad = 12, gap = 4, center = false,
         L.panelTitle(title, outerW - 24),
         row,
@@ -545,9 +473,15 @@ local function soundPill(L, ctx, outerW: number)
         level = math.clamp(vol / 100, 0, 1) }))
 end
 
--- The Overview tab's floating modules, top to bottom.
-local function overviewModules(L, ctx, outerW: number)
-    local items = { heroRow(L, ctx, outerW), togglesRow(L, ctx, outerW) }
+-- The Overview tab's modules, top to bottom: Now Playing is the music
+-- widget's own (media-panel.luau), without lyrics, between hairlines.
+local function overviewModules(L, ctx, outerW: number, nowPlaying)
+    local items = { heroRow(L, ctx, outerW), glass.divider(ctx, outerW) }
+    for _, row in media.rows(L, ctx, nowPlaying, outerW, { lyrics = false }) do
+        items[#items + 1] = row
+    end
+    items[#items + 1] = glass.divider(ctx, outerW)
+    items[#items + 1] = togglesRow(L, ctx, outerW)
     local display = displayPill(L, ctx, outerW)
     if display then
         items[#items + 1] = display
@@ -559,27 +493,25 @@ local function overviewModules(L, ctx, outerW: number)
     return items
 end
 
--- Native macOS 27 Golden Gate Control Center:
--- * Floating glass tab switcher pill pinned cleanly at the top;
--- * Overview renders as separate floating Liquid Glass capsules, circular
---   toggles (solid white when active), Now Playing squircle, and Display /
---   Sound slider pills — matching native macOS 27 Control Center;
--- * Sub-tabs (Audio, Displays, Media, Calendar, Weather, System) open in a
---   matching 308 pt smoky Liquid Glass sheet directly beneath the switcher.
+-- Native macOS 27 Golden Gate Control Center: one smoky Liquid Glass sheet
+-- (look.panel, the same as Bluetooth, Wi-Fi and Sound) holding
+-- * the tab switcher at the top;
+-- * on Overview, module cards: capsule toggles (solid white when active),
+--   the Now Playing squircle and the Display / Sound slider pills;
+-- * on the other tabs (Audio, Displays, Media, Calendar, Weather, System),
+--   that tab's content.
 function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: number)
     local outerW: number = props.w or 308
+    local innerW = outerW - 2 * glass.PANEL_PAD
     local tabs = props[2]
     local tabBar = tabs
     if type(tabs) == "table" and #tabs >= 2 then
         -- The macOS 27 UI Kit's over-glass segmented control (Large, 28 pt):
         -- segments flush with the control, the selected one solid accent with
         -- a white symbol (a lens that slides between segments), and 1 x 18 pt
-        -- dividers that fade out next to it. It sits TAB_INSET in from the
-        -- popover's edges, as the kit insets controls, so the lens does not
-        -- press into the popover's corner.
-        local barW = outerW - TAB_INSET * 2
+        -- dividers that fade out next to it. It spans the sheet's content
+        -- width, inset like every other row of the panel.
         local count = #tabs
-        local innerW = barW
         local tabWidth = (innerW - (count - 1)) / count
         local chosen = {}
         local activeIndex = 1
@@ -640,41 +572,40 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
             trail = true,
             decorative = true,
         }
-        tabBar = ui.stack{ w = outerW, pad = TAB_INSET,
-            ui.stack{
-                key = "cc-tab-bar",
-                w = barW,
-                radius = 14,
-                material = "glass",
-                fill = glass.popoverTint(ctx),
-                ui.stack{ w = innerW, h = 28, align = "leading", lens, ui.row(row) },
-            },
+        tabBar = ui.stack{
+            key = "cc-tab-bar",
+            w = innerW,
+            radius = 14,
+            fill = glass.CARD_FILL,
+            ui.stack{ w = innerW, h = 28, align = "leading", lens, ui.row(row) },
         }
     end
 
     local tabId = ctx.state.tab or (ctx.data.settings or {}).tab or "overview"
-    local shell = {
-        w = outerW, gap = 10, center = false,
-        open = panelOpen, close = panelClose, enter = glass.panelEnter(ctx),
-        tabBar,
-    }
+    local function sheet(rows)
+        rows.w = outerW
+        rows.gap = 10
+        rows.open = panelOpen
+        rows.close = panelClose
+        if tabBar ~= nil then
+            table.insert(rows, 1, tabBar)
+        end
+        return L.panel(ctx, rows)
+    end
     if tabId == "overview" then
         local detail = ctx.state.overviewDetail
         if detail == "wifi" or detail == "bluetooth" then
-            local innerW = outerW - 2 * glass.PANEL_PAD
             local back = function(owner)
                 owner.state.overviewDetail = nil
             end
-            local detailRows = if detail == "wifi"
+            return sheet(if detail == "wifi"
                 then networkPanels.wifiRows(L, ctx, inlineWifiModel(ctx), innerW, back)
-                else networkPanels.bluetoothRows(L, ctx, inlineBluetoothModel(ctx), innerW, back)
-            shell[#shell + 1] = L.panel(ctx, detailRows)
-            return ui.column(shell)
+                else networkPanels.bluetoothRows(L, ctx, inlineBluetoothModel(ctx), innerW, back))
         end
-        for _, mod in overviewModules(L, ctx, outerW) do
-            shell[#shell + 1] = mod
-        end
-        return ui.column(shell)
+        return sheet(overviewModules(L, ctx, innerW, props.media))
+    end
+    if tabId == "media" then
+        return sheet(media.rows(L, ctx, props.media, innerW))
     end
 
     upgradeControlCenterNode(ctx, props[3], 6, {
@@ -685,10 +616,7 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
     })
     -- audio.content ("Sound") and calendar.content (month title) already start
     -- with their own header row, so omit the duplicate tab heading above them.
-    local sheet = if tabId == "audio" or tabId == "calendar" then { w = outerW, props[3] }
-        else { w = outerW, props[1], props[3] }
-    shell[#shell + 1] = L.panel(ctx, sheet)
-    return ui.column(shell)
+    return sheet(if tabId == "audio" or tabId == "calendar" then { props[3] } else { props[1], props[3] })
 end
 
 return table.freeze(controlCenter)

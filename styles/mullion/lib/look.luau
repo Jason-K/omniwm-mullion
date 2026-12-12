@@ -155,7 +155,7 @@ local hooks = {
         props.pad = props.pad or 12
         props.gap = props.gap or 6
         props.radius = props.radius or 14
-        props.fill = props.fill or "foreground/0.05"
+        props.fill = props.fill or glass.CARD_FILL
         props.center = false
         if props.onClick or props.onRightClick then
             props.hover = props.hover or HOVER
@@ -192,10 +192,9 @@ local hooks = {
     wifiPanel = function(ctx, m)
         return networkPanels.wifiPanel(L, ctx, m, PANEL_WIDTH)
     end,
-    -- Control Center: native macOS 27 Golden Gate floating modular Liquid Glass
-    -- Overview (capsules, white-on-active circular toggles, Now Playing
-    -- squircle, Display/Sound slider pills) with a matching 308 pt floating tab
-    -- switcher across all sub-tabs (control-center.luau).
+    -- Control Center: one glass sheet like the other popovers, with the tab
+    -- switcher, module cards and the music widget's Now Playing
+    -- (control-center.luau).
     controlCenterPanel = function(ctx, props)
         return controlCenter.panel(L, ctx, props, PANEL_OPEN, PANEL_CLOSE)
     end,

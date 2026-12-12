@@ -85,6 +85,11 @@ end
 -- Hairline dividers between sections of a panel, and in the bottom pills.
 glass.SEPARATOR = "foreground/0.12"
 
+-- The subtle fill of a card or module inside a glass popover (look.group,
+-- Control Center's modules and tab bar). Nested Liquid Glass would double
+-- the rim, so cards inside a panel are plain fills on the panel's glass.
+glass.CARD_FILL = "foreground/0.05"
+
 -- A divider across a panel section: one hairline, as wide as the bar allows.
 function glass.divider(ctx: Context?, width: number)
     return ui.box{ w = width, h = glass.hairlineFor(ctx), fill = glass.SEPARATOR, decorative = true }

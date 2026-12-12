@@ -301,19 +301,22 @@ end
 -- bare centered transport glyphs, and thumbless accent scrub bar with elapsed
 -- and remaining (-M:SS) timestamps on the right. Synced lyrics sit cleanly
 -- below a hairline divider on the same glass surface.
-function media.panel(L, ctx, fresh, width: number)
+--
+-- These are its rows, `contentW` wide, for a look.panel: the music widget's
+-- popover and Control Center's Overview and Media tab share them, so all
+-- three look the same. opts.lyrics = false leaves out the lyrics.
+function media.rows(L, ctx, fresh, contentW: number, opts: { lyrics: boolean? }?)
     local state = ctx.state
-    local contentW = math.max(width, L.panelWidth("media"))
     -- Held the same way as the bar's Live Activity tile.
     local m = hold.media(ctx, "panelHold", fresh)
     if not m then
         state.panelHasLyrics = nil
         state.panelTrack = nil
         state.panelTrackAt = nil
-        return L.panel(ctx, { w = glass.panelOuter(contentW), gap = 10,
+        return { w = glass.panelOuter(contentW), gap = 10,
             L.panelTitle("Media", contentW),
             glass.divider(ctx, contentW),
-            L.text{ text = "Nothing is playing", size = 13, color = "secondaryForeground" } })
+            L.text{ text = "Nothing is playing", size = 13, color = "secondaryForeground" } }
     end
     m.playSymbol = if m.playing then "pause.fill" else "play.fill"
 
@@ -337,6 +340,9 @@ function media.panel(L, ctx, fresh, width: number)
 
     local panelRows = { w = glass.panelOuter(contentW), gap = 10,
         ui.row{ w = contentW, gap = gap, cover(m), ui.column(rightCol) } }
+    if opts and opts.lyrics == false then
+        return panelRows
+    end
     local lyric = m.lyrics
     if lyric and lyric.access ~= "off" and lyric.access ~= "blocked" then
         state.panelHasLyrics = true
@@ -351,7 +357,12 @@ function media.panel(L, ctx, fresh, width: number)
         panelRows[#panelRows + 1] = glass.divider(ctx, contentW)
         panelRows[#panelRows + 1] = lyricsSection(L, lyric, contentW, trackKey)
     end
-    return L.panel(ctx, panelRows)
+    return panelRows
+end
+
+-- The music widget's Now Playing popover.
+function media.panel(L, ctx, fresh, width: number)
+    return L.panel(ctx, media.rows(L, ctx, fresh, math.max(width, L.panelWidth("media"))))
 end
 
 return table.freeze(media)
