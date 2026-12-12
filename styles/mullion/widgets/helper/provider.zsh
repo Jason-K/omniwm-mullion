@@ -5,7 +5,8 @@
 # OmniShell provider for the helper component: one program, so Mullion asks
 # for one approval. It publishes its readings as shell values (omniwmctl
 # shell set: mullion.menubar, mullion.idevices, mullion.logitech,
-# mullion.meetings, mullion.hyper and mullion.scratchpadHints), which widgets
+# mullion.meetings, mullion.hyper, mullion.scratchpadHints and
+# mullion.dimming), which widgets
 # read from ctx.data.vars, since a component's provider state is not visible
 # to them:
 #
@@ -24,6 +25,12 @@
 #   its two processes (defaults) only when a preferences file it reads from
 #   changed, or once a minute in case macOS has not written it yet, and
 #   reads settings.luau only when it changed.
+#
+# mullion.dimming, within MENU_POLL seconds of a change: {"enabled": bool},
+#   whether OmniWM's Dim Inactive Windows is on, for the Control Center
+#   tile. Shell widgets cannot read it, so it is read with omniwmctl query
+#   inactive-dimming, only when settings.luau changed: OmniWM saves the
+#   setting there whichever way it is turned on or off.
 #
 # mullion.idevices, every DEVICE_POLL seconds: the battery of every iPhone
 # and iPad reachable over USB or Wi-Fi, and of the Apple Watches paired with
@@ -1280,6 +1287,20 @@ hyper_start() {
     hyper_key_running=$want
 }
 
+# Publish Dim Inactive Windows' state (see mullion.dimming above) when
+# settings.luau changed since the last reading that was published.
+dimming_key=-
+dimming_refresh() {
+    local REPLY key reading
+    file_key $SETTINGS
+    key=$REPLY
+    [[ $key == "$dimming_key" ]] && return 0
+    TOOL_TIMEOUT=$CTL_TIMEOUT timed $JOBS/dimming.out "$CTL" query inactive-dimming --format json || return 0
+    reading=$($JQ -c '.result.payload | objects | {enabled: (.enabled == true)}' $JOBS/dimming.out 2>/dev/null)
+    [[ $reading == '{'* ]] || return 0
+    publish mullion.dimming "$reading" && dimming_key=$key
+}
+
 # Publish the scratchpad shortcut letters (toggleScratchpad.<id>, see
 # shortcuts_read) as mullion.scratchpadHints whenever they change; {} once
 # settings.luau is gone, so no stale letters stay.
@@ -1297,6 +1318,7 @@ refresh() {
     collect_jobs
     menubar_refresh
     scratchpad_hints_refresh
+    dimming_refresh
     (( SECONDS - hyper_checked >= HYPER_CHECK )) && hyper_start
     if (( SECONDS >= next_idevices )); then
         next_idevices=$(( SECONDS + DEVICE_POLL ))
@@ -1340,6 +1362,7 @@ stop() {
         mullion.idevices '{"devices":[]}'
         mullion.logitech '{"devices":[]}'
         mullion.airpods '{"off":true}'
+        mullion.dimming '{"off":true}'
     )
     for name in ${(k)off}; do
         TOOL_TIMEOUT=1 timed /dev/null "$CTL" shell set $name "$off[$name]" &

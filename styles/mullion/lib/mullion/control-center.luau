@@ -11,12 +11,13 @@ local hold = require("./media-hold")
 local media = require("./media-panel")
 local networkPanels = require("./network-panels")
 local power = require("./power")
+local vars = require("./vars")
 
 local controlCenter = {}
 local TAB_SLIDE = table.freeze({ response = 0.26, bounce = 0.12 })
-local function rssiBars(rssi: number?): number
 -- How far the tab bar sits in from the popover's edges.
 local TAB_INSET = 6
+local function rssiBars(rssi: number?): number
     if not rssi then
         return 0
     elseif rssi >= -60 then
@@ -408,11 +409,38 @@ local function heroRow(L, ctx, outerW: number)
         mediaSquircle(L, ctx, halfW, PILL_H * 2 + GAP) }
 end
 
--- Quick toggles row: on Macs with a battery, Dark Mode and Night Shift sit as
--- compact glass circles beside the Battery capsule; on desktop Macs they expand
--- into two balanced half-width capsules aligned with the columns above, avoiding
--- a redundant Appearance pill beside Dark Mode.
+-- OmniWM's Dim Inactive Windows: whether it is on, and the tile's click.
+-- Widgets cannot read the setting, so the Mullion helper publishes it as
+-- mullion.dimming (widgets/helper/provider.zsh), within a few seconds of a
+-- change. A click flips the tile at once (ctx.state.ccDim) and keeps that
+-- until the helper's reading changes, or for DIM_HOLD seconds, so a helper
+-- that is not running does not leave the tile stuck.
+local DIM_HOLD = 10
+local function dimming(ctx)
+    local reading = vars.read(ctx, "mullion.dimming")
+    local known: boolean? = if reading and reading.off ~= true then reading.enabled == true else nil
+    local on = known == true
+    local pending = ctx.state.ccDim
+    if pending and pending.from == known and (known == nil or os.time() - pending.at < DIM_HOLD) then
+        on = pending.on
+    end
+    local function toggle(next)
+        next.state.ccDim = { on = not on, from = known, at = os.time() }
+        omniwm.run("toggle-inactive-dimming")
+    end
+    return on, toggle
+end
+
+-- Quick toggles row: on Macs with a battery, Dark Mode, Night Shift and Dim
+-- Inactive sit as compact glass circles beside the Battery capsule (its
+-- percentage as the title, so it fits the narrower capsule). On desktop Macs
+-- Dark Mode and Night Shift are half-width capsules aligned with the columns
+-- above, and Dim Inactive a full-width capsule under them: three capsules in
+-- one row would cut their titles short.
 local function togglesRow(L, ctx, outerW: number)
+    local dimOn, dimToggle = dimming(ctx)
+    local dimHelp = if dimOn then "Dim Inactive Windows: On" else "Dim Inactive Windows: Off"
+    local dimPulse = glass.bounce(if dimOn then "cc-dim-on" else "cc-dim-off")
     local isDark = not glass.isLight(ctx)
     local night = ctx.data.nightShift
     local nightAvail = night ~= nil and night.available
@@ -435,18 +463,22 @@ local function togglesRow(L, ctx, outerW: number)
                 tint = "warning", onClick = nightCmd, onRightClick = "brightness settings",
                 help = if nightAvail then "Night Shift" else "Night Shift (Unavailable)", pulse = nightPulse,
             }),
+            circleToggle(L, ctx, {
+                size = PILL_H, active = dimOn, symbol = "sun.min.fill",
+                onClick = dimToggle, help = dimHelp, pulse = dimPulse,
+            }),
             capsuleTile(L, ctx, {
-                w = outerW - PILL_H * 2 - GAP * 2, h = PILL_H, active = true,
+                w = outerW - PILL_H * 3 - GAP * 3, h = PILL_H, active = true,
                 tint = if level <= power.LOW and not charging then "warning" else "success",
-                symbol = L.batterySymbol(level, charging), title = "Battery",
-                subtitle = ctx.format.percent(level / 100), onClick = "battery settings",
+                symbol = L.batterySymbol(level, charging), title = ctx.format.percent(level / 100),
+                subtitle = "Battery", onClick = "battery settings",
             }) }
     end
 
     local halfW = (outerW - GAP) / 2
     local nightSub = if not nightAvail then "Unavailable"
         elseif nightOn then "On" else "Off"
-    return ui.row{ w = outerW, gap = GAP,
+    return ui.column{ w = outerW, gap = GAP, center = false, ui.row{ w = outerW, gap = GAP,
         capsuleTile(L, ctx, {
             w = halfW, h = PILL_H, active = isDark, symbol = "circle.lefthalf.filled",
             title = "Dark Mode",
@@ -459,6 +491,11 @@ local function togglesRow(L, ctx, outerW: number)
             title = "Night Shift", subtitle = nightSub,
             onClick = nightCmd, onRightClick = "brightness settings",
             pulse = nightPulse,
+        }) },
+        capsuleTile(L, ctx, {
+            w = outerW, h = PILL_H, active = dimOn, symbol = "sun.min.fill",
+            title = "Dim Inactive Windows", subtitle = if dimOn then "On" else "Off",
+            onClick = dimToggle, help = dimHelp, pulse = dimPulse,
         }) }
 end
 

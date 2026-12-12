@@ -171,7 +171,7 @@ check "hints off: no letters" "$(grep -c 'mullion.scratchpadHints' $CALLS)" "0"
 ( stop )
 check "stop: hyper" "$(grep -c 'shell set mullion.hyper {"enabled":true,"hyper":false}' $CALLS)" "1"
 check "stop: values" "$(sed 's/^shell set \([^ ]*\) .*/\1/' $CALLS | sort | tr '\n' ' ')" \
-    "mullion.airpods mullion.hyper mullion.idevices mullion.logitech mullion.menubar "
+    "mullion.airpods mullion.dimming mullion.hyper mullion.idevices mullion.logitech mullion.menubar "
 
 # The watcher (stood in for): started with the modifiers outside comments,
 # restarted when they change or when it died, checked at most every
@@ -322,6 +322,39 @@ check "hints: single-quoted hyper" "$shortcuts_hyper" "Control+Option"
 rm -f $SETTINGS
 scratchpad_hints_refresh
 check "hints: settings gone" "$(grep 'mullion.scratchpadHints' $CALLS | tail -1 | sed 's/.*scratchpadHints //')" '{}'
+
+# ---- Dim Inactive Windows: mullion.dimming ----
+
+# Read with omniwmctl query (stood in for) only when settings.luau changed;
+# a failed or unreadable query publishes nothing and is tried again.
+print -r -- '#!/bin/sh
+printf "%s\n" "$*" >> '${(qq)CALLS}'
+[ "$1" = query ] && [ "$2" = inactive-dimming ] || exit 0
+cat '${(qq)WORK}'/dimming.json' >|$WORK/omniwmctl-dim
+chmod +x $WORK/omniwmctl-dim
+saved_ctl=$CTL
+CTL=$WORK/omniwmctl-dim
+print -r -- 'borders = {}' >|$SETTINGS
+print -r -- '{"ok":true,"result":{"kind":"inactive-dimming","payload":{"direction":"dark","enabled":true,"strength":0.05}}}' >|$WORK/dimming.json
+: >|$CALLS
+dimming_key=-
+dimming_refresh
+check "dimming: published" "$(grep 'mullion.dimming' $CALLS)" 'shell set mullion.dimming {"enabled":true}'
+dimming_refresh
+check "dimming: unchanged settings, not queried" "$(grep -c 'query inactive-dimming' $CALLS)" "1"
+print -r -- 'borders = { inactiveWindowDimming = { enabled = false } }' >|$SETTINGS
+print -r -- '{"ok":true,"result":{"kind":"inactive-dimming","payload":{"enabled":false}}}' >|$WORK/dimming.json
+dimming_refresh
+check "dimming: changed" "$(grep 'mullion.dimming' $CALLS | tail -1)" 'shell set mullion.dimming {"enabled":false}'
+print -r -- 'borders = { inactiveWindowDimming = { enabled = true } }' >|$SETTINGS
+print -r -- 'not json' >|$WORK/dimming.json
+dimming_refresh
+check "dimming: unreadable, nothing" "$(grep -c 'mullion.dimming' $CALLS)" "2"
+print -r -- '{"ok":true,"result":{"payload":{"enabled":true}}}' >|$WORK/dimming.json
+dimming_refresh
+check "dimming: tried again" "$(grep -c 'mullion.dimming' $CALLS)" "3"
+CTL=$saved_ctl
+rm -f $SETTINGS
 
 # ---- Meetings: a reading that says why there are none ----
 
