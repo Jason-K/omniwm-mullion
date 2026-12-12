@@ -3,9 +3,11 @@
 -- Copyright (C) 2026 olujicz
 --
 -- Modified by olujicz: 2026-12-12.
--- OmniWM's Default Control Center widget, unchanged; Mullion ships it only
--- to give it its own option (settings.luau): whether the tile stays on the
--- bar while the macOS menu bar shows it (lib/mullion/menubar.luau).
+-- OmniWM's Default Control Center widget, with its own option
+-- (settings.luau): whether the tile stays on the bar while the macOS menu
+-- bar shows it (lib/mullion/menubar.luau). The Displays tab's brightness and
+-- Night Shift join the System tab, so the tabs come out closer in height;
+-- the popover keeps one height across tabs (lib/mullion/control-center.luau).
 
 local look = require("../lib/look")
 local audio = require("../lib/audio")
@@ -22,7 +24,6 @@ local INNER = CONTENT - 24
 local TABS = {
     { id = "overview", symbol = "square.grid.2x2", label = "Control Center" },
     { id = "audio", symbol = "speaker.wave.2.fill", label = "Audio" },
-    { id = "displays", symbol = "display", label = "Displays" },
     { id = "media", symbol = "music.note", label = "Media" },
     { id = "calendar", symbol = "calendar", label = "Calendar" },
     { id = "weather", symbol = "cloud.sun.fill", label = "Weather" },
@@ -125,7 +126,7 @@ local function systemTab(ctx)
     for _, entry in GAUGES do
         gauges[#gauges + 1] = gauge(entry.label, rows[entry.key])
     end
-    local sections = { gap = 8, card{ ui.row(gauges) } }
+    local sections = { gap = 8, displaysTab(ctx), card{ ui.row(gauges) } }
     local facts = { gap = 6 }
     local system = ctx.data.system
     if system then
@@ -212,7 +213,6 @@ local SECTIONS = {
     audio = function(ctx)
         return audio.content(ctx, CONTENT)
     end,
-    displays = displaysTab,
     media = function(ctx)
         return media.content(ctx, false, CONTENT)
     end,
@@ -227,6 +227,9 @@ local SECTIONS = {
 
 local function selected(ctx): string
     local tab = ctx.state.tab or (ctx.data.settings or {}).tab
+    if tab == "displays" then
+        return "system" -- the Displays tab is part of System now
+    end
     return if SECTIONS[tab] then tab else "overview"
 end
 

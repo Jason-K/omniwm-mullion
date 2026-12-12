@@ -14,6 +14,8 @@ local hold = require("./media-hold")
 
 local media = {}
 local ART = 104
+-- The height of the Now Playing row (the cover), for layouts around it.
+media.ART = ART
 local RIGHT_SLOT_H = 34
 local LYRICS_BODY_H = 164
 local TEXT_FADE = 0.20

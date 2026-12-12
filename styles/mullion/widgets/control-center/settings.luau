@@ -7,6 +7,7 @@
 -- OmniWM's Control Center options, plus one: alwaysShow keeps the tile on the bar
 -- even while the macOS menu bar shows its item; off, it shows only while
 -- the menu bar doesn't (lib/mullion/menubar.luau).
+-- The Displays tab is part of System here, so it is not an initial tab.
 
 return {
     options = {
@@ -19,7 +20,7 @@ return {
             type = "choice",
             title = "Initial tab",
             default = "overview",
-            choices = { "overview", "audio", "displays", "media", "calendar", "weather", "system" },
+            choices = { "overview", "audio", "media", "calendar", "weather", "system" },
         },
     },
 }

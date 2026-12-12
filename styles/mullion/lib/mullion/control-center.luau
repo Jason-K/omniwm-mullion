@@ -427,10 +427,12 @@ local function togglesRow(L, ctx, outerW: number)
         }) }
 end
 
--- A floating pill with a title over a slider row.
+-- A floating pill with a title over a slider row: 12 pt padding, a 16 pt
+-- title, 4 pt and the 24 pt slider row, held fixed for overviewHeight.
+local SLIDER_PILL_H = 12 + 16 + 4 + controls.SLIDER_H + 12
 local function sliderPill(L, ctx, outerW: number, title: string, row)
     return ui.column(floatingModule({
-        w = outerW, radius = 24, pad = 12, gap = 4, center = false,
+        w = outerW, h = SLIDER_PILL_H, radius = 24, pad = 12, gap = 4, center = false,
         L.panelTitle(title, outerW - 24),
         row,
     }))
@@ -493,6 +495,23 @@ local function overviewModules(L, ctx, outerW: number, nowPlaying)
     return items
 end
 
+-- The Overview's height with music playing, which every tab's sheet keeps
+-- (controlCenter.panel), so the popover, centred on its bar button, does not
+-- move when the tab changes. It changes only with the Mac: a battery puts
+-- the toggles on one row; the Display and Sound pills show when they can.
+local function overviewHeight(ctx): number
+    local hairline = glass.hairlineFor(ctx)
+    local toggles = if ctx.data.battery ~= nil then PILL_H else PILL_H * 2 + GAP
+    local height = PILL_H + 2 * GAP + hairline + media.ART + 2 * GAP + hairline + GAP + toggles
+    if primaryDisplay(ctx) then
+        height += GAP + SLIDER_PILL_H
+    end
+    if ctx.data.volume ~= nil then
+        height += GAP + SLIDER_PILL_H
+    end
+    return height
+end
+
 -- Native macOS 27 Golden Gate Control Center: one smoky Liquid Glass sheet
 -- (look.panel, the same as Bluetooth, Wi-Fi and Sound) holding
 -- * the tab switcher at the top;
@@ -500,6 +519,8 @@ end
 --   the Now Playing squircle and the Display / Sound slider pills;
 -- * on the other tabs (Audio, Displays, Media, Calendar, Weather, System),
 --   that tab's content.
+-- Every tab has the Overview's height, top-aligned, and scrolls if it is
+-- taller, so switching tabs never moves the popover.
 function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: number)
     local outerW: number = props.w or 308
     local innerW = outerW - 2 * glass.PANEL_PAD
@@ -582,15 +603,19 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
     end
 
     local tabId = ctx.state.tab or (ctx.data.settings or {}).tab or "overview"
+    local bodyH = overviewHeight(ctx)
     local function sheet(rows)
-        rows.w = outerW
-        rows.gap = 10
-        rows.open = panelOpen
-        rows.close = panelClose
-        if tabBar ~= nil then
-            table.insert(rows, 1, tabBar)
+        local body: { [any]: any } = { key = "cc-body-" .. tabId, w = innerW, h = bodyH, gap = GAP,
+            center = false, scroll = true }
+        for _, row in ipairs(rows) do
+            body[#body + 1] = row
         end
-        return L.panel(ctx, rows)
+        local panel: { [any]: any } = { w = outerW, gap = GAP, open = panelOpen, close = panelClose }
+        if tabBar ~= nil then
+            panel[1] = tabBar
+        end
+        panel[#panel + 1] = ui.column(body)
+        return L.panel(ctx, panel)
     end
     if tabId == "overview" then
         local detail = ctx.state.overviewDetail
