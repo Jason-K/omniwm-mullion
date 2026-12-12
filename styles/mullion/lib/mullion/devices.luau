@@ -50,6 +50,17 @@ function devices.volumeControls(props, inPlace: boolean?, hudKey: string?)
     return props
 end
 
+-- Opens System Settings > Sound at its Output or Input tab.
+local SOUND_SETTINGS = "x-apple.systempreferences:com.apple.Sound-Settings.extension?"
+
+function devices.openSoundSettings()
+    omniwm.open(SOUND_SETTINGS .. "output")
+end
+
+function devices.openInputSettings()
+    omniwm.open(SOUND_SETTINGS .. "input")
+end
+
 -- SF Symbols for headphone outputs, by output kind (lib/audio.luau's).
 devices.HEADPHONES = audio.HEADPHONES
 

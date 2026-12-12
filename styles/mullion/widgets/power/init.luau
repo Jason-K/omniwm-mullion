@@ -73,5 +73,5 @@ function popout(ctx: Context)
             look.text{ text = "No actions turned on", size = 12, color = "secondaryForeground" } }
     end
     -- A macOS 27 menu (glass.MENU), matching the Hidden Bar menus.
-    return look.panel(ctx, { pad = glass.MENU.pad, gap = 0, radius = glass.MENU.radius, ui.column(rows) })
+    return glass.menuPanel(ctx, { ui.column(rows) })
 end

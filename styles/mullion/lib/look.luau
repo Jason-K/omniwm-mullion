@@ -234,7 +234,7 @@ local hooks = {
         local hidden = ctx.data.hiddenBar
         local most = hidden and hidden.maxHeight or 0
         rows.h = if most > 0 then math.min(height, most) else height
-        return L.panel(ctx, rows)
+        return glass.menuPanel(ctx, rows)
     end,
     hiddenMenuRow = function(row, item, kind)
         if kind == "separator" then

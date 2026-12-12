@@ -6,10 +6,12 @@
 -- lane while an app uses either, so a call shows as one group.
 -- Camera: a green camera, like macOS. Microphone: orange when live, red
 -- slashed when muted; click toggles the mute of the default input device
--- through OmniWM's own microphone control.
+-- through OmniWM's own microphone control; right-click opens the Input tab
+-- of Sound settings.
 
 local look = require("../lib/look")
 local util = require("../lib/mullion/util")
+local devices = require("../lib/mullion/devices")
 
 return {
     views = {
@@ -45,7 +47,8 @@ return {
                     look.presence({ key = "mic", h = size, fill = if muted then look.statusFill("error", "muted") else look.statusFill("warning", "privacy"),
                         hover = if not canMute then nil elseif muted then "error/0.26" else "warning/0.24",
                         pressFill = if not canMute then nil elseif muted then "error/0.32" else "warning/0.30",
-                        help = help, onClick = if canMute then "microphone mute" else nil }), ctx)
+                        help = help, onClick = if canMute then "microphone mute" else nil,
+                        onRightClick = devices.openInputSettings }), ctx)
             end
 
             -- A lone privacy indicator (camera or mic alone) renders as a

@@ -589,6 +589,102 @@ function glass.menuRow(ctx: Context, row: any, key: string, enabled: boolean?)
     return row
 end
 
+-- A macOS 27 menu's own background: the frosted system blur menus use
+-- (OmniWM draws a "popover" root as NSVisualEffectView behind the window),
+-- not the clearer Liquid Glass of the popovers, lifted to the kit's lighter
+-- grey by its fill, with the kit's 40% #666666
+-- inner rim (15% light) and 12 pt corners. Menus fade in in place, without
+-- the popovers' slide.
+local MENU_RIM = table.freeze({ light = "#66666626", dark = "#66666666" })
+-- The kit's menu fill over that blur: dark #5A5A5A 50%, light #E6E6E6 55%.
+local MENU_TINT = table.freeze({ light = "#E6E6E68C", dark = "#5A5A5A80" })
+local MENU_ENTER = table.freeze({ opacity = 0, curve = "fastEffects" })
+
+function glass.menuPanel(ctx: Context, props: any)
+    props.pad = glass.MENU.pad
+    props.gap = 0
+    props.center = false
+    props.radius = glass.MENU.radius
+    props.material = "popover"
+    props.fill = tint(ctx, MENU_TINT)
+    props.border = tint(ctx, MENU_RIM)
+    props.borderWidth = 0.5
+    props.open = 0.12
+    props.close = 0.18
+    props.enter = MENU_ENTER
+    return ui.column(props)
+end
+
+-- The kit's menu item, measured from its highlight's leading edge: the
+-- checkmark column at 5 (SF Pro Bold, 12 pt wide), the symbol at 23 with a
+-- checkmark column or 11 without, the label 19 pt after the symbol, or where
+-- the symbol would be when no item has one; 11 pt after the label. Labels
+-- are SF Pro Medium 13.
+local MENU_CHECK_X, MENU_CHECK_W, MENU_SYMBOL_STEP = 5, 12, 19
+-- Average SF Pro Medium 13 advance, to size a menu to its longest label.
+local MENU_CHAR_W = 7.2
+
+export type MenuItem = {
+    key: string,
+    title: string,
+    onClick: any?,
+    -- nil: the menu has no checkmark column unless another item sets it.
+    checked: boolean?,
+    symbol: string?,
+    -- Drawn in place of a symbol, iconW wide (a keycap badge, say).
+    icon: any?,
+    iconW: number?,
+}
+
+-- A whole macOS 27 menu from `items` (MenuItem or "separator"), as wide as
+-- its longest label needs, at least minWidth.
+function glass.menu(ctx: Context, items: { any }, minWidth: number?)
+    local menu = glass.MENU
+    local checks, iconW, chars = false, 0, 0
+    for _, item in items do
+        if type(item) == "table" then
+            checks = checks or item.checked ~= nil
+            if item.icon or item.symbol then
+                iconW = math.max(iconW, item.iconW or menu.symbolW)
+            end
+            chars = math.max(chars, utf8.len(item.title) or #item.title)
+        end
+    end
+    local lead = if checks then MENU_CHECK_X + MENU_CHECK_W + 6 else menu.inset
+    local labelX = if iconW > 0 then lead + math.max(MENU_SYMBOL_STEP, iconW + 6) else lead
+    local width = math.round(math.clamp(labelX + chars * MENU_CHAR_W + menu.inset, minWidth or 140, 360))
+    local rows: { [any]: any } = { w = width, gap = 0 }
+    for _, item in items do
+        if type(item) ~= "table" then
+            rows[#rows + 1] = glass.menuSeparator(width)
+            continue
+        end
+        local row: { [any]: any } = { key = item.key, w = width, gap = 0, pad = 0, onClick = item.onClick }
+        if checks then
+            row[#row + 1] = ui.box{ w = MENU_CHECK_X, h = 1 }
+            row[#row + 1] = ui.stack{ w = MENU_CHECK_W, h = 16,
+                ui.symbol{ name = "checkmark", size = 12, weight = "bold", color = "foreground",
+                    opacity = if item.checked then 1 else 0 } }
+            row[#row + 1] = ui.box{ w = lead - MENU_CHECK_X - MENU_CHECK_W, h = 1 }
+        else
+            row[#row + 1] = ui.box{ w = lead, h = 1 }
+        end
+        if iconW > 0 then
+            local w = item.iconW or menu.symbolW
+            row[#row + 1] = ui.stack{ w = w, h = 16,
+                item.icon or (if item.symbol
+                    then ui.symbol{ name = item.symbol, size = 12, weight = "medium", color = "foreground" }
+                    else ui.box{ w = 1, h = 1 }) }
+            row[#row + 1] = ui.box{ w = labelX - lead - w, h = 1 }
+        end
+        row[#row + 1] = ui.text{ text = item.title, size = 13, weight = "medium", color = "foreground", grow = 1,
+            maxWidth = width - labelX - menu.inset }
+        row[#row + 1] = ui.box{ w = menu.inset, h = 1 }
+        rows[#rows + 1] = ui.row(glass.menuRow(ctx, row, item.key))
+    end
+    return glass.menuPanel(ctx, { ui.column(rows) })
+end
+
 -- Height of a one-symbol tile in the bottom pills (see widgets/controls).
 function glass.tileHeight(w: number): number
     return math.round(w * 0.8)

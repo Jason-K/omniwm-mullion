@@ -32,10 +32,25 @@ local setting, slot, captioned = util.setting, util.slot, util.captioned
 
 -- A tile that opens `panel` (see popout below) next to itself: the click
 -- names the panel first, then OmniWM opens this widget's popout anchored at
--- the tile.
-local function opens(props, panel: string)
+-- the tile. `settings`, when given, is the command right-click runs (the
+-- System Settings pane, as Control Center's tiles do).
+local function opens(props, panel: string, settings: string?)
     props.onClick = function(next) next.state.panel = panel end
     props.popout = true
+    props.onRightClick = settings
+    return props
+end
+
+-- A tile whose right-click opens `panel` as a menu next to itself. The left
+-- click only opens the popout, so the right button names the panel as it
+-- goes down, before OmniWM opens the popout on its release.
+local function menuOnRightClick(props, panel: string)
+    props.onRightClick = ui.popout
+    props.onPress = function(next, event)
+        if event.button == "right" and event.phase == "down" then
+            next.state.panel = panel
+        end
+    end
     return props
 end
 
@@ -61,7 +76,7 @@ local function addConnectivityAndInput(ctx, items, size: number)
         local state = wifi.state(ctx)
         if state then
             items[#items + 1] = slot(size, look.wifiIcon(ctx, state),
-                opens({ key = "wifi", help = state.help }, "wifi"), ctx)
+                opens({ key = "wifi", help = state.help }, "wifi", "wifi settings"), ctx)
         end
     end
 
@@ -69,7 +84,7 @@ local function addConnectivityAndInput(ctx, items, size: number)
         local state = bluetooth.state(ctx)
         if state then
             items[#items + 1] = slot(size, look.bluetoothIcon(ctx, state),
-                opens({ key = "bluetooth", help = state.help }, "bluetooth"), ctx)
+                opens({ key = "bluetooth", help = state.help }, "bluetooth", "bluetooth settings"), ctx)
         end
     end
 
@@ -108,14 +123,9 @@ local function addConnectivityAndInput(ctx, items, size: number)
                 animate = glass.GENTLE,
                 ui.text{ text = layout.short, size = fontSize, weight = "semibold", style = "rounded",
                     color = if away then "warning" else glass.IDLE_SYMBOL, maxWidth = pillW - 2 } },
-            { key = "layout", w = if vertical then nil else pillW + 4,
-              onClick = "input-source select " .. nextSource.id, onRightClick = ui.popout,
-              onPress = function(next, event)
-                  if event.button == "right" and event.phase == "down" then
-                      next.state.panel = "layout"
-                  end
-              end,
-              help = string.format("%s (click for %s)", layout.name, nextSource.name) }, ctx)
+            menuOnRightClick({ key = "layout", w = if vertical then nil else pillW + 4,
+              onClick = "input-source select " .. nextSource.id,
+              help = string.format("%s (click for %s)", layout.name, nextSource.name) }, "layout"), ctx)
     end
 end
 
@@ -123,6 +133,8 @@ end
 -- ring for plain Mac battery, or a 276° open-bottom ring when a charging bolt,
 -- plug, or peripheral device symbol sits in the bottom opening. Keeps resting
 -- charge monochrome on Liquid Glass and tints only for charging or low levels.
+-- `settings` is the tile's right-click command: Battery settings for the
+-- Mac's own battery, none for a peripheral's.
 local function batteryGaugeTile(ctx, size: number, opts: {
     key: string,
     level: number,
@@ -132,11 +144,12 @@ local function batteryGaugeTile(ctx, size: number, opts: {
     showPercent: boolean,
     badge: string?,
     help: string,
+    settings: string?,
 })
     local ringSize = if opts.showPercent then gauges.ringSize(size) else gauges.compactRingSize(size)
     local tint = power.tint(opts.level, opts.charging)
     local ringColor = tint or look.controlTint
-    local props = opens({ key = opts.key, h = size, help = opts.help }, "batteries")
+    local props = opens({ key = opts.key, h = size, help = opts.help }, "batteries", opts.settings)
     local ring
     if opts.showPercent then
         local label = gauges.valueLabel(tostring(math.round(opts.level)), ringSize, tint or look.controlTint)
@@ -202,11 +215,12 @@ local function addBatteries(ctx, items, size: number, glyph: number, showPercent
                 showPercent = showPercent,
                 badge = badge,
                 help = mac.percent,
+                settings = "battery settings",
             })
         else
             items[#items + 1] = captioned(ctx, size, glyph, mac.symbol, caption(mac.percent),
                 power.tint(mac.level, mac.charging),
-                opens({ key = "battery", help = mac.percent }, "batteries"))
+                opens({ key = "battery", help = mac.percent }, "batteries", "battery settings"))
         end
     elseif others[1] then
         shownDevice = others[1]
@@ -267,7 +281,8 @@ end
 -- speaker for non-Bluetooth outputs so waves ripple smoothly across levels.
 local function addVolume(ctx, items, size: number, glyph: number, showPercent: boolean, caption, output, volume)
     local vertical = look.isVertical(ctx)
-    local volumeProps = devices.volumeControls({ key = "volume", help = "Volume" }, true, "volumeHud")
+    local volumeProps = menuOnRightClick(
+        devices.volumeControls({ key = "volume", help = "Volume" }, true, "volumeHud"), "outputs")
     local volumeGlyph = glyph * look.volumeGlyph
     local isBluetooth = output ~= nil and output.transport == "bluetooth"
     local hudActive, hudValue = scrollHud.active(ctx.state, "volumeHud")
@@ -388,9 +403,9 @@ function render(ctx)
     return look.pill(items, ctx)
 end
 
--- Right-clicking the keyboard layout pill opens a native macOS 27 Input Source
--- menu (glass.MENU: 24 pt rows, 8 pt corners, solid accent hover) with solid
--- keycap badges and a leading checkmark on the active layout.
+-- Right-clicking the keyboard layout pill opens a macOS 27 Input Source
+-- menu (glass.menu) with solid keycap badges and a checkmark on the active
+-- layout.
 local function layoutMenu(ctx)
     local layout = ctx.data.inputSource
     if not layout or #layout.sources == 0 then
@@ -399,26 +414,40 @@ local function layoutMenu(ctx)
     local light = glass.isLight(ctx)
     local keyFill = if light then "foreground" else "#FFFFFFFF"
     local keyInk = if light then "background" else "#000000E6"
-    local width = 216
-    local rows = { w = width, gap = 0 }
+    local items = {}
     for _, entry in layout.sources do
-        local current = entry.id == layout.id
         local hovered = ctx.state.menuHover == entry.id
-        local badgeFill = if hovered then "#FFFFFFFF" else keyFill
-        local badgeInk = if hovered and light then "accent" elseif hovered then "#000000E6" else keyInk
-        local row = { key = entry.id, w = width, gap = 0, pad = 0,
+        items[#items + 1] = {
+            key = entry.id,
+            title = entry.name,
+            checked = entry.id == layout.id,
             onClick = "input-source select " .. entry.id,
-            ui.box{ w = 6, h = 1 },
-            ui.row{ gap = 8, grow = 1,
-                look.glyph{ name = "checkmark", size = 11, weight = "semibold", w = 12, h = 12,
-                    color = "foreground", opacity = if current then 1 else 0 },
-                ui.stack{ w = 28, h = 16, radius = 4, fill = badgeFill,
-                    ui.text{ text = entry.short, size = 9.5, weight = "bold", color = badgeInk, maxWidth = 26 } },
-                look.text{ text = entry.name, size = 13, weight = "medium", grow = 1, maxWidth = width - 72 } },
-            ui.box{ w = 6, h = 1 } }
-        rows[#rows + 1] = ui.row(glass.menuRow(ctx, row, entry.id))
+            iconW = 28,
+            icon = ui.stack{ w = 28, h = 16, radius = 4, fill = if hovered then "#FFFFFFFF" else keyFill,
+                ui.text{ text = entry.short, size = 9.5, weight = "bold", maxWidth = 26,
+                    color = if hovered and light then "accent" elseif hovered then "#000000E6" else keyInk } },
+        }
     end
-    return look.panel(ctx, { pad = glass.MENU.pad, gap = 0, radius = glass.MENU.radius, ui.column(rows) })
+    return glass.menu(ctx, items, 200)
+end
+
+-- Right-clicking the volume tile opens the Sound menu, as the macOS menu
+-- bar's: the outputs with a checkmark on the current one, then Sound
+-- Settings.
+local function outputMenu(ctx)
+    local m = audio.model(ctx)
+    if #m.outputs == 0 then
+        return nil
+    end
+    local items: { any } = {}
+    for _, output in m.outputs do
+        items[#items + 1] = { key = "output:" .. output.select, title = output.name, checked = output.default,
+            symbol = output.symbol, onClick = output.select }
+    end
+    items[#items + 1] = "separator"
+    items[#items + 1] = { key = "sound-settings", title = "Sound Settings…", checked = false,
+        onClick = devices.openSoundSettings }
+    return glass.menu(ctx, items)
 end
 
 -- The panel the last tile clicked asked for, anchored directly next to it.
@@ -434,6 +463,8 @@ function popout(ctx)
         return look.panel(ctx, { w = look.panelOuter(look.width), audio.content(ctx, nil, audio.model(ctx)) })
     elseif panel == "layout" then
         return layoutMenu(ctx)
+    elseif panel == "outputs" then
+        return outputMenu(ctx)
     end
     return nil
 end
