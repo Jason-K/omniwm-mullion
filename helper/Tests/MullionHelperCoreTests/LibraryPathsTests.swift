@@ -117,6 +117,51 @@ private let lib = "/opt/homebrew/Cellar/libplist/lib/libplist.dylib"
   #expect(LibraryPaths.problem(path: dotted, user: 501) { homebrew[$0] } != nil)
 }
 
+/// Homebrew's links: lib/libplist.dylib → ../opt/libplist/lib/libplist.dylib,
+/// and opt/libplist → ../Cellar/libplist, as dyld follows them.
+private let links = [
+  "/opt/homebrew/lib/libplist.dylib": "../opt/libplist/lib/libplist.dylib",
+  "/opt/homebrew/opt/libplist": "../Cellar/libplist",
+]
+private let linked: [String: FileStat] = homebrew.merging([
+  "/opt/homebrew/lib": FileStat(owner: 501, group: 80, mode: dir | 0o775),
+  "/opt/homebrew/opt": FileStat(owner: 501, group: 80, mode: dir | 0o755),
+]) { $1 }
+
+@Test func followsEverySymlinkHop() {
+  #expect(
+    LibraryPaths.linkFolders(of: "/opt/homebrew/lib/libplist.dylib") { links[$0] }
+      == ["/opt/homebrew/lib", "/opt/homebrew/opt"])
+  #expect(LibraryPaths.linkFolders(of: lib) { links[$0] } == [])
+  #expect(LibraryPaths.linkFolders(of: "/a/b") { $0 == "/a" ? "/c" : nil } == ["/"])
+  #expect(LibraryPaths.linkFolders(of: "/a/x") { $0 == "/a/x" ? "/a/x" : nil } == nil)
+}
+
+@Test func acceptsTrustedFoldersHoldingSymlinks() {
+  let name = "/opt/homebrew/lib/libplist.dylib"
+  #expect(
+    LibraryPaths.linkProblem(path: name, user: 501, lookup: { linked[$0] }, link: { links[$0] })
+      == nil)
+  // Without links, there is nothing to check here.
+  #expect(
+    LibraryPaths.linkProblem(path: lib, user: 501, lookup: { _ in nil }, link: { _ in nil }) == nil)
+}
+
+@Test func refusesAWritableFolderHoldingASymlink() {
+  let name = "/opt/homebrew/lib/libplist.dylib"
+  for folder in ["/opt/homebrew/lib", "/opt/homebrew/opt"] {
+    var tree = linked
+    tree[folder] = FileStat(owner: 501, group: 20, mode: dir | 0o777)
+    let reason = LibraryPaths.linkProblem(
+      path: name, user: 501, lookup: { tree[$0] }, link: { links[$0] })
+    #expect(reason?.hasPrefix(folder + " ") == true)
+  }
+  #expect(
+    LibraryPaths.linkProblem(
+      path: "lib.dylib", user: 501, lookup: { linked[$0] }, link: { links[$0] })
+      != nil)
+}
+
 @Test func systemImages() {
   #expect(LibraryPaths.isSystemImage("/usr/lib/libSystem.B.dylib"))
   #expect(

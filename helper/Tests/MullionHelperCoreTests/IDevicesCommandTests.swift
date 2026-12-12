@@ -30,8 +30,8 @@ import Testing
   #expect(IDevicesCommand.parse(["--route", "bluetooth"]) == nil)
   #expect(IDevicesCommand.parse(["--route", "usb", "--deadline", "0"]) == nil)
   #expect(IDevicesCommand.parse(["--route", "usb", "--deadline", "inf"]) == nil)
-  // Past maxDeadline: a deadline that long is a mistake, and usleep
-  // would trap on one past about 4295 s.
+  // Past maxDeadline: only a sanity limit, as a deadline that long is a
+  // mistake (sleep(seconds:) would hold it).
   #expect(IDevicesCommand.parse(["--route", "usb", "--deadline", "120.5"]) == nil)
   #expect(IDevicesCommand.parse(["--route", "usb", "--deadline", "5000"]) == nil)
   #expect(IDevicesCommand.parse(["--route", "usb", "extra"]) == nil)

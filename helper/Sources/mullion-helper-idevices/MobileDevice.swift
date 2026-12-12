@@ -94,13 +94,18 @@ final class MobileDevice: @unchecked Sendable {
   /// image is checked again (LibraryCheck.loadedImages). Paths are
   /// resolved through symlinks first (resolvedPath): it is that path that
   /// is checked and loaded, so a link changed in between cannot point
-  /// elsewhere.
+  /// elsewhere. The folders holding those links must be trusted too
+  /// (LibraryPaths.linkProblem).
   static func load() -> MobileDevice? {
     for dir in LibraryPaths.candidates {
-      guard let plistPath = resolvedPath(dir + "/libplist-2.0.dylib"),
-        let imdPath = resolvedPath(dir + "/libimobiledevice-1.0.dylib")
-      else { continue }
-      if let problem = LibraryCheck.problem(roots: [plistPath, imdPath]) {
+      let plistName = dir + "/libplist-2.0.dylib"
+      let imdName = dir + "/libimobiledevice-1.0.dylib"
+      guard let plistPath = resolvedPath(plistName), let imdPath = resolvedPath(imdName) else {
+        continue
+      }
+      if let problem = LibraryCheck.linkProblem(plistName) ?? LibraryCheck.linkProblem(imdName)
+        ?? LibraryCheck.problem(roots: [plistPath, imdPath])
+      {
         LibraryCheck.refuse(problem)
         return nil
       }
@@ -165,9 +170,9 @@ final class MobileDevice: @unchecked Sendable {
 
   // ---- plist values ----
 
-  /// A battery level from an integer or real node (DeviceLine.level), or
-  /// nil. libplist keeps integers as 64 bits that plist_get_uint_val hands
-  /// over as they are: read them back as signed, so -1 stays -1.
+  /// A battery level from an integer node (DeviceLine.level(uintBits:),
+  /// which says why the bits are read back as signed) or a real one
+  /// (DeviceLine.level), or nil.
   func level(_ node: Handle?) -> Int? {
     guard let node = unsafe node else { return nil }
     switch unsafe nodeType(node) {
@@ -217,9 +222,16 @@ private enum LibraryCheck {
     return MachODependencies.problem(
       roots: roots,
       resolve: resolvedPath,
+      links: linkProblem,
       problem: { LibraryPaths.problem(path: $0, user: user, lookup: fileStat) },
       dependencies: dependencies
     )
+  }
+
+  /// Why a folder holding a symlink on the way from `name` to its file
+  /// must not be trusted (LibraryPaths.linkProblem), or nil.
+  static func linkProblem(_ name: String) -> String? {
+    LibraryPaths.linkProblem(path: name, user: getuid(), lookup: fileStat, link: linkTarget)
   }
 
   /// Every image now loaded outside /usr/lib and /System (this
@@ -231,6 +243,10 @@ private enum LibraryCheck {
       guard let raw = unsafe _dyld_get_image_name(index) else { continue }
       let name = unsafe String(cString: raw)
       if LibraryPaths.isSystemImage(name) { continue }
+      if let problem = linkProblem(name) {
+        refuse(problem)
+        return false
+      }
       guard let path = resolvedPath(name) else {
         refuse("\(name) cannot be resolved")
         return false
@@ -267,6 +283,19 @@ private enum LibraryCheck {
       }
       return got == count ? bytes : nil
     }
+  }
+
+  /// readlink: a symlink's target, or nil for anything else.
+  static func linkTarget(_ path: String) -> String? {
+    var buffer = [UInt8](repeating: 0, count: Int(PATH_MAX))
+    let count = buffer.withUnsafeMutableBytes {
+      unsafe readlink(path, $0.baseAddress, $0.count)
+    }
+    guard count >= 0 else { return nil }
+    // Bytes from a C call, not Data; decoded, not validated, so a link is
+    // never taken for a file.
+    // swiftlint:disable:next optional_data_string_conversion
+    return String(decoding: buffer[..<count], as: UTF8.self)
   }
 
   /// lstat: a symlink is reported as one, and so refused.

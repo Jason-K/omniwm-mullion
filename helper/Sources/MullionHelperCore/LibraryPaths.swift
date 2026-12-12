@@ -80,13 +80,76 @@ public enum LibraryPaths {
       return "\(path) must be a file owned by root or you, and not writable by group or others"
     }
     for dir in parents(of: path) {
-      guard let folder = lookup(dir) else { return "\(dir) cannot be read" }
-      guard isTrustedDirectory(folder, user: user) else {
-        return "\(dir) must be a folder owned by root or you, and not writable by others "
-          + "(nor its group, unless that is admin)"
+      if let reason = folderProblem(dir, user: user, lookup: lookup) { return reason }
+    }
+    return nil
+  }
+
+  /// Why `dir` is not a trusted folder (isTrustedDirectory), or nil.
+  private static func folderProblem(_ dir: String, user: UInt32, lookup: (String) -> FileStat?)
+    -> String?
+  {
+    guard let folder = lookup(dir) else { return "\(dir) cannot be read" }
+    guard isTrustedDirectory(folder, user: user) else {
+      return "\(dir) must be a folder owned by root or you, and not writable by others "
+        + "(nor its group, unless that is admin)"
+    }
+    return nil
+  }
+
+  /// Why a symlink on the way from `path` (absolute, as dyld is given it)
+  /// to the file it names could be replaced, or nil: each folder holding
+  /// one, and every folder above it up to "/", must pass the same folder
+  /// check as problem(path:user:lookup:). dyld follows the links itself
+  /// (Homebrew's lib and opt folders hold them), so checking only the
+  /// resolved path leaves those folders out. The resolved file is left to
+  /// problem(path:user:lookup:). `lookup` is lstat, `link` readlink: a
+  /// symlink's target, nil for anything else.
+  public static func linkProblem(
+    path: String, user: UInt32, lookup: (String) -> FileStat?, link: (String) -> String?
+  ) -> String? {
+    guard path.hasPrefix("/") else { return "\(path) is not an absolute path" }
+    guard let holders = linkFolders(of: path, link: link) else {
+      return "\(path) has too many symlinks to follow"
+    }
+    var checked: Set<String> = []
+    for holder in holders {
+      for dir in [holder] + parents(of: holder) where checked.insert(dir).inserted {
+        if let reason = folderProblem(dir, user: user, lookup: lookup) { return reason }
       }
     }
     return nil
+  }
+
+  /// The folders, resolved, that hold a symlink on the way from `path`
+  /// (absolute) to the file it names, in the order met; nil when there
+  /// are more than 32 links (MAXSYMLINKS), as in a loop. `link` as in
+  /// linkProblem.
+  static func linkFolders(of path: String, link: (String) -> String?) -> [String]? {
+    var folders: [String] = []
+    // The resolved part so far, "" for "/"; the parts still to walk,
+    // last one first.
+    var resolved = ""
+    var rest = path.split(separator: "/").reversed().map(String.init)
+    var hops = 0
+    while let part = rest.popLast() {
+      if part == "." { continue }
+      if part == ".." {
+        resolved = String(resolved[..<(resolved.lastIndex(of: "/") ?? resolved.startIndex)])
+        continue
+      }
+      let next = resolved + "/" + part
+      guard let target = link(next) else {
+        resolved = next
+        continue
+      }
+      hops += 1
+      guard hops <= 32 else { return nil }
+      folders.append(resolved.isEmpty ? "/" : resolved)
+      rest += target.split(separator: "/").reversed().map(String.init)
+      if target.hasPrefix("/") { resolved = "" }
+    }
+    return folders
   }
 
   /// Whether a loaded image (as dyld names it) is part of the system:

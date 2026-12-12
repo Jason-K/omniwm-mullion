@@ -122,7 +122,8 @@ private final class HyperWatcher {
   /// A signal asked to stop, or the parent went away: reparented, to
   /// launchd (pid 1) or otherwise.
   var shouldStop: Bool {
-    stopRequested.load(ordering: .relaxed) || getppid() != parent
+    let current = getppid()
+    return stopRequested.load(ordering: .relaxed) || current != parent || current == 1
   }
 
   func publish(_ active: Bool) {
@@ -299,7 +300,7 @@ private final class HyperWatcher {
     if state.shown { publish(false) }
     let until = now() + publisher.worstCaseDuration + 0.1
     while publisher.pump(now: now()), now() < until {
-      usleep(10_000)
+      sleep(seconds: 0.01)
     }
   }
 }

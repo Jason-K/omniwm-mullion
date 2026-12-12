@@ -117,7 +117,7 @@ private func readDevice(_ md: MobileDevice, udid: String, lookup: Int32) {
 
 /// The udids on one connection type, without repeats.
 private func udids(_ md: MobileDevice, connection: Int32) -> [String] {
-  var list: UnsafeMutablePointer<UnsafeMutableRawPointer?>?
+  var list: DeviceList?
   var count: Int32 = 0
   guard unsafe md.deviceListExtended(&list, &count) == 0, let list = unsafe list else { return [] }
   defer { _ = unsafe md.deviceListExtendedFree(list) }

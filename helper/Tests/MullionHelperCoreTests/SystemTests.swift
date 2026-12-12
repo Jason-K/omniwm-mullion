@@ -37,6 +37,8 @@ import Testing
   }
   #expect(elapsed(0.02) >= 0.02)
   for bad: Double in [0, -1, .nan, -.infinity] {
-    #expect(elapsed(bad) < 0.01)
+    // Well under the 1 s that -1 taken as its size would sleep, yet loose
+    // enough for a loaded runner.
+    #expect(elapsed(bad) < 0.5)
   }
 }

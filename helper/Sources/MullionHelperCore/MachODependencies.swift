@@ -100,18 +100,23 @@ public enum MachODependencies {
   /// Why one of `roots` or a library any of them loads, at any depth,
   /// must not be loaded, or nil when all pass. System images
   /// (LibraryPaths.isSystemImage) are not followed. `resolve` is
-  /// realpath (nil: missing), `problem` LibraryPaths.problem for a
-  /// resolved path, and `dependencies` names(cpu:read:) for a resolved
-  /// path.
+  /// realpath (nil: missing), `links` LibraryPaths.linkProblem for a
+  /// path as named, before it is resolved (dyld follows its symlinks),
+  /// `problem` LibraryPaths.problem for a resolved path, and
+  /// `dependencies` names(cpu:read:) for a resolved path.
   public static func problem(
     roots: [String],
     resolve: (String) -> String?,
+    links: (String) -> String?,
     problem: (String) -> String?,
     dependencies: (String) -> [String]?
   ) -> String? {
+    var named: Set<String> = []
     var seen: Set<String> = []
     var queue = roots
     while let next = queue.popLast() {
+      guard named.insert(next).inserted else { continue }
+      if let reason = links(next) { return reason }
       guard let path = resolve(next) else { return "\(next) cannot be resolved" }
       guard seen.insert(path).inserted else { continue }
       if let reason = problem(path) { return reason }

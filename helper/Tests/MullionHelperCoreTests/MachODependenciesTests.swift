@@ -175,11 +175,14 @@ private let tree: [String: [String]] = [
   "/h/ssl.dylib": ["/h/plist.dylib"],
 ]
 
-private func walk(bad: String? = nil, tree: [String: [String]] = tree) -> (String?, [String]) {
+private func walk(
+  bad: String? = nil, badLink: String? = nil, tree: [String: [String]] = tree
+) -> (String?, [String]) {
   var checked: [String] = []
   let reason = MachODependencies.problem(
     roots: ["/h/plist.dylib", "/h/imd.dylib"],
     resolve: { tree[$0] != nil ? $0 : nil },
+    links: { $0 == badLink ? "\($0) has a bad link" : nil },
     problem: {
       checked.append($0)
       return $0 == bad ? "\($0) is bad" : nil
@@ -200,6 +203,12 @@ private func walk(bad: String? = nil, tree: [String: [String]] = tree) -> (Strin
   #expect(walk(bad: "/h/ssl.dylib").0 == "/h/ssl.dylib is bad")
 }
 
+@Test func checksTheLinksOfEveryNameBeforeResolvingIt() {
+  // As the loader names it, before @loader_path is resolved away.
+  #expect(walk(badLink: "/h/ssl.dylib").0 == "/h/ssl.dylib has a bad link")
+  #expect(walk(badLink: "/h/imd.dylib").0 == "/h/imd.dylib has a bad link")
+}
+
 @Test func refusesMissingAndUncheckableDependencies() {
   var missing = tree
   missing["/h/glue.dylib"] = ["/h/gone.dylib"]
@@ -210,7 +219,8 @@ private func walk(bad: String? = nil, tree: [String: [String]] = tree) -> (Strin
     walk(tree: rpath).0
       == "/h/glue.dylib loads @rpath/ssl.dylib, which cannot be checked before loading")
   let unreadable = MachODependencies.problem(
-    roots: ["/h/a.dylib"], resolve: { $0 }, problem: { _ in nil }, dependencies: { _ in nil }
+    roots: ["/h/a.dylib"], resolve: { $0 }, links: { _ in nil }, problem: { _ in nil },
+    dependencies: { _ in nil }
   )
   #expect(unreadable == "/h/a.dylib is not a readable Mach-O library")
 }

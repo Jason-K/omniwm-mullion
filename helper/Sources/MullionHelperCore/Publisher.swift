@@ -22,7 +22,8 @@ public protocol Spawner: AnyObject {
 /// Publishes Hyper's state through one child at a time, never waiting on
 /// it, so a wedged omniwmctl cannot stall the event tap. A state asked for
 /// while a child runs waits, and only the latest one goes out, so the last
-/// state always lands last. A child still running after `timeout` seconds
+/// state always lands last; not at all when it is the state that child
+/// just published successfully. A child still running after `timeout` seconds
 /// is killed, once.
 ///
 /// When publishing the latest state fails (the child could not start,
@@ -83,6 +84,9 @@ public final class Publisher {
         }
       case .succeeded:
         child = nil
+        // The state waiting is the one that just went out: starting it
+        // again would only run the same omniwmctl twice.
+        if pending == childState { pending = nil }
       case .failed:
         child = nil
         failed(childState, now: now)

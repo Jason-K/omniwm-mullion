@@ -5,8 +5,10 @@
 import PackageDescription
 
 /// Swift 7 behaviour, on now: `any` written out for existentials, imports
-/// internal unless marked public, and a module's members visible only
-/// where it is imported.
+/// internal unless marked public, a module's members visible only where
+/// it is imported, conformances isolated as their types are, nonisolated
+/// async functions run on their caller's actor, and weak captures that
+/// cannot be reassigned.
 let upcoming: [SwiftSetting] = [
   .enableUpcomingFeature("ExistentialAny"),
   .enableUpcomingFeature("InternalImportsByDefault"),

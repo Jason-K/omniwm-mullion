@@ -52,10 +52,33 @@ final class FakeSpawner: Spawner {
   publisher.publish(true, now: 0.02)
   #expect(spawner.spawned == [true])
   spawner.finishAll()
+  // The latest state is the one that just went out: not started again.
+  #expect(!publisher.pump(now: 0.03))
+  #expect(spawner.spawned == [true])
+}
+
+@Test func differentLatestStateGoesOutAfterChild() {
+  let spawner = FakeSpawner()
+  let publisher = Publisher(spawner: spawner)
+  publisher.publish(true, now: 0)
+  publisher.publish(false, now: 0.01)
+  #expect(spawner.spawned == [true])
+  spawner.finishAll()
+  #expect(publisher.pump(now: 0.02))
+  #expect(spawner.spawned == [true, false])
+  spawner.finishAll()
+  #expect(!publisher.pump(now: 0.03))
+}
+
+@Test func failedChildDoesNotDropTheSameLatestState() {
+  let spawner = FakeSpawner()
+  let publisher = Publisher(spawner: spawner)
+  publisher.publish(true, now: 0)
+  publisher.publish(false, now: 0.01)
+  publisher.publish(true, now: 0.02)
+  spawner.finishAll(failing: true)
   #expect(publisher.pump(now: 0.03))
   #expect(spawner.spawned == [true, true])
-  spawner.finishAll()
-  #expect(!publisher.pump(now: 0.04))
 }
 
 @Test func overdueChildIsKilledOnce() {
