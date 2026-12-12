@@ -326,7 +326,8 @@ check "hints: settings gone" "$(grep 'mullion.scratchpadHints' $CALLS | tail -1 
 # ---- Dim Inactive Windows: mullion.dimming ----
 
 # Read with omniwmctl query (stood in for) only when settings.luau changed;
-# a failed or unreadable query publishes nothing and is tried again.
+# a failed or unreadable query publishes nothing and is tried again after
+# DIMMING_RETRY seconds, or at once when settings.luau changes again.
 print -r -- '#!/bin/sh
 printf "%s\n" "$*" >> '${(qq)CALLS}'
 [ "$1" = query ] && [ "$2" = inactive-dimming ] || exit 0
@@ -352,7 +353,18 @@ dimming_refresh
 check "dimming: unreadable, nothing" "$(grep -c 'mullion.dimming' $CALLS)" "2"
 print -r -- '{"ok":true,"result":{"payload":{"enabled":true}}}' >|$WORK/dimming.json
 dimming_refresh
-check "dimming: tried again" "$(grep -c 'mullion.dimming' $CALLS)" "3"
+check "dimming: failed, not queried again at once" "$(grep -c 'query inactive-dimming' $CALLS)" "3"
+dimming_retry_at=$SECONDS
+dimming_refresh
+check "dimming: tried again after the wait" "$(grep -c 'mullion.dimming' $CALLS)" "3"
+print -r -- 'not json' >|$WORK/dimming.json
+print -r -- 'borders = { inactiveWindowDimming = { enabled = false } } -- off' >|$SETTINGS
+dimming_refresh
+check "dimming: failed again" "$(grep -c 'mullion.dimming' $CALLS)" "3"
+print -r -- '{"ok":true,"result":{"payload":{"enabled":false}}}' >|$WORK/dimming.json
+print -r -- 'borders = { inactiveWindowDimming = { enabled = false } }' >|$SETTINGS
+dimming_refresh
+check "dimming: settings changed, tried at once" "$(grep 'mullion.dimming' $CALLS | tail -1)" 'shell set mullion.dimming {"enabled":false}'
 CTL=$saved_ctl
 rm -f $SETTINGS
 

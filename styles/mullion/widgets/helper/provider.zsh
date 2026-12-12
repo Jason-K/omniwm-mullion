@@ -30,7 +30,9 @@
 #   whether OmniWM's Dim Inactive Windows is on, for the Control Center
 #   tile. Shell widgets cannot read it, so it is read with omniwmctl query
 #   inactive-dimming, only when settings.luau changed: OmniWM saves the
-#   setting there whichever way it is turned on or off.
+#   setting there whichever way it is turned on or off. A query that failed
+#   is tried again after DIMMING_RETRY seconds, or at once when
+#   settings.luau changes again.
 #
 # mullion.idevices, every DEVICE_POLL seconds: the battery of every iPhone
 # and iPad reachable over USB or Wi-Fi, and of the Apple Watches paired with
@@ -97,10 +99,17 @@
 # switches the mode. The device name is remembered and passed on, which
 # matters when more than one pair is connected. Turned off (no pods-control
 # runs) when noise control is off in the options.
+# Conversation Awareness takes a second pods-control run, so it is read
+# only when the mode reading changed (another pair, mode or error), after
+# an action, and when the reading is due to be sent again (below);
+# otherwise the last value is kept in the reading.
 # The same reading goes out as the shell value mullion.airpods for the
 # sound panel (lib/mullion/noise-control.luau), which cannot read the
 # provider's state. It is sent when it changes and at least every
 # AIRPODS_REPUBLISH seconds, and {"off": true} when the provider stops.
+# The pair it was read from is also written to $CACHE/airpods-device, for
+# the Flex recipe flex/mullion-airpods: its commands cannot read shell
+# values, and without --device pods-control could set another pair.
 #
 # libimobiledevice, OpenLogi and pods-control are optional and looked up again now and then
 # while missing, so installing them later works without restarting OmniWM.
@@ -213,6 +222,7 @@ AIRPODS_REPUBLISH=60
 AIRPODS_MISSING_POLL=300
 AIRPODS_TIMEOUT=5
 AP_OUTPUT=$JOBS/airpods.out
+AIRPODS_DEVICE_FILE=$CACHE/airpods-device
 airpods_device=
 
 # Publish a reading ($1: shell value name) for the widgets. omniwmctl gets
@@ -708,34 +718,67 @@ airpods_read() {
         else error("bad") end' <<<"$(pods_raw listening-mode list)" 2>/dev/null)
     [[ -n $out ]] || out='{"device":null,"mode":null,"modes":[],"error":"bad-output"}'
     # Conversation Awareness ("on" or "off") for the sound panel, left out
-    # when the AirPods do not report it.
+    # when the AirPods do not report it. Read when airpods_start asked for
+    # it or the mode reading changed; otherwise the last value is kept. This
+    # runs in a background job, so it sees those as they were when the job
+    # started.
     if [[ $out == *'"error":null}' ]]; then
-        local ca
-        ca=$($JQ -r 'objects | select(.result == "ok") | .conversationAwareness
-            | select(. == "on" or . == "off")' <<<"$(pods_raw conversation-awareness get)" 2>/dev/null)
+        local ca=$airpods_ca
+        if [[ -n $airpods_ca_due || $out != "$airpods_base" ]]; then
+            ca=$($JQ -r 'objects | select(.result == "ok") | .conversationAwareness
+                | select(. == "on" or . == "off")' <<<"$(pods_raw conversation-awareness get)" 2>/dev/null)
+        fi
         [[ -n $ca ]] && out=${out%\}},\"conversationAwareness\":\"$ca\"}
     fi
     print -r -- $out
 }
 
+# Start a reading in the background (see airpods_read), unless one is still
+# running. Conversation Awareness is read too when $1 is set (after an
+# action) or when the reading is due to be sent again: then the reading
+# sent on a timer never carries a value kept from before, which would undo
+# what a Flex command set since.
+airpods_ca_due=
+airpods_start() {
+    job_running airpods && return
+    airpods_ca_due=
+    if [[ -n ${1:-} ]] || (( SECONDS >= airpods_published_at + AIRPODS_REPUBLISH )); then
+        airpods_ca_due=1
+    fi
+    start_job airpods airpods_read
+}
+
 # Hand a mode reading ($1) to the component, and plan the next one: soon
 # while AirPods answer, rarely while none are connected (the pill sends
 # airpods-refresh when they connect) or pods-control is missing. One jq.
+# The reading is sent again on a timer only when it read Conversation
+# Awareness anew (see airpods_start); the next one does, a pass later.
 airpods_state='{}'
 airpods_published=
 airpods_published_at=0
+# The last mode reading without Conversation Awareness, and its value, for
+# airpods_read; the pair written to AIRPODS_DEVICE_FILE.
+airpods_base=
+airpods_ca=
+airpods_device_saved=
 airpods_apply() {
     local -a out
     out=("${(@f)$($JQ -r --argjson at $EPOCHSECONDS 'objects
         | (["state", "mode", .] | tojson), (.error // "" | tostring),
-          (del(.at) | tojson), (. + {at: $at} | tojson)' \
+          (del(.at) | tojson), (. + {at: $at} | tojson),
+          (del(.at, .conversationAwareness) | tojson), (.conversationAwareness // "" | tostring),
+          (.device // "" | tostring)' \
         <<<"$1" 2>/dev/null)}")
     [[ ${out[1]:-} == '["state",'* ]] || return
     airpods_state=$1
+    airpods_base=${out[5]:-}
+    airpods_ca=${out[6]:-}
     print -r -- $out[1]
-    if [[ ${out[3]:-} != "$airpods_published" ]] || (( SECONDS >= airpods_published_at + AIRPODS_REPUBLISH )); then
+    if [[ ${out[3]:-} != "$airpods_published" ]] \
+        || { [[ -n $airpods_ca_due ]] && (( SECONDS >= airpods_published_at + AIRPODS_REPUBLISH )) }; then
         publish mullion.airpods "${out[4]}" && airpods_published=${out[3]} airpods_published_at=$SECONDS
     fi
+    airpods_save_device "${out[7]:-}"
     local wait
     case ${out[2]:-} in
         '') wait=$AIRPODS_POLL ;;
@@ -745,19 +788,41 @@ airpods_apply() {
     next_airpods=$(( SECONDS + wait ))
 }
 
+# Write the pair the reading came from ($1, empty for none) to
+# AIRPODS_DEVICE_FILE when it changed, through a new private file renamed
+# over the old one, so the Flex recipe never reads half a name. With no
+# pair the file goes, and the recipe's commands leave the choice to
+# pods-control.
+airpods_save_device() {
+    [[ $1 == "$airpods_device_saved" ]] && return 0
+    if [[ -z $1 ]]; then
+        rm -f $AIRPODS_DEVICE_FILE 2>/dev/null
+        airpods_device_saved=
+        return 0
+    fi
+    cache_dir || return 0
+    local tmp
+    tmp=$(/usr/bin/mktemp $AIRPODS_DEVICE_FILE.XXXXXX 2>/dev/null) || return 0
+    if print -rn -- "$1" >|$tmp 2>/dev/null && mv -f $tmp $AIRPODS_DEVICE_FILE 2>/dev/null; then
+        airpods_device_saved=$1
+    else
+        rm -f $tmp
+    fi
+}
+
 # An AirPods action ($1: id, $2: name, $3: mode, $4: device). A background
 # reading still running is stopped first, so it cannot hand on an older mode
-# after this one. airpods-set answers as soon as the mode is set (with the
-# last reading) and reads the new mode in the background, so the loop waits
-# for one pods-control run, not two.
+# after this one. Both answer at once with the last reading and read the
+# AirPods in the background, Conversation Awareness included, so the loop
+# waits for at most one pods-control run (airpods-set's), not two or three.
 airpods_action() {
     local id=$1 name=$2 mode=$3
     [[ -n $4 ]] && airpods_device=$4
     stop_job airpods
     case $name in
         airpods-refresh)
-            airpods_apply "$(airpods_read)"
             result "$id" true "$airpods_state"
+            airpods_start now
             ;;
         airpods-set)
             case $mode in
@@ -777,7 +842,7 @@ airpods_action() {
                 answer=${answer#error}
                 result "$id" false "$(text "${${answer# }:-Could not change the mode}")"
             fi
-            start_job airpods airpods_read
+            airpods_start now
             ;;
     esac
 }
@@ -1288,17 +1353,30 @@ hyper_start() {
 }
 
 # Publish Dim Inactive Windows' state (see mullion.dimming above) when
-# settings.luau changed since the last reading that was published.
+# settings.luau changed since the last reading that was published. The
+# query runs in the loop, within CTL_TIMEOUT seconds, so one that failed
+# (OmniWM busy or too old to answer) is tried again only after
+# DIMMING_RETRY seconds, unless settings.luau changes again meanwhile.
+DIMMING_RETRY=60
 dimming_key=-
+dimming_failed_key=-
+dimming_retry_at=0
 dimming_refresh() {
     local REPLY key reading
     file_key $SETTINGS
     key=$REPLY
     [[ $key == "$dimming_key" ]] && return 0
-    TOOL_TIMEOUT=$CTL_TIMEOUT timed $JOBS/dimming.out "$CTL" query inactive-dimming --format json || return 0
-    reading=$($JQ -c '.result.payload | objects | {enabled: (.enabled == true)}' $JOBS/dimming.out 2>/dev/null)
-    [[ $reading == '{'* ]] || return 0
-    publish mullion.dimming "$reading" && dimming_key=$key
+    [[ $key == "$dimming_failed_key" ]] && (( SECONDS < dimming_retry_at )) && return 0
+    if TOOL_TIMEOUT=$CTL_TIMEOUT timed $JOBS/dimming.out "$CTL" query inactive-dimming --format json; then
+        reading=$($JQ -c '.result.payload | objects | {enabled: (.enabled == true)}' $JOBS/dimming.out 2>/dev/null)
+        if [[ $reading == '{'* ]] && publish mullion.dimming "$reading"; then
+            dimming_key=$key
+            return 0
+        fi
+    fi
+    dimming_failed_key=$key
+    dimming_retry_at=$(( SECONDS + DIMMING_RETRY ))
+    return 0
 }
 
 # Publish the scratchpad shortcut letters (toggleScratchpad.<id>, see
@@ -1333,7 +1411,7 @@ refresh() {
     if [[ -n $airpods_enabled ]] && (( SECONDS >= next_airpods )); then
         # Until the reading arrives; airpods_apply plans the next one.
         next_airpods=$(( SECONDS + AIRPODS_POLL ))
-        start_job airpods airpods_read
+        airpods_start
     fi
     (( SECONDS >= next_meetings )) && meetings_refresh
     meetings_alert

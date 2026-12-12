@@ -13,10 +13,19 @@
 --   mullion.airpodsSet       {<field>: value, "at": seconds}, after a
 --                            change, so the tick moves before the helper's
 --                            next reading
+--
+-- The pair the helper reads (the device in its mullion.airpods reading) is
+-- set, not whichever pair pods-control would pick when more than one is
+-- connected. A recipe cannot read shell values, so the helper also writes
+-- that device's name to ~/Library/Caches/mullion/airpods-device; without
+-- the file pods-control chooses, as before.
 
--- pods-control from Homebrew, on Apple silicon or Intel.
-local PODS = { "/bin/sh", "-c", 'PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" exec pods-control "$@"',
-    "pods-control" }
+-- pods-control from Homebrew, on Apple silicon or Intel, with --device for
+-- the helper's pair when it wrote one.
+local PODS = { "/bin/sh", "-c", [[PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+device=$(cat "$HOME/Library/Caches/mullion/airpods-device" 2>/dev/null)
+if [ -n "$device" ]; then set -- --device "$device" "$@"; fi
+exec pods-control "$@"]], "pods-control" }
 
 local function announce(field: string, value: string)
     omniwm.dispatch("shell", "set", "mullion.airpodsSet",

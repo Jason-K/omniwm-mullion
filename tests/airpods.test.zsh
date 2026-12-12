@@ -59,17 +59,61 @@ action() { # name args-json
 
 STATE='{"device":"Pods","mode":"adaptive","modes":["off","adaptive"],"error":null,"conversationAwareness":"off"}'
 # Not in $( ): the provider remembers the device between actions.
+# airpods-refresh answers at once with the last reading and reads the
+# AirPods in the background.
 : >|$CALLS
 action airpods-refresh '{"device":"Pods"}' >|$WORK/out
 out=$(<$WORK/out)
-check "refresh state" "$(head -1 <<<$out)" "[\"state\",\"mode\",$STATE]"
-check "refresh result" "$(tail -1 <<<$out)" "[\"result\",\"1\",true,$STATE]"
+check "refresh: answered at once" "$out" '["result","1",true,{}]'
+check "refresh: read in the background" "$(job_running airpods || [[ -e $JOBS/airpods.json ]] && print yes)" "yes"
+wait
+collect_jobs >|$WORK/out
+out=$(<$WORK/out)
+check "refresh state" "$out" "[\"state\",\"mode\",$STATE]"
+check "refresh: last reading" "$airpods_state" "$STATE"
 check "shell value sent" "$(grep -c '^shell set mullion\.airpods ' $PUBLISHED)" "1"
 check "shell value: mode" "$(grep '^shell set mullion\.airpods ' $PUBLISHED | grep -c '"mode"')" "1"
+check "device passed on" "$(head -1 $CALLS)" "--device Pods listening-mode list --json"
+check "device saved for the Flex recipe" "$(cat $AIRPODS_DEVICE_FILE)" "Pods"
 # The same reading again is not sent again within a minute.
 action airpods-refresh '{"device":"Pods"}' >/dev/null
+wait
+collect_jobs >/dev/null
 check "unchanged: not sent again" "$(grep -c '^shell set mullion\.airpods ' $PUBLISHED)" "1"
-check "device passed on" "$(head -1 $CALLS)" "--device Pods listening-mode list --json"
+
+# Conversation Awareness: read after an action, but a timed reading of the
+# same mode keeps the last value instead of running pods-control again.
+check "awareness: read after an action" "$(grep -c 'conversation-awareness get' $CALLS)" "2"
+: >|$CALLS
+next_airpods=0
+refresh >/dev/null
+wait
+collect_jobs >|$WORK/out
+check "awareness: kept" "$(grep -c 'conversation-awareness get' $CALLS)" "0"
+check "awareness: still in the reading" "$airpods_state" "$STATE"
+# Read again when the reading is due to be sent again.
+airpods_published_at=$(( SECONDS - AIRPODS_REPUBLISH ))
+next_airpods=0
+refresh >/dev/null
+wait
+collect_jobs >/dev/null
+check "awareness: read when sent again" "$(grep -c 'conversation-awareness get' $CALLS)" "1"
+check "awareness: sent again" "$(grep -c '^shell set mullion\.airpods ' $PUBLISHED)" "2"
+# And when the mode reading changed (here: another pair).
+: >|$CALLS
+airpods_base='{"device":"Other"}'
+next_airpods=0
+refresh >/dev/null
+wait
+collect_jobs >/dev/null
+check "awareness: read for another reading" "$(grep -c 'conversation-awareness get' $CALLS)" "1"
+# No pair: the saved one goes.
+airpods_apply '{"device":null,"mode":null,"modes":[],"error":"no-device"}' >/dev/null
+check "device file gone" "$([[ -e $AIRPODS_DEVICE_FILE ]] && print kept || print gone)" "gone"
+: >|$CALLS
+action airpods-refresh '{"device":"Pods"}' >/dev/null
+wait
+collect_jobs >/dev/null
 
 check "set" "$(action airpods-set '{"mode":"off"}' | tail -1 | $JQ -c '.[2]')" "true"
 check "device remembered" "$(grep -c -- '--device Pods listening-mode set off' $CALLS)" "1"
