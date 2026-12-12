@@ -119,11 +119,10 @@ private final class HyperWatcher {
     publisher = Publisher(spawner: OmniWMCtlSpawner(ctl: ctl), timeout: publishTimeout)
   }
 
-  /// A signal asked to stop, or the parent went away: reparented, to
-  /// launchd (pid 1) or otherwise.
+  /// A signal asked to stop, or the parent went away (ParentWatch).
   var shouldStop: Bool {
-    let current = getppid()
-    return stopRequested.load(ordering: .relaxed) || current != parent || current == 1
+    ParentWatch.shouldStop(
+      parent: parent, current: getppid(), stopRequested: stopRequested.load(ordering: .relaxed))
   }
 
   func publish(_ active: Bool) {

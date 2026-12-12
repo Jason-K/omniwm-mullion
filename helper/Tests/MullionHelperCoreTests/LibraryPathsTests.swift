@@ -137,6 +137,24 @@ private let linked: [String: FileStat] = homebrew.merging([
   #expect(LibraryPaths.linkFolders(of: "/a/x") { $0 == "/a/x" ? "/a/x" : nil } == nil)
 }
 
+@Test func checksFoldersLeftByDotDot() {
+  // /h/l → a/b/../../x: /h/a and /h/a/b are entered, then left.
+  let target = { (path: String) in path == "/h/l" ? "a/b/../../x" : nil }
+  #expect(LibraryPaths.linkFolders(of: "/h/l", link: target) == ["/h", "/h/a/b", "/h/a"])
+  let trusted = FileStat(owner: 0, group: 0, mode: dir | 0o755)
+  var tree: [String: FileStat] = ["/": trusted, "/h": trusted, "/h/a": trusted, "/h/a/b": trusted]
+  #expect(
+    LibraryPaths.linkProblem(path: "/h/l", user: 501, lookup: { tree[$0] }, link: target) == nil)
+  tree["/h/a/b"] = FileStat(owner: 501, group: 20, mode: dir | 0o777)
+  #expect(
+    LibraryPaths.linkProblem(path: "/h/l", user: 501, lookup: { tree[$0] }, link: target)?
+      .hasPrefix("/h/a/b ") == true)
+  tree["/h/a/b"] = trusted
+  tree["/h/a"] = nil
+  #expect(
+    LibraryPaths.linkProblem(path: "/h/l", user: 501, lookup: { tree[$0] }, link: target) != nil)
+}
+
 @Test func acceptsTrustedFoldersHoldingSymlinks() {
   let name = "/opt/homebrew/lib/libplist.dylib"
   #expect(

@@ -122,11 +122,17 @@ public enum LibraryPaths {
   }
 
   /// The folders, resolved, that hold a symlink on the way from `path`
-  /// (absolute) to the file it names, in the order met; nil when there
-  /// are more than 32 links (MAXSYMLINKS), as in a loop. `link` as in
-  /// linkProblem.
+  /// (absolute) to the file it names, or that the walk enters and then
+  /// leaves by "..", each once, in the order first met; nil when there
+  /// are more than 32 links (MAXSYMLINKS), as in a loop. With the folders
+  /// above each, and the resolved file's (problem(path:user:lookup:)),
+  /// that is every folder the walk visits: any other one is above a later
+  /// one. `link` as in linkProblem.
   static func linkFolders(of path: String, link: (String) -> String?) -> [String]? {
     var folders: [String] = []
+    func add(_ folder: String) {
+      if !folders.contains(folder) { folders.append(folder) }
+    }
     // The resolved part so far, "" for "/"; the parts still to walk,
     // last one first.
     var resolved = ""
@@ -135,6 +141,7 @@ public enum LibraryPaths {
     while let part = rest.popLast() {
       if part == "." { continue }
       if part == ".." {
+        if !resolved.isEmpty { add(resolved) }
         resolved = String(resolved[..<(resolved.lastIndex(of: "/") ?? resolved.startIndex)])
         continue
       }
@@ -145,7 +152,7 @@ public enum LibraryPaths {
       }
       hops += 1
       guard hops <= 32 else { return nil }
-      folders.append(resolved.isEmpty ? "/" : resolved)
+      add(resolved.isEmpty ? "/" : resolved)
       rest += target.split(separator: "/").reversed().map(String.init)
       if target.hasPrefix("/") { resolved = "" }
     }
