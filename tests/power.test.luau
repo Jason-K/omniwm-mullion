@@ -180,11 +180,14 @@ do
         ctx.data.settings = settings
         return menubar.shows(ctx, key)
     end
-    check("pinned over menu bar", pinned(wifiShown, "wifi", { alwaysShowWifi = true }), true)
+    local bluetoothShown = value("bluetooth shown", { at = NOW, items = { wifi = true, bluetooth = true }, modes = {} })
+    check("pinned over menu bar", pinned(bluetoothShown, "bluetooth", { alwaysShowBluetooth = true }), true)
     check("clock has no pin", pinned(modes, "clock", { alwaysShow = true }), false)
-    check("pin off: auto", pinned(wifiShown, "wifi", { alwaysShowWifi = false }), false)
-    check("other tile's pin ignored", pinned(wifiShown, "wifi", { alwaysShowBluetooth = true }), false)
-    check("non-boolean pin ignored", pinned(wifiShown, "wifi", { alwaysShowWifi = "yes" }), false)
+    check("pin off: auto", pinned(bluetoothShown, "bluetooth", { alwaysShowBluetooth = false }), false)
+    check("other tile's pin ignored", pinned(bluetoothShown, "bluetooth", { alwaysShow = true }), false)
+    check("non-boolean pin ignored", pinned(bluetoothShown, "bluetooth", { alwaysShowBluetooth = "yes" }), false)
+    -- Wi-Fi has no widget pin, so the capsule and the Live Activity agree.
+    check("Wi-Fi has no pin", pinned(wifiShown, "wifi", { alwaysShowWifi = true }), false)
     local powerNever = value("power never", { at = NOW, items = {}, modes = { power = "never" } })
     check("pinned power over never", pinned(powerNever, "power", { alwaysShow = true }), true)
 end
@@ -193,7 +196,7 @@ end
 do
     local owners = {
         notifications = "notifications", controlCenter = "control-center", omniwm = "omniwm",
-        tray = "tray", power = "power", wifi = "controls", bluetooth = "controls",
+        tray = "tray", power = "power", bluetooth = "controls",
     }
     for key, option in menubar.PINNED do
         local owner = owners[key]
@@ -202,6 +205,18 @@ do
         check("pin declared for " .. key, declared and declared.type, "boolean")
         check("pin off by default for " .. key, declared and declared.default, false)
     end
+end
+
+-- The Live Activity's Wi-Fi alert skips itself while the System capsule
+-- shows Wi-Fi. Both go by the helper's choice, which every widget reads:
+-- with Wi-Fi set to "always", the live widget sees Wi-Fi shown too.
+do
+    local ctx = context({ ["mullion.menubar"] = modes })
+    ctx.data.settings = { wifiAlert = true }
+    check("helper's always: no alert", menubar.shows(ctx, "wifi"), true)
+    ctx = context({ ["mullion.menubar"] = wifiShown })
+    ctx.data.settings = { wifiAlert = true }
+    check("auto, menu bar shows Wi-Fi: alert", menubar.shows(ctx, "wifi"), false)
 end
 
 -- The defaults repeat the helper's options; they must not drift apart.

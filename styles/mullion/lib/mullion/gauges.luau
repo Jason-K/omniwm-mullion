@@ -70,40 +70,33 @@ function gauges.strokeWidth(ringSize: number): number
     return math.clamp(math.round(ringSize * 0.084 * 10) / 10, 2.0, 2.8)
 end
 
--- Foreground arc for a closed 360° gauge (0..1); nil when effectively empty.
-function gauges.closedArc(fraction: number): string?
+-- Foreground arc on a ring of `radius` from `startDeg` clockwise, filled to
+-- `fraction` (0..1) of `spanDeg`; the whole `track` when (nearly) full, nil
+-- when effectively empty.
+local function fillArc(fraction: number, startDeg: number, spanDeg: number, radius: number, track: string): string?
     local clamped = math.clamp(fraction, 0, 1)
     if clamped <= 0.005 then
         return nil
     end
     if clamped >= 0.995 then
-        return CLOSED_TRACK
+        return track
     end
-    return arcPath(0, clamped * 360, R)
+    return arcPath(startDeg, clamped * spanDeg, radius)
+end
+
+-- Foreground arc for a closed 360° gauge (0..1); nil when effectively empty.
+function gauges.closedArc(fraction: number): string?
+    return fillArc(fraction, 0, 360, R, CLOSED_TRACK)
 end
 
 -- Foreground arc for a perimeter 360° progress ring (0..1); nil when empty.
 function gauges.perimeterArc(fraction: number): string?
-    local clamped = math.clamp(fraction, 0, 1)
-    if clamped <= 0.005 then
-        return nil
-    end
-    if clamped >= 0.995 then
-        return PERIMETER_TRACK
-    end
-    return arcPath(0, clamped * 360, PERIM_R)
+    return fillArc(fraction, 0, 360, PERIM_R, PERIMETER_TRACK)
 end
 
 -- Foreground arc for an open 276° gauge (0..1); nil when effectively empty.
 function gauges.openArc(fraction: number): string?
-    local clamped = math.clamp(fraction, 0, 1)
-    if clamped <= 0.005 then
-        return nil
-    end
-    if clamped >= 0.995 then
-        return OPEN_TRACK
-    end
-    return arcPath(OPEN_START_DEG, clamped * OPEN_SPAN_DEG, R)
+    return fillArc(fraction, OPEN_START_DEG, OPEN_SPAN_DEG, R, OPEN_TRACK)
 end
 
 -- Playback progress fraction (0..1) from a media snapshot without reading
@@ -184,31 +177,37 @@ export type GaugeOpts = {
     badge: Element?,
 }
 
--- Closed 360° circular gauge with optional centered element (numeral or icon).
-function gauges.closed(ctx: Context?, opts: GaugeOpts): Element
+local function keyed(prefix: string?, suffix: string): string?
+    return if prefix then prefix .. suffix else nil
+end
+
+-- The stack every gauge draws on: the empty `track` and, over it, the `arc`
+-- (nil when empty) in opts.color, both `stroke` wide. Its key is opts.key ..
+-- `ringKey`, and its paths' opts.key .. `part` .. "-track" and "-fill".
+-- Returns the stack's props, for the gauge to add its centre to. (Public so
+-- the tests can hand it their stand-in for ui, as they do the gauges.)
+function gauges.ringStack(ctx: Context?, opts: GaugeOpts, track: string, arc: string?, stroke: number,
+    ringKey: string, part: string): { [any]: any }
     local ringSize = opts.size
-    local stroke = gauges.strokeWidth(ringSize)
-    local keyPrefix = opts.key
     local stack: { [any]: any } = {
-        key = if keyPrefix then keyPrefix .. "-ring" else nil,
+        key = keyed(opts.key, ringKey),
         w = ringSize,
         h = ringSize,
         decorative = true,
         ui.path{
-            key = if keyPrefix then keyPrefix .. "-track" else nil,
+            key = keyed(opts.key, part .. "-track"),
             w = ringSize,
             h = ringSize,
             viewBox = { 0, 0, 24, 24 },
-            d = CLOSED_TRACK,
+            d = track,
             border = glass.emptyTrack(ctx),
             borderWidth = stroke,
             decorative = true,
         },
     }
-    local arc = gauges.closedArc(opts.fraction)
     if arc then
         stack[#stack + 1] = ui.path{
-            key = if keyPrefix then keyPrefix .. "-fill" else nil,
+            key = keyed(opts.key, part .. "-fill"),
             w = ringSize,
             h = ringSize,
             viewBox = { 0, 0, 24, 24 },
@@ -219,6 +218,13 @@ function gauges.closed(ctx: Context?, opts: GaugeOpts): Element
             decorative = true,
         }
     end
+    return stack
+end
+
+-- Closed 360° circular gauge with optional centered element (numeral or icon).
+function gauges.closed(ctx: Context?, opts: GaugeOpts): Element
+    local stack = gauges.ringStack(ctx, opts, CLOSED_TRACK, gauges.closedArc(opts.fraction),
+        gauges.strokeWidth(opts.size), "-ring", "")
     if opts.center then
         stack[#stack + 1] = opts.center
     end
@@ -229,44 +235,15 @@ end
 -- optional small symbol nested in the 84° bottom opening.
 function gauges.open(ctx: Context?, opts: GaugeOpts): Element
     local ringSize = opts.size
-    local stroke = gauges.strokeWidth(ringSize)
     local keyPrefix = opts.key
-    local stack: { [any]: any } = {
-        key = if keyPrefix then keyPrefix .. "-ring" else nil,
-        w = ringSize,
-        h = ringSize,
-        decorative = true,
-        ui.path{
-            key = if keyPrefix then keyPrefix .. "-track" else nil,
-            w = ringSize,
-            h = ringSize,
-            viewBox = { 0, 0, 24, 24 },
-            d = OPEN_TRACK,
-            border = glass.emptyTrack(ctx),
-            borderWidth = stroke,
-            decorative = true,
-        },
-    }
-    local arc = gauges.openArc(opts.fraction)
-    if arc then
-        stack[#stack + 1] = ui.path{
-            key = if keyPrefix then keyPrefix .. "-fill" else nil,
-            w = ringSize,
-            h = ringSize,
-            viewBox = { 0, 0, 24, 24 },
-            d = arc,
-            border = opts.color,
-            borderWidth = stroke,
-            animate = glass.GENTLE,
-            decorative = true,
-        }
-    end
+    local stack = gauges.ringStack(ctx, opts, OPEN_TRACK, gauges.openArc(opts.fraction),
+        gauges.strokeWidth(ringSize), "-ring", "")
     if opts.center then
         -- Lift the centered numeral slightly into the upper bowl when a bottom
         -- symbol occupies the gap.
         local lift = if opts.badge then -math.max(1, math.round(ringSize * 0.05)) else 0
         stack[#stack + 1] = ui.stack{
-            key = if keyPrefix then keyPrefix .. "-center" else nil,
+            key = keyed(keyPrefix, "-center"),
             w = ringSize,
             h = ringSize,
             dy = lift,
@@ -277,7 +254,7 @@ function gauges.open(ctx: Context?, opts: GaugeOpts): Element
     if opts.badge then
         local badgeH = math.max(9, math.round(ringSize * 0.34))
         stack[#stack + 1] = ui.stack{
-            key = if keyPrefix then keyPrefix .. "-badge" else nil,
+            key = keyed(keyPrefix, "-badge"),
             align = "bottom",
             w = ringSize,
             h = badgeH,
@@ -289,43 +266,28 @@ function gauges.open(ctx: Context?, opts: GaugeOpts): Element
     return ui.stack(stack)
 end
 
+-- A ring `size` across filled to `value` percent, with the value as the
+-- numeral at its centre, all in `color`: closed, or open with `badge` (such
+-- as a gauges.badgeSymbol) in its bottom opening.
+function gauges.valueRing(ctx: Context?, key: string, size: number, value: number, color: string,
+    badge: Element?): Element
+    local opts: GaugeOpts = {
+        key = key,
+        size = size,
+        fraction = value / 100,
+        color = color,
+        center = gauges.valueLabel(tostring(math.round(value)), size, color),
+        badge = badge,
+    }
+    return if badge then gauges.open(ctx, opts) else gauges.closed(ctx, opts)
+end
+
 -- Thin 360° perimeter progress ring (e.g. around Now Playing album artwork),
 -- sized to hug the outer edge of a `size × size` circular tile.
 function gauges.perimeterRing(ctx: Context?, opts: GaugeOpts): Element
-    local ringSize = opts.size
-    local stroke = math.clamp(math.round(ringSize * 0.045 * 10) / 10, 1.3, 1.8)
-    local keyPrefix = opts.key
-    local stack: { [any]: any } = {
-        key = if keyPrefix then keyPrefix .. "-perim" else nil,
-        w = ringSize,
-        h = ringSize,
-        decorative = true,
-        ui.path{
-            key = if keyPrefix then keyPrefix .. "-perim-track" else nil,
-            w = ringSize,
-            h = ringSize,
-            viewBox = { 0, 0, 24, 24 },
-            d = PERIMETER_TRACK,
-            border = glass.emptyTrack(ctx),
-            borderWidth = stroke,
-            decorative = true,
-        },
-    }
-    local arc = gauges.perimeterArc(opts.fraction)
-    if arc then
-        stack[#stack + 1] = ui.path{
-            key = if keyPrefix then keyPrefix .. "-perim-fill" else nil,
-            w = ringSize,
-            h = ringSize,
-            viewBox = { 0, 0, 24, 24 },
-            d = arc,
-            border = opts.color,
-            borderWidth = stroke,
-            animate = glass.GENTLE,
-            decorative = true,
-        }
-    end
-    return ui.stack(stack)
+    local stroke = math.clamp(math.round(opts.size * 0.045 * 10) / 10, 1.3, 1.8)
+    return ui.stack(gauges.ringStack(ctx, opts, PERIMETER_TRACK, gauges.perimeterArc(opts.fraction), stroke,
+        "-perim", "-perim"))
 end
 
 return table.freeze(gauges)

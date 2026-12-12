@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 -- Copyright (C) 2026 olujicz
 --
--- Modified by olujicz: 2026-12-08 to 2026-12-10. Based on the sections of
+-- Modified by olujicz: 2026-12-08 to 2026-12-12. Based on the sections of
 -- OmniWM's Default system stats widget (widgets/system-stats), changed to:
 -- Mullion's unified macOS 27 System Stats popover, through OmniWM's
 -- look.systemStatsSection hook: single smoky Liquid Glass sheet with hairline
@@ -103,6 +103,19 @@ local function line(look, symbol: string, label: string, value: string, width: n
         look.text{ text = value, size = 12, weight = "medium", style = "mono" } }
 end
 
+-- The top of the network graph's scale, as the widget's sparklines take it:
+-- the highest rate in the history, never under 1 KB/s.
+local function peak(history): number
+    local top = 1024
+    for _, value in history.down do
+        top = math.max(top, value)
+    end
+    for _, value in history.up do
+        top = math.max(top, value)
+    end
+    return top
+end
+
 local function network(look, ctx, m, width: number)
     local rates = ctx.data.network
     local graph = { w = width, h = GRAPH }
@@ -121,8 +134,9 @@ local function network(look, ctx, m, width: number)
         if down then
             graph[#graph + 1] = ui.path{ d = down, w = width, h = GRAPH, border = DOWN_COLOR, borderWidth = 1.5 }
         end
-        if m.network.peak then
-            graph[#graph + 1] = look.text{ align = "topLeading", dy = 2, text = speed(ctx, m.network.peak), size = 10,
+        local history = ctx.data.networkHistory
+        if history then
+            graph[#graph + 1] = look.text{ align = "topLeading", dy = 2, text = speed(ctx, peak(history)), size = 10,
                 style = "mono", color = "secondaryForeground/0.72", decorative = true }
         end
     else

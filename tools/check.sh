@@ -13,16 +13,25 @@
 # as well. Without those shell files only syntax is checked. Each check is
 # skipped with a warning when its tool is missing.
 #
-# A second folder, such as tests/, has its Luau files type-checked too,
+# Further folders, such as tests/, have their Luau files type-checked too,
 # with or without OmniWM's shell files; only diagnostics in those files are
 # reported, so the style's own findings are not repeated.
 #
-# OMNIWM_SHELL overrides the shell folder (default ~/.config/omniwm/shell).
-style=$(cd "${1:?usage: check.sh <style folder> [tests folder]}" && pwd) || exit 1
-tests=
-if [ -n "$2" ]; then
-    tests=$(cd "$2" && pwd) || exit 1
-fi
+# A widget whose header calls it OmniWM's Default widget "unchanged" must
+# match OmniWM's copy below its header comment.
+#
+# A folder of Flex recipes (packages whose package.luau says kind = "flex",
+# such as flex/) is checked instead against the API recipes run with,
+# OmniWM's omniwm-config.d.luau, in strict mode: syntax only without it.
+#
+# OMNIWM_SHELL overrides the shell folder (default ~/.config/omniwm/shell),
+# OMNIWM_CONFIG_DEFINITIONS the Flex definitions (default
+# omniwm-config.d.luau beside the shell folder).
+style=$(cd "${1:?usage: check.sh <style folder> [tests folder...]}" && pwd) || exit 1
+shift
+for folder in "$@"; do
+    [ -d "$folder" ] || { echo "check: $folder is not a folder" >&2; exit 1; }
+done
 shell=${OMNIWM_SHELL:-$HOME/.config/omniwm/shell}
 status=0
 
@@ -58,6 +67,30 @@ if [ -n "$notexec" ]; then
     status=1
 fi
 
+# A widget that ships OmniWM's Default widget unchanged (only to give it
+# options of its own) says so in its header, the comment lines it starts
+# with. Below that header it must stay OmniWM's file, so a fix OmniWM makes
+# there is not lost to a stale copy. Skipped without OmniWM's copy.
+body() { awk 'body || !/^--/ { body = 1; print }' "$1"; }
+for widget in "$style"/widgets/*/init.luau; do
+    [ -f "$widget" ] && [ -d "$shell/default/widgets" ] || continue
+    awk '!/^--/ { exit } { print }' "$widget" | grep -q "widget, unchanged" || continue
+    name=$(basename "$(dirname "$widget")")
+    upstream="$shell/default/widgets/$name/init.luau"
+    if [ ! -f "$upstream" ]; then
+        echo "check: widgets/$name not compared with OmniWM's ($upstream not found)"
+        continue
+    fi
+    if [ "$(body "$upstream")" != "$(body "$widget")" ]; then
+        if own=$(mktemp) && body "$widget" >"$own"; then
+            body "$upstream" | diff -u --label "$upstream" --label "$widget" - "$own"
+        fi
+        rm -f "$own"
+        echo "check: widgets/$name says it is OmniWM's widget unchanged, but differs from it below its header"
+        status=1
+    fi
+done
+
 tests_checked=
 
 # The seconds feed redraws whatever reads it on every timed update, so the
@@ -78,14 +111,29 @@ if ! command -v luau-lsp >/dev/null 2>&1; then
     exit $status
 fi
 
+# A diagnostic starts with its file(line,column). Its message can run over
+# further lines, indented or (in strict mode) not; prints the output with
+# those lines joined to the diagnostic they belong to, one line each, so a
+# report shows every diagnostic whole and under its file and line. A notice
+# or an empty line ends a diagnostic.
+joined() {
+    printf '%s\n' "$1" | awk '
+        /^[^ ]+\([0-9]+,[0-9]+\): / { if (d != "") print d; d = $0; next }
+        /^\[(INFO|WARN)\]/ || /^$/ { if (d != "") print d; d = ""; print; next }
+        d != "" { sub(/^[[:space:]]+/, ""); d = d " " $0; next }
+        { print }
+        END { if (d != "") print d }'
+}
+
 # luau-lsp exits non-zero for any diagnostic, including ones in OmniWM's own
 # default files, so its status cannot tell a crash from a finding. Instead
 # every line must be its banner, a notice (such as "[WARN] No definitions
 # file provided by client" without OmniWM's) or a diagnostic (with its
-# indented detail); anything else, such as a crash or a bad flag, fails the
-# check. $1 is the output, $2 a line it must hold.
+# indented detail, or the further lines of a strict message, see joined);
+# anything else, such as a crash or a bad flag, fails the check. $1 is the
+# output, $2 a line it must hold.
 ran_cleanly() {
-    unexpected=$(printf '%s\n' "$1" | grep -vE '^\[(INFO|WARN)\]' | grep -vE '^[^ ]+\([0-9]+,[0-9]+\): ' \
+    unexpected=$(joined "$1" | grep -vE '^\[(INFO|WARN)\]' | grep -vE '^[^ ]+\([0-9]+,[0-9]+\): ' \
         | grep -vE '^([[:space:]]|$)')
     if ! printf '%s\n' "$1" | grep -F "$2" >/dev/null; then
         unexpected="${unexpected:-luau-lsp printed no \"$2\"}"
@@ -102,27 +150,66 @@ alternatives() { printf '%s\n' "$1" | grep . | sed 's/[.]/[.]/g' | paste -sd '|'
 
 files=$(cd "$style" && find . -name '*.luau' | sed 's|^\./||' | sort)
 
-# Type-checks the tests folder from its parent, so its requires (such as
-# ../styles/mullion/lib/...) resolve. The tests run in the luau CLI, not in
-# OmniShell, and stand in for the omniwm global themselves, so they are
-# checked without OmniWM's definitions, under the default solver (nonstrict
-# mode under the new one lets type mismatches through). Prints the tests'
-# own diagnostics and fails on any.
+# Type-checks each further folder (the arguments) from its parent, so its
+# requires (such as ../styles/mullion/lib/...) resolve. The tests run in the
+# luau CLI, not in OmniShell, and stand in for the omniwm global themselves,
+# so they are checked without OmniWM's definitions, under the default solver
+# (nonstrict mode under the new one lets type mismatches through). Prints
+# the folders' own diagnostics and fails on any.
 check_tests() {
-    [ -n "$tests" ] || return 0
-    parent=$(dirname "$tests")
-    test_files=$(cd "$parent" && find "$(basename "$tests")" -name '*.luau' | sort)
-    [ -n "$test_files" ] || return 0
-    test_output=$(cd "$parent" && printf '%s\n' "$test_files" \
-        | xargs luau-lsp analyze --platform=standard 2>&1)
-    ran_cleanly "$test_output" '[' || return 1
-    test_report=$(printf '%s\n' "$test_output" | grep -E "^($(alternatives "$test_files"))\(")
-    if [ -n "$test_report" ]; then
-        printf '%s\n' "$test_report"
-        return 1
-    fi
-    tests_checked=", tests type-checked"
+    for folder in "$@"; do
+        folder=$(cd "$folder" && pwd) || return 1
+        parent=$(dirname "$folder")
+        test_files=$(cd "$parent" && find "$(basename "$folder")" -name '*.luau' | sort)
+        [ -n "$test_files" ] || continue
+        test_output=$(cd "$parent" && printf '%s\n' "$test_files" \
+            | xargs luau-lsp analyze --platform=standard 2>&1)
+        ran_cleanly "$test_output" '[' || return 1
+        test_report=$(joined "$test_output" | grep -E "^($(alternatives "$test_files"))\(")
+        if [ -n "$test_report" ]; then
+            printf '%s\n' "$test_report"
+            return 1
+        fi
+        tests_checked=", tests type-checked"
+    done
 }
+
+# Flex recipes run in OmniWM's config VM, not in OmniShell: their API is
+# omniwm-config.d.luau, and nonstrict mode under the new solver lets type
+# mismatches and unknown omniwm fields through, so they are checked in
+# strict mode. Every diagnostic in a recipe fails the check.
+config=${OMNIWM_CONFIG_DEFINITIONS:-$(dirname "$shell")/omniwm-config.d.luau}
+if [ ! -f "$style/style.luau" ] \
+    && grep -lE '^[[:space:]]*kind[[:space:]]*=[[:space:]]*"flex"' "$style"/*/package.luau >/dev/null 2>&1; then
+    if [ ! -f "$config" ]; then
+        output=$(cd "$style" && printf '%s\n' "$files" | xargs luau-lsp analyze --platform=standard 2>&1)
+        ran_cleanly "$output" '[' || exit 1
+        errors=$(printf '%s\n' "$output" | grep 'SyntaxError')
+        if [ -n "$errors" ]; then
+            printf '%s\n' "$errors"
+            exit 1
+        fi
+        [ $status -eq 0 ] && echo "check: ok (Flex recipes, Luau syntax only: $config not found)"
+        exit $status
+    fi
+    if ! strictrc=$(mktemp) || ! printf '{"languageMode": "strict"}\n' >"$strictrc"; then
+        echo "check: could not make a temporary file" >&2
+        exit 1
+    fi
+    trap 'rm -f "$strictrc"' EXIT
+    output=$(cd "$style" && printf '%s\n' "$files" \
+        | xargs luau-lsp analyze --platform=standard --flag:LuauSolverV2=true \
+            --base-luaurc="$strictrc" --definitions=@omniwm="$config" 2>&1)
+    ran_cleanly "$output" '[INFO] Loading definitions file' || exit 1
+    report=$(joined "$output" | grep -E "^($(alternatives "$files"))\(")
+    if [ -n "$report" ]; then
+        printf '%s\n' "$report"
+        exit 1
+    fi
+    check_tests "$@" || exit 1
+    [ $status -eq 0 ] && echo "check: ok (Flex recipes type-checked in strict mode against $config$tests_checked)"
+    exit $status
+fi
 
 if [ ! -f "$shell/omniwm.d.luau" ] || [ ! -d "$shell/default" ]; then
     output=$(cd "$style" && printf '%s\n' "$files" | xargs luau-lsp analyze --platform=standard 2>&1)
@@ -132,7 +219,7 @@ if [ ! -f "$shell/omniwm.d.luau" ] || [ ! -d "$shell/default" ]; then
         printf '%s\n' "$errors"
         exit 1
     fi
-    check_tests || exit 1
+    check_tests "$@" || exit 1
     [ $status -eq 0 ] && echo "check: ok (Luau syntax only$tests_checked: OmniWM's default style not found in $shell)"
     exit $status
 fi
@@ -160,7 +247,7 @@ ran_cleanly "$output" '[INFO] Loading definitions file' || exit 1
 # Report only the style's own files, and not the widget entry points
 # (render, popout) that OmniShell calls but nothing in the file does, nor
 # writes to the widget globals omniwm.d.luau declares (interval, spanIslands).
-report=$(printf '%s\n' "$output" \
+report=$(joined "$output" \
     | grep -E "^($(alternatives "$files"))\(" \
     | grep -vE "FunctionUnused: Function '(render|popout|trigger)' is never used" \
     | grep -vE "BuiltinGlobalWrite: Built-in global '(interval|spanIslands)' is overwritten")
@@ -222,7 +309,7 @@ if [ -n "$consumers" ]; then
         exit 1
     fi
 fi
-check_tests || exit 1
+check_tests "$@" || exit 1
 if [ -n "$tests_checked" ]; then
     checked="types and tests"
 else

@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 -- Copyright (C) 2026 olujicz
 --
--- Modified by olujicz: 2026-12-07 to 2026-12-11.
+-- Modified by olujicz: 2026-12-07 to 2026-12-12.
 -- OmniWM's Default lib/calendar.luau with local changes:
 -- * the next timed event within 12 hours sits on an accent card under the
 --   month;
@@ -307,8 +307,7 @@ function calendar.content(ctx, width: number?, m)
                     look.button("chevron.right", m.next, { w = 22, h = 20, radius = 10, size = 10,
                         help = "Next Month" }) },
                 -- New event: opens the Calendar app, like the plus in its toolbar.
-                look.button("plus", m.open, { w = 24, h = 24, radius = 12, size = 10,
-                    fill = "foreground/0.08", hover = "foreground/0.14", pressFill = "foreground/0.20",
+                look.button("plus", m.open, look.smallButton{ w = 24, h = 24, radius = 12, size = 10,
                     help = "New Event" }) },
             grid(m.month, width) }
     end

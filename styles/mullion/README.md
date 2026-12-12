@@ -48,7 +48,7 @@ The clock, notifications, Wi-Fi, Bluetooth, Control Center, OmniWM, hidden items
 - **When the menu bar doesn't show it**: the default for every tile but the clock, which defaults to **Always**. The tile shows while the menu bar hides itself (**System Settings > Menu Bar > Automatically hide and show the menu bar**). It also shows while that item is off in the menu bar (Wi-Fi, Bluetooth, OmniWM's icon) or hidden by the Hidden Bar. Changes show within a few seconds.
 - **Always** or **Never**.
 
-To keep a tile on the bar whatever the menu bar shows, turn on **Always show on the bar** in that widget's own options (Settings > Styles & Widgets): `notifications`, `control-center`, `omniwm`, `tray` and `power`. Wi-Fi and Bluetooth sit in the System capsule, so their switches, **Always show Wi-Fi** and **Always show Bluetooth**, are in the `controls` options. Off, the helper's choice applies.
+To keep a tile on the bar whatever the menu bar shows, turn on **Always show on the bar** in that widget's own options (Settings > Styles & Widgets): `notifications`, `control-center`, `omniwm`, `tray` and `power`. Bluetooth sits in the System capsule, so its switch, **Always show Bluetooth**, is in the `controls` options. Off, the helper's choice applies. Wi-Fi has no such switch: set the helper's **Wi-Fi tile** to **Always** instead. The Live Activity reads that choice too, so it doesn't repeat the capsule's Wi-Fi outage as an alert; a widget can't read another widget's options.
 
 System Stats has no menu bar item to follow. Its button stays hidden, and the panel opens from Live Activity alerts or `shell toggle system-stats`. Turn on **Show button on the bar** in its options to keep the button on the bar.
 

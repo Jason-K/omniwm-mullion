@@ -56,11 +56,14 @@ local function concealed(ctx, key: string): boolean
 end
 
 -- The widget option, in the drawing widget's settings.luau, that keeps the
--- tile for a key on the bar. The System capsule (controls) draws both Wi-Fi
--- and Bluetooth, so each has its own.
+-- tile for a key on the bar. The System capsule (controls) draws Bluetooth
+-- beside other tiles, so its pin has its own name. Wi-Fi has none: the Live
+-- Activity (widgets/live) skips its Wi-Fi alert while the capsule shows
+-- Wi-Fi, and a widget reads only its own options, so both go by the helper's
+-- choice alone, which every widget reads.
 local PINNED: { [string]: string } = table.freeze({
     notifications = "alwaysShow", controlCenter = "alwaysShow", omniwm = "alwaysShow",
-    tray = "alwaysShow", power = "alwaysShow", wifi = "alwaysShowWifi", bluetooth = "alwaysShowBluetooth",
+    tray = "alwaysShow", power = "alwaysShow", bluetooth = "alwaysShowBluetooth",
 }) :: any
 
 local function pinned(ctx, key: string): boolean

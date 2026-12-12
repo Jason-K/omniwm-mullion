@@ -9,11 +9,6 @@ return {
     options = {
         -- On, the tile stays even while the macOS menu bar shows its item;
         -- off, it shows only while the menu bar doesn't (lib/mullion/menubar.luau).
-        alwaysShowWifi = {
-            type = "boolean",
-            title = "Always show Wi-Fi",
-            default = false,
-        },
         alwaysShowBluetooth = {
             type = "boolean",
             title = "Always show Bluetooth",

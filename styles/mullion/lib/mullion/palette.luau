@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 -- Copyright (C) 2026 olujicz
 --
--- Modified by olujicz: 2026-12-07 to 2026-12-11.
+-- Modified by olujicz: 2026-12-07 to 2026-12-12.
 -- The command palette in plain Liquid Glass, as OmniWM's Default (no rim or
 -- shadow on top of the glass), with the selected row, mode and tile in a
 -- strong accent fill and white text like Spotlight (stronger than the bar's
@@ -206,7 +206,24 @@ function palette.add(hooks, theme)
             hover, theme.press, theme.spring, pressFill))
     end
 
-    hooks.commandPaletteRow = function(_ctx, item, width)
+    -- The width of a trailing hint or badge text: measured where OmniShell
+    -- can (in the system font; shortcut badges draw monospaced), else about
+    -- 7 pt a character.
+    local function textWidth(ctx, text: string, size: number, weight: string): number
+        local format = ctx and ctx.format
+        if format and format.measure then
+            return math.ceil((format.measure(text, { size = size, weight = weight })))
+        end
+        return (utf8.len(text) or #text) * 7
+    end
+
+    -- The width of a badge's text, as badge() draws it.
+    local function badgeTextWidth(ctx, item): number
+        local tone = TONES[item.tone] or TONES.neutral
+        return textWidth(ctx, item.text or "", if tone.mono then 10 else 11, "semibold")
+    end
+
+    hooks.commandPaletteRow = function(ctx, item, width)
         local selected = item.selected
         local text = if selected then theme.selectedText else nil
         local faint = if selected then "accentForeground/0.8" else "secondaryForeground"
@@ -233,16 +250,16 @@ function palette.add(hooks, theme)
         if hasTrailing then
             local est = 0
             if item.hint then
-                est += #item.hint * 7 + 12
+                est += textWidth(ctx, item.hint, 11, "medium") + 12
                 if item.hintShortcut and item.hintShortcut ~= "" then
-                    est += #item.hintShortcut * 7 + 16
+                    est += badgeTextWidth(ctx, { text = item.hintShortcut, tone = "shortcut" }) + 16
                 end
             end
             for _, entry in item.badges do
-                est += #(entry.text or "") * 7 + (if entry.symbol then 14 else 0) + 16
+                est += badgeTextWidth(ctx, entry) + (if entry.symbol then 14 else 0) + 16
             end
             for _, mark in item.marks do
-                est += #(mark.text or "") * 7 + (if mark.symbol then 14 else 0) + 16
+                est += badgeTextWidth(ctx, mark) + (if mark.symbol then 14 else 0) + 16
             end
             reserved = math.clamp(est, 48, TRAILING)
         end

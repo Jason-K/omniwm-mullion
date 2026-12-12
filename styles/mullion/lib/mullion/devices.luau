@@ -19,7 +19,7 @@ local VOLUME_STEP = 2
 -- button (the widget's popout shows it when ctx.state.panel is "volume");
 -- otherwise "shell toggle volume" opens the volume widget's.
 -- hudKey: optional ctx.state key for transient scroll-HUD feedback (scroll-hud.luau).
-function devices.volumeControls(props, inPlace: boolean?, hudKey: string?)
+function devices.volumeControls(props: { [any]: any }, inPlace: boolean?, hudKey: string?): { [any]: any }
     props.onClick = function(next, event)
         if event.button == "middle" then
             if inPlace then
@@ -36,15 +36,7 @@ function devices.volumeControls(props, inPlace: boolean?, hudKey: string?)
     props.onScroll = function(next, event)
         local steps = audio.scroll(next, event, VOLUME_STEP)
         if steps ~= 0 and hudKey ~= nil then
-            local live = next.data.volume
-            local active, prev = scrollHud.active(next.state, hudKey)
-            local base: number = if type(live) == "number" and live ~= next.state[hudKey .. "Base"] then live
-                elseif active and type(prev) == "number" then prev
-                elseif type(live) == "number" then live
-                else 0
-            local target = math.clamp(math.round(base + steps * VOLUME_STEP), 0, 100)
-            next.state[hudKey .. "Base"] = live
-            scrollHud.touch(next.state, hudKey, target)
+            scrollHud.step(next.state, hudKey, next.data.volume, steps * VOLUME_STEP)
         end
     end
     return props
@@ -68,7 +60,7 @@ devices.HEADPHONES = audio.HEADPHONES
 -- AirPods, otherwise the single reading. Matched by name, so a second pair
 -- of connected headphones never lends its battery; when no name matches, a
 -- lone pair of connected headphones is taken as the output. nil when unknown.
-function devices.battery(ctx, output): number?
+function devices.battery(ctx: Context, output: any): number?
     local bt = ctx.data.bluetooth
     local match, only, count = nil, nil, 0
     for _, device in (bt and bt.devices) or {} do

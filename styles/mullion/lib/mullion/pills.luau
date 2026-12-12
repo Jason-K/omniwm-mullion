@@ -11,6 +11,7 @@ local gauges = require("./gauges")
 local glass = require("./glass")
 local menubar = require("./menubar")
 local weatherPanel = require("./weather-panel")
+local wifiLevels = require("./wifi-summary")
 
 local HOVER = glass.HOVER
 local IDLE_SYMBOL, IDLE_HINT = glass.IDLE_SYMBOL, glass.IDLE_HINT
@@ -165,10 +166,9 @@ local function menuBarTile(ctx, key: string, child)
     return pills.barButton(ctx, { hover = HOVER, child })
 end
 
--- OmniWM's Wi-Fi bars: 3 from -60 dBm, 2 from -70, 1 from -80, else 0.
-function pills.wifiBars(rssi: number): number
-    return if rssi >= -60 then 3 elseif rssi >= -70 then 2 elseif rssi >= -80 then 1 else 0
-end
+-- OmniWM's Wi-Fi bars: 3 from -60 dBm, 2 from -70, 1 from -80, else 0
+-- (lib/mullion/wifi-summary).
+pills.wifiBars = wifiLevels.bars
 
 -- The fan keeps its bars until the signal is WIFI_MARGIN dBm past an edge,
 -- so a signal on the edge between two levels does not flicker between them.

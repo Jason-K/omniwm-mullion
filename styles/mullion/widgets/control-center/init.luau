@@ -263,6 +263,8 @@ function popout(ctx: Context)
         end, { w = tabWidth, h = 30, help = tab.label, fill = if active then "foreground/0.10" else nil })
     end
     local props = { w = CONTENT + 28, look.heading(title), ui.row(tabs), SECTIONS[current](ctx) }
+    -- The tab drawn, for Control Center's sheet (look.controlCenterPanel).
+    props.tab = current
     -- The music widget's model, for Control Center's Now Playing (look.controlCenterPanel).
     props.media = media.model(ctx)
     return look.controlCenterPanel and look.controlCenterPanel(ctx, props) or look.panel(ctx, props)

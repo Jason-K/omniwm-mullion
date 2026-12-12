@@ -1,3 +1,4 @@
+--!strict
 -- SPDX-License-Identifier: GPL-2.0-only
 -- Copyright (C) 2026 olujicz
 --
@@ -10,16 +11,18 @@
 -- Each tile opens its popover directly beside itself; the wifi, bluetooth,
 -- batteries, volume and media widgets remain in the bar as empty anchors for
 -- "shell toggle" keyboard shortcuts.
--- Settings (widgets/controls/settings.luau): alwaysShowWifi,
--- alwaysShowBluetooth, mainLayout, batteryPercent.
+-- Settings (widgets/controls/settings.luau): alwaysShowBluetooth, mainLayout,
+-- batteryPercent.
 
 local look = require("../lib/look")
 local glass = require("../lib/mullion/glass")
 local gauges = require("../lib/mullion/gauges")
-local audio = require("../lib/audio")
-local bluetooth = require("../lib/bluetooth")
-local wifi = require("../lib/wifi")
-local battery = require("../lib/battery")
+-- OmniWM's own libs, written without types: strict mode would check each
+-- use against what their code happens to read.
+local audio: any = require("../lib/audio")
+local bluetooth: any = require("../lib/bluetooth")
+local wifi: any = require("../lib/wifi")
+local battery: any = require("../lib/battery")
 local devices = require("../lib/mullion/devices")
 local menubar = require("../lib/mullion/menubar")
 local power = require("../lib/mullion/power")
@@ -34,7 +37,7 @@ local setting, slot, captioned = util.setting, util.slot, util.captioned
 -- names the panel first, then OmniWM opens this widget's popout anchored at
 -- the tile. `settings`, when given, is the command right-click runs (the
 -- System Settings pane, as Control Center's tiles do).
-local function opens(props, panel: string, settings: string?)
+local function opens(props: { [any]: any }, panel: string, settings: string?): { [any]: any }
     props.onClick = function(next) next.state.panel = panel end
     props.popout = true
     props.onRightClick = settings
@@ -44,7 +47,7 @@ end
 -- A tile whose right-click opens `panel` as a menu next to itself. The left
 -- click only opens the popout, so the right button names the panel as it
 -- goes down, before OmniWM opens the popout on its release.
-local function menuOnRightClick(props, panel: string)
+local function menuOnRightClick(props: { [any]: any }, panel: string): { [any]: any }
     props.onRightClick = ui.popout
     props.onPress = function(next, event)
         if event.button == "right" and event.phase == "down" then
@@ -55,7 +58,7 @@ local function menuOnRightClick(props, panel: string)
 end
 
 -- The keyboard layout you normally type in; any other shows an amber pill.
-local function mainLayout(ctx, layout)
+local function mainLayout(ctx: Context, layout: any): any
     local wanted = setting(ctx, "mainLayout", "")
     if wanted == "" then
         return layout.sources[1]
@@ -70,7 +73,7 @@ end
 
 -- Connectivity (Wi-Fi, Bluetooth when hidden from the macOS menu bar) and
 -- keyboard layout: top sub-section of the unified System capsule.
-local function addConnectivityAndInput(ctx, items, size: number)
+local function addConnectivityAndInput(ctx: Context, items: { any }, size: number)
     local vertical = look.isVertical(ctx)
     if menubar.shows(ctx, "wifi") then
         local state = wifi.state(ctx)
@@ -135,7 +138,7 @@ end
 -- charge monochrome on Liquid Glass and tints only for charging or low levels.
 -- `settings` is the tile's right-click command: Battery settings for the
 -- Mac's own battery, none for a peripheral's.
-local function batteryGaugeTile(ctx, size: number, opts: {
+local function batteryGaugeTile(ctx: Context, size: number, opts: {
     key: string,
     level: number,
     charging: boolean?,
@@ -152,28 +155,14 @@ local function batteryGaugeTile(ctx, size: number, opts: {
     local props = opens({ key = opts.key, h = size, help = opts.help }, "batteries", opts.settings)
     local ring
     if opts.showPercent then
-        local label = gauges.valueLabel(tostring(math.round(opts.level)), ringSize, tint or look.controlTint)
+        local badge = nil
         if opts.badge then
             local badgeColor = if opts.charging then "success"
                 elseif opts.plugged and not opts.charging then "secondaryForeground"
                 else ringColor
-            ring = gauges.open(ctx, {
-                key = opts.key,
-                size = ringSize,
-                fraction = opts.level / 100,
-                color = ringColor,
-                center = label,
-                badge = gauges.badgeSymbol(opts.badge, ringSize, badgeColor),
-            })
-        else
-            ring = gauges.closed(ctx, {
-                key = opts.key,
-                size = ringSize,
-                fraction = opts.level / 100,
-                color = ringColor,
-                center = label,
-            })
+            badge = gauges.badgeSymbol(opts.badge, ringSize, badgeColor)
         end
+        ring = gauges.valueRing(ctx, opts.key, ringSize, opts.level, ringColor, badge)
     else
         local glyphName = if opts.charging then "bolt.fill" else opts.symbol
         ring = gauges.closed(ctx, {
@@ -193,7 +182,8 @@ end
 
 -- Batteries: the Mac's own, or the lowest connected device on a Mac without
 -- one; low keyboards and mice add an alert tile.
-local function addBatteries(ctx, items, size: number, glyph: number, showPercent: boolean, caption, output, muted: boolean)
+local function addBatteries(ctx: Context, items: { any }, size: number, glyph: number, showPercent: boolean,
+    caption: (string) -> string?, output: any, muted: boolean)
     local vertical = look.isVertical(ctx)
     local mac = battery.state(ctx)
     local others = power.devices(ctx)
@@ -247,7 +237,7 @@ local function addBatteries(ctx, items, size: number, glyph: number, showPercent
     local named = {}
     for _, device in others do
         if device ~= shownDevice and device.level <= power.LOW and device.name ~= headphonesShown then
-            local id = device.id
+            local id = (device :: any).id
             if type(id) ~= "string" then
                 named[device.name] = (named[device.name] or 0) + 1
                 id = if named[device.name] > 1 then device.name .. "#" .. named[device.name] else device.name
@@ -279,19 +269,16 @@ end
 -- headphones never tears down the tile, wraps Bluetooth headphones in a closed
 -- watchOS battery ring on the vertical bar, and uses the layered vector
 -- speaker for non-Bluetooth outputs so waves ripple smoothly across levels.
-local function addVolume(ctx, items, size: number, glyph: number, showPercent: boolean, caption, output, volume)
+local function addVolume(ctx: Context, items: { any }, size: number, glyph: number, showPercent: boolean,
+    caption: (string) -> string?, output: any, volume: any)
     local vertical = look.isVertical(ctx)
     local volumeProps = menuOnRightClick(
         devices.volumeControls({ key = "volume", help = "Volume" }, true, "volumeHud"), "outputs")
     local volumeGlyph = glyph * look.volumeGlyph
     local isBluetooth = output ~= nil and output.transport == "bluetooth"
-    local hudActive, hudValue = scrollHud.active(ctx.state, "volumeHud")
+    local hudActive = scrollHud.active(ctx.state, "volumeHud")
     if hudActive and not volume.muted then
-        local live = volume.volume
-        local shownLevel = if type(live) == "number" and live ~= ctx.state.volumeHudBase then live
-            elseif type(hudValue) == "number" then hudValue
-            else (live or 0)
-        local rounded = math.round(shownLevel)
+        local rounded = math.round(scrollHud.shown(ctx.state, "volumeHud", volume.volume))
         volumeProps.help = string.format("Volume %d%%", rounded)
         if not vertical and isBluetooth then
             -- Horizontal Bluetooth tiles are always captioned rows, so the
@@ -307,18 +294,12 @@ local function addVolume(ctx, items, size: number, glyph: number, showPercent: b
         if vertical then
             volumeProps.h = size
         end
-        local ring = gauges.closed(ctx, {
-            key = "volume-hud",
-            size = ringSize,
-            fraction = rounded / 100,
-            color = ringColor,
-            center = gauges.valueLabel(tostring(rounded), ringSize, ringColor),
-        })
+        local ring = gauges.valueRing(ctx, "volume-hud", ringSize, rounded, ringColor)
         items[#items + 1] = slot(size, ring, volumeProps, ctx)
         return
     end
     if isBluetooth then
-        local symbol = devices.HEADPHONES[output.kind] or "headphones"
+        local symbol = (devices.HEADPHONES :: any)[output.kind] or "headphones"
         local level = devices.battery(ctx, output)
         local percent = if level then ctx.format.percent(level / 100) else nil
         volumeProps.help = if percent then (output.name .. " " .. percent) else output.name
@@ -377,7 +358,7 @@ local function addVolume(ctx, items, size: number, glyph: number, showPercent: b
     end
 end
 
-function render(ctx)
+function render(ctx: Context)
     local size = look.pillWidth(ctx)
     local glyph = look.controlGlyph * look.scale(ctx)
     local items = { gap = 2, center = true }
@@ -406,7 +387,7 @@ end
 -- Right-clicking the keyboard layout pill opens a macOS 27 Input Source
 -- menu (glass.menu) with solid keycap badges and a checkmark on the active
 -- layout.
-local function layoutMenu(ctx)
+local function layoutMenu(ctx: Context): Element?
     local layout = ctx.data.inputSource
     if not layout or #layout.sources == 0 then
         return nil
@@ -434,7 +415,7 @@ end
 -- Right-clicking the volume tile opens the Sound menu, as the macOS menu
 -- bar's: the outputs with a checkmark on the current one, then Sound
 -- Settings.
-local function outputMenu(ctx)
+local function outputMenu(ctx: Context): Element?
     local m = audio.model(ctx)
     if #m.outputs == 0 then
         return nil
@@ -451,7 +432,7 @@ local function outputMenu(ctx)
 end
 
 -- The panel the last tile clicked asked for, anchored directly next to it.
-function popout(ctx)
+function popout(ctx: Context)
     local panel = ctx.state.panel
     if panel == "wifi" then
         return wifi.popout(ctx)
@@ -474,7 +455,7 @@ end
 --   join      opens the call link of the meeting running now or starting
 --             within 30 minutes (the closest start), as Join does
 --   mic-mute  mutes or unmutes the default input, as the mic tile does
-function trigger(ctx, event)
+function trigger(ctx: Context, event: any)
     if event.source == "host" then
         return
     end
@@ -482,7 +463,7 @@ function trigger(ctx, event)
         if not util.once("join", 3) then
             return
         end
-        local meeting = meetings.current(ctx)
+        local meeting: any = meetings.current(ctx)
         if meeting then
             omniwm.open(meeting.url)
         else

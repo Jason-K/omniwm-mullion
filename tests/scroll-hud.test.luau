@@ -2,7 +2,8 @@
 -- Copyright (C) 2026 olujicz
 --
 -- Tests for styles/mullion/lib/mullion/scroll-hud.luau: transient scroll-HUD
--- active window, extension on repeated scrolls, expiration, and timer cleanup.
+-- active window, extension on repeated scrolls, expiration, timer cleanup,
+-- and the level a scroll step builds on (hud.step, hud.shown).
 -- Run: luau tests/scroll-hud.test.luau
 
 local hud = require("../styles/mullion/lib/mullion/scroll-hud")
@@ -66,6 +67,27 @@ do
     active, value = hud.active(state, "vol", 12.25)
     check("expired after deadline", active, false)
     check("value cleared on expiry", value, nil)
+end
+
+-- hud.step builds on the HUD's value while OmniWM has not reported the last
+-- step, and on the live level once it has; hud.shown draws the same.
+do
+    local state: { [string]: any } = {}
+    check("shown at rest is live", hud.shown(state, "b", 40, 20), 40)
+    check("first step from live", hud.step(state, "b", 40, 5, 20), 45)
+    check("base is the live level", state.bBase, 40)
+    check("shown before OmniWM reports", hud.shown(state, "b", 40, 20.1), 45)
+    -- A quick second step, before OmniWM reports the first, adds to it.
+    check("quick second step", hud.step(state, "b", 40, 5, 20.2), 50)
+    -- OmniWM reports a level of its own: the next step builds on that.
+    check("shown once reported", hud.shown(state, "b", 48, 20.3), 48)
+    check("step from the reported level", hud.step(state, "b", 48, 5, 20.4), 53)
+    check("clamped high", hud.step(state, "b", 98, 5, 20.5), 100)
+    check("clamped low", hud.step(state, "b", 2, -5, 20.6), 0)
+    -- After the HUD ends a step starts from the live level again.
+    check("shown after the HUD", hud.shown(state, "b", 0, 30), 0)
+    check("step after the HUD", hud.step(state, "b", 0, 2, 30), 2)
+    check("no live level", hud.shown({}, "v", nil), 0)
 end
 
 if failures > 0 then

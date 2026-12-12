@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 -- Copyright (C) 2026 olujicz
 --
--- Modified by olujicz: 2026-12-11.
+-- Modified by olujicz: 2026-12-11 to 2026-12-12.
 -- OmniWM's Default system stats widget, unchanged; Mullion ships it only to
 -- give it its own option (settings.luau): whether its button shows on the
 -- bar (lib/look.luau, systemStatsButton).
@@ -178,7 +178,6 @@ local function model(ctx: Context)
         for _, value in history.up do
             top = math.max(top, value)
         end
-        m.network.peak = top
         m.network.graph = function(width: number, height: number): (string?, string?)
             return sparkline(history.down, width, height, top), sparkline(history.up, width, height, top)
         end

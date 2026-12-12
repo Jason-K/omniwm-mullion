@@ -10,21 +10,12 @@ local controls = require("./controls-ui")
 local drag = require("./slider-drag")
 local media = require("./media-panel")
 local networkPanels = require("./network-panels")
+local pills = require("./pills")
 local power = require("./power")
 local vars = require("./vars")
 
 local controlCenter = {}
 local TAB_SLIDE = table.freeze({ response = 0.26, bounce = 0.12 })
-local function rssiBars(rssi: number?): number
-    if not rssi then
-        return 0
-    elseif rssi >= -60 then
-        return 3
-    elseif rssi >= -70 then
-        return 2
-    end
-    return if rssi >= -80 then 1 else 0
-end
 
 -- Lightweight Wi-Fi model for Control Center's inline detail view (avoids a
 -- circular require back through default/lib/wifi -> lib/look).
@@ -35,12 +26,15 @@ local function inlineWifiModel(ctx)
     if not data and not wired then
         return nil
     end
+    local connected = data ~= nil and data.connected == true
     local m: { [string]: any } = {
         wired = wired,
         available = data ~= nil,
         power = data ~= nil and data.power == true,
-        connected = data ~= nil and data.connected == true,
-        level = if data and data.connected then rssiBars(data.rssi) else -1,
+        connected = connected,
+        -- Steadied like the bar's fan (pills.steadyWifiLevel), so the two agree.
+        level = pills.steadyWifiLevel(ctx, { rssi = if data then data.rssi else nil, connected = connected,
+            level = if connected then 0 else -1 }),
         details = {},
         actions = {},
     }
@@ -102,22 +96,20 @@ local function inlineBluetoothModel(ctx)
     return m
 end
 
--- Upgrades Control Center's sub-tab content tree in place with macOS 27 Golden
--- Gate interactive toggle switches (Night Shift) and brightness sliders.
--- The labels and drag state are looked up once by the caller, not at each
--- node of the tree.
 -- The key OmniWM's Default Control Center (widgets/control-center/init.luau)
 -- gives each display's brightness slider, followed by the display's id.
 local BRIGHTNESS_PREFIX = "display-brightness-"
+-- The texts of its Night Shift card, which the upgrade below finds it by.
+local ON_LABEL, OFF_LABEL, NIGHT_LABEL = "On", "Off", "Night Shift"
 
-type Labels = { on: string, off: string, night: string, dragId: string? }
-
-local function upgradeControlCenterNode(ctx, node, depth: number, labels: Labels)
+-- Upgrades Control Center's sub-tab content tree in place with macOS 27 Golden
+-- Gate interactive toggle switches (Night Shift) and brightness sliders.
+-- dragId, the display whose slider is being dragged, is looked up once by
+-- the caller, not at each node of the tree.
+local function upgradeControlCenterNode(ctx, node, depth: number, dragId: string?)
     if type(node) ~= "table" or depth <= 0 then
         return
     end
-    local onLabel, offLabel, nightLabel = labels.on, labels.off, labels.night
-    local dragId = labels.dragId
 
     -- Interactive Night Shift card in the Displays sub-tab: replace plain
     -- "On"/"Off" text with a real macOS 27 Liquid Glass toggle switch + badge.
@@ -126,8 +118,8 @@ local function upgradeControlCenterNode(ctx, node, depth: number, labels: Labels
         if type(row) == "table" and type(row[1]) == "table" and type(row[2]) == "table" and type(row[3]) == "table" then
             local label = row[2].text
             local stateText = row[3].text
-            if label == nightLabel and (stateText == onLabel or stateText == offLabel) then
-                local isOn = stateText == onLabel
+            if label == NIGHT_LABEL and (stateText == ON_LABEL or stateText == OFF_LABEL) then
+                local isOn = stateText == ON_LABEL
                 local glyph = row[1]
                 glyph.name = if isOn then "sun.horizon.fill" else "sun.horizon"
                 glyph.w, glyph.h = 14, 14
@@ -185,7 +177,7 @@ local function upgradeControlCenterNode(ctx, node, depth: number, labels: Labels
                 -- stays legible in Light Mode.
                 child.fill = glass.emptyTrack(ctx)
             else
-                upgradeControlCenterNode(ctx, child, depth - 1, labels)
+                upgradeControlCenterNode(ctx, child, depth - 1, dragId)
             end
         end
     end
@@ -216,7 +208,7 @@ local function badgeDisc(fill: string, icon)
     return ui.stack{ w = 36, h = 36, radius = 18, fill = fill, animate = glass.GENTLE, icon }
 end
 
-local function capsuleTile(L, ctx, opts)
+local function capsuleTile(L, opts)
     local w: number = opts.w
     local h: number = opts.h or 56
     local textW = math.max(40, w - 70)
@@ -238,7 +230,7 @@ end
 
 -- Compact 56 pt Liquid Glass circular toggle holding a centered 36 pt badge
 -- (matching capsuleTile's 10 pt ring and badge rhythm, never an opaque white disc).
-local function circleToggle(L, ctx, opts)
+local function circleToggle(L, opts)
     local size: number = opts.size or 56
     local on = opts.active == true
     local badgeFill, iconColor = activeBadgeColors(on, opts.tint)
@@ -319,14 +311,14 @@ local function heroRow(L, ctx, outerW: number)
         else "On"
 
     return ui.row{ w = outerW, gap = GAP,
-        capsuleTile(L, ctx, {
+        capsuleTile(L, {
             w = halfW, h = PILL_H, active = wifiActive, symbol = wifiSymbol,
             title = wifiTitle, subtitle = wifiSub,
             onClick = function(next) next.state.overviewDetail = "wifi" end,
             onRightClick = "wifi settings",
             help = "Show Wi-Fi details (right-click for Settings)",
         }),
-        capsuleTile(L, ctx, {
+        capsuleTile(L, {
             w = halfW, h = PILL_H, active = btActive, rune = true,
             title = "Bluetooth", subtitle = btSub,
             onClick = if bt and not btGranted then "bluetooth authorize"
@@ -358,6 +350,8 @@ local function dimming(ctx)
     end
     return on, toggle
 end
+-- Public for its test (tests/control-center.test.luau).
+controlCenter.dimming = dimming
 
 -- Quick toggles row: on Macs with a battery, Dark Mode, Night Shift and Dim
 -- Inactive sit as compact glass circles beside the Battery capsule (its
@@ -381,21 +375,21 @@ local function togglesRow(L, ctx, outerW: number)
         local level = ctx.data.battery
         local charging = ctx.data.charging == true
         return ui.row{ w = outerW, gap = GAP,
-            circleToggle(L, ctx, {
+            circleToggle(L, {
                 size = PILL_H, active = isDark, symbol = "circle.lefthalf.filled",
                 onClick = "appearance toggle", onRightClick = "appearance settings",
                 help = "Dark Mode", pulse = darkPulse,
             }),
-            circleToggle(L, ctx, {
+            circleToggle(L, {
                 size = PILL_H, active = nightOn, disabled = not nightAvail, symbol = "sun.horizon.fill",
                 tint = "warning", onClick = nightCmd, onRightClick = "brightness settings",
                 help = if nightAvail then "Night Shift" else "Night Shift (Unavailable)", pulse = nightPulse,
             }),
-            circleToggle(L, ctx, {
+            circleToggle(L, {
                 size = PILL_H, active = dimOn, symbol = "sun.min.fill",
                 onClick = dimToggle, help = dimHelp, pulse = dimPulse,
             }),
-            capsuleTile(L, ctx, {
+            capsuleTile(L, {
                 w = outerW - PILL_H * 3 - GAP * 3, h = PILL_H, active = true,
                 tint = if level <= power.LOW and not charging then "warning" else "success",
                 symbol = L.batterySymbol(level, charging), title = ctx.format.percent(level / 100),
@@ -407,20 +401,20 @@ local function togglesRow(L, ctx, outerW: number)
     local nightSub = if not nightAvail then "Unavailable"
         elseif nightOn then "On" else "Off"
     return ui.column{ w = outerW, gap = GAP, center = false, ui.row{ w = outerW, gap = GAP,
-        capsuleTile(L, ctx, {
+        capsuleTile(L, {
             w = halfW, h = PILL_H, active = isDark, symbol = "circle.lefthalf.filled",
             title = "Dark Mode",
             subtitle = if isDark then "On" else "Off",
             onClick = "appearance toggle", onRightClick = "appearance settings",
             pulse = darkPulse,
         }),
-        capsuleTile(L, ctx, {
+        capsuleTile(L, {
             w = halfW, h = PILL_H, active = nightOn, disabled = not nightAvail, tint = "warning", symbol = "sun.horizon.fill",
             title = "Night Shift", subtitle = nightSub,
             onClick = nightCmd, onRightClick = "brightness settings",
             pulse = nightPulse,
         }) },
-        capsuleTile(L, ctx, {
+        capsuleTile(L, {
             w = outerW, h = PILL_H, active = dimOn, symbol = "sun.min.fill",
             title = "Dim Inactive Windows", subtitle = if dimOn then "On" else "Off",
             onClick = dimToggle, help = dimHelp, pulse = dimPulse,
@@ -430,7 +424,7 @@ end
 -- A floating pill with a title over a slider row: 12 pt padding, a 16 pt
 -- title, 4 pt and the 24 pt slider row, held fixed for overviewHeight.
 local SLIDER_PILL_H = 12 + 16 + 4 + controls.SLIDER_H + 12
-local function sliderPill(L, ctx, outerW: number, title: string, row)
+local function sliderPill(L, outerW: number, title: string, row)
     return ui.column(floatingModule({
         w = outerW, h = SLIDER_PILL_H, radius = 24, pad = 12, gap = 4, center = false,
         L.panelTitle(title, outerW - 24),
@@ -449,7 +443,7 @@ local function displayPill(L, ctx, outerW: number)
     local inner = outerW - 24
     local level = drag.level(ctx.state, "ccBrightnessDrag", math.clamp(disp.value / 100, 0, 1))
     local dragging = drag.active(ctx.state, "ccBrightnessDrag")
-    return sliderPill(L, ctx, outerW, "Display", ui.row{ w = inner, gap = 8,
+    return sliderPill(L, outerW, "Display", ui.row{ w = inner, gap = 8,
         ui.stack{ w = 22, h = 22, L.glyph{ name = "sun.min", size = 14, color = "secondaryForeground" } },
         controls.slider(ctx, {
             key = "cc-display-brightness-" .. disp.id, w = inner - 66, h = controls.SLIDER_H,
@@ -470,7 +464,7 @@ local function soundPill(L, ctx, outerW: number)
     end
     local muted = ctx.data.muted == true
     local inner = outerW - 24
-    return sliderPill(L, ctx, outerW, "Sound", controls.volumeRow(L, ctx, { key = "cc-sound",
+    return sliderPill(L, outerW, "Sound", controls.volumeRow(L, ctx, { key = "cc-sound",
         w = inner, sliderW = inner - 66, muteH = 22, muted = muted, mute = "volume mute",
         level = math.clamp(vol / 100, 0, 1) }))
 end
@@ -602,7 +596,9 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
         }
     end
 
-    local tabId = ctx.state.tab or (ctx.data.settings or {}).tab or "overview"
+    -- The tab the widget resolved (widgets/control-center: a stored "displays"
+    -- or unknown tab becomes a real one), so the sheet and the switcher agree.
+    local tabId = props.tab or ctx.state.tab or (ctx.data.settings or {}).tab or "overview"
     local bodyH = overviewHeight(ctx)
     local function sheet(rows)
         local body: { [any]: any } = { key = "cc-body-" .. tabId, w = innerW, h = bodyH, gap = GAP,
@@ -633,12 +629,8 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
         return sheet(media.rows(L, ctx, props.media, innerW))
     end
 
-    upgradeControlCenterNode(ctx, props[3], 6, {
-        on = "On", off = "Off",
-        night = "Night Shift",
-        -- Only the slider being dragged shows the lens, not every display's.
-        dragId = (ctx.state.brightnessDrag or {}).id,
-    })
+    -- Only the slider being dragged shows the lens, not every display's.
+    upgradeControlCenterNode(ctx, props[3], 6, (ctx.state.brightnessDrag or {}).id)
     -- audio.content ("Sound") and calendar.content (month title) already start
     -- with their own header row, so omit the duplicate tab heading above them.
     return sheet(if tabId == "audio" or tabId == "calendar" then { props[3] } else { props[1], props[3] })

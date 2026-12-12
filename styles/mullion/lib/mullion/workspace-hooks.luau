@@ -121,7 +121,7 @@ local function slidingSelection(ctx, cells, pills, m, stepGap: number, horizonta
         -- display's softer lens so secondary monitors stay quiet.
         local pill = activeIndex and pills[activeIndex]
         if pill then
-            paintGroup(pill, true, activeAway, ctx, true)
+            paintGroup(pill, true, activeAway, ctx)
         end
         return nil
     end
@@ -213,10 +213,8 @@ local function pillTile(pill, tile: { [any]: any }, pressScale: number)
 end
 
 -- The unread dot at a workspace tile's top-right corner.
-local function unreadDot(dx: number?, dy: number?, size: number?)
-    dx, dy, size = dx or -5.5, dy or 6.5, size or 4.5
-    return ui.box{ align = "topTrailing", dx = dx, dy = dy, w = size, h = size, radius = size / 2,
-        fill = "badge", shadow = glass.BADGE_SHADOW, shadowRadius = glass.BADGE_SHADOW_RADIUS, decorative = true }
+local function unreadDot()
+    return glass.badgeDot(4.5, { align = "topTrailing", dx = -5.5, dy = 6.5, decorative = true })
 end
 
 -- Subtle inset hairlines between the groups, fading out next to the active
@@ -224,19 +222,14 @@ end
 -- controls).
 local function withSeparators(ctx, nodes, cells, m, horizontal: boolean?)
     local cross = inner(m)
-    local hairline = glass.hairlineFor(ctx)
-    local sepSpan = glass.insetSpan(cross)
     local spaced: { [any]: any } = { gap = DIVIDER_GAP, onScroll = scrollWorkspaces }
     for index, node in ipairs(nodes) do
         spaced[#spaced + 1] = node
         if index < #nodes then
             local hide = (cells[index] and cells[index].workspace.focused)
                 or (cells[index + 1] and cells[index + 1].workspace.focused)
-            local rule = if horizontal
-                then ui.box{ w = hairline, h = sepSpan, fill = glass.SEPARATOR,
-                    opacity = if hide then 0 else 1, animate = glass.GENTLE, decorative = true }
-                else ui.box{ w = sepSpan, h = hairline, fill = glass.SEPARATOR,
-                    opacity = if hide then 0 else 1, animate = glass.GENTLE, decorative = true }
+            local rule = glass.insetRule(ctx, cross, horizontal,
+                { opacity = if hide then 0 else 1, animate = glass.GENTLE })
             spaced[#spaced + 1] = ui.stack{
                 key = "sep-" .. tostring(index),
                 w = if horizontal then DIVIDER_SLOT else cross,
@@ -316,15 +309,8 @@ local function overflowCue(ctx, m, horizontal: boolean, leading: boolean, count:
         help ..= " · Unread in " .. listed .. " (right-click to jump)"
     end
 
-    local dotSize = 4.5
     local dotProps: { [any]: any } = {
         key = key .. "-dot",
-        w = dotSize,
-        h = dotSize,
-        radius = dotSize / 2,
-        fill = "badge",
-        shadow = glass.BADGE_SHADOW,
-        shadowRadius = glass.BADGE_SHADOW_RADIUS,
         opacity = if hasUnread then 1 else 0,
         scale = if hasUnread then 1 else 0.4,
         animate = glass.GENTLE,
@@ -356,16 +342,12 @@ local function overflowCue(ctx, m, horizontal: boolean, leading: boolean, count:
             animate = glass.GENTLE,
             decorative = true,
         },
-        ui.box(dotProps),
+        glass.badgeDot(4.5, dotProps),
     }
     local button = ui.stack(glass.pressable(btnProps, 0.94))
 
-    local hairline = glass.hairlineFor(ctx)
-    local sepSpan = glass.insetSpan(cross)
-    local sepFill = if hasUnread then "badge/0.35" else glass.SEPARATOR
-    local rule = if horizontal
-        then ui.box{ w = hairline, h = sepSpan, fill = sepFill, animate = glass.GENTLE, decorative = true }
-        else ui.box{ w = sepSpan, h = hairline, fill = sepFill, animate = glass.GENTLE, decorative = true }
+    local rule = glass.insetRule(ctx, cross, horizontal,
+        { fill = if hasUnread then "badge/0.35" else glass.SEPARATOR, animate = glass.GENTLE })
     local sepSlot = ui.stack{
         key = key .. "-sep",
         w = if horizontal then CUE_SEP_SLOT else cross,
@@ -379,6 +361,29 @@ local function overflowCue(ctx, m, horizontal: boolean, leading: boolean, count:
         return line{ key = key, gap = 0, button, sepSlot }
     end
     return line{ key = key, gap = 0, sepSlot, button }
+end
+
+-- The spaced groups of an overflowing capsule with the sliding selection
+-- lens behind them, scrolling natively within `length` when given. The
+-- capsule's own scroll handler stays off: the overflow viewport steps instead.
+local function scrollBody(ctx, cells, nodes, m, horizontal: boolean, length: number?)
+    local line = if horizontal then ui.row else ui.column
+    local spaced = withSeparators(ctx, nodes, cells, m, horizontal)
+    spaced.onScroll = nil
+    local selection = slidingSelection(ctx, cells, nodes, m, GROUP_STEP, horizontal)
+    local body = if selection
+        then ui.stack{ align = if horizontal then "leading" else "top", selection, line(spaced) }
+        else line(spaced)
+    if length then
+        local scroller: { [any]: any } = { scroll = true, body }
+        if horizontal then
+            scroller.w = length
+        else
+            scroller.h = length
+        end
+        body = line(scroller)
+    end
+    return body
 end
 
 -- The spaced groups on their glass panel, with the sliding selection lens
@@ -398,19 +403,7 @@ local function wrapSelection(ctx, cells, nodes, m, horizontal: boolean)
         local innerLength = math.max(MIN_SCROLL_LENGTH, room - capsulePad)
         if innerLength < MIN_CUED_LENGTH then
             -- Tiny room fallback: native scroll without edge caps.
-            local spaced = withSeparators(ctx, nodes, cells, m, horizontal)
-            spaced.onScroll = nil
-            local selection = slidingSelection(ctx, cells, nodes, m, GROUP_STEP, horizontal)
-            local body = if selection
-                then ui.stack{ align = align, selection, line(spaced) }
-                else line(spaced)
-            local scroller: { [any]: any } = { scroll = true, body }
-            if horizontal then
-                scroller.w = innerLength
-            else
-                scroller.h = innerLength
-            end
-            return panel({ line(scroller) }, ctx, horizontal)
+            return panel({ scrollBody(ctx, cells, nodes, m, horizontal, innerLength) }, ctx, horizontal)
         end
 
         local focusedIndex: number?, focusedId: string? = nil, nil
@@ -429,22 +422,8 @@ local function wrapSelection(ctx, cells, nodes, m, horizontal: boolean)
             visibleCells[#visibleCells + 1] = cells[index]
         end
 
-        local spaced = withSeparators(ctx, visibleNodes, visibleCells, m, horizontal)
-        spaced.onScroll = nil
-        local selection = slidingSelection(ctx, visibleCells, visibleNodes, m, GROUP_STEP, horizontal)
-        local body = if selection
-            then ui.stack{ align = align, selection, line(spaced) }
-            else line(spaced)
-        if win.overflowsSingle then
-            local scroller: { [any]: any } = { scroll = true, body }
-            local budget = math.max(16, win.bodyBudget)
-            if horizontal then
-                scroller.w = budget
-            else
-                scroller.h = budget
-            end
-            body = line(scroller)
-        end
+        local body = scrollBody(ctx, visibleCells, visibleNodes, m, horizontal,
+            if win.overflowsSingle then math.max(16, win.bodyBudget) else nil)
 
         local function stepViewport(nextCtx, delta: number)
             local cur = if type(nextCtx.state.workspaceViewFirst) == "number"
@@ -741,6 +720,15 @@ local function labelHint(value: any): string?
     return if type(value) == "string" and value ~= "" then value else nil
 end
 
+-- A workspace header's text size: a number or a short name sized like a
+-- symbol (`size`), a longer name smaller.
+local function labelTextSize(info: nav.Label, size: number, vertical: boolean): number
+    if not info.long then
+        return size
+    end
+    return math.max(if vertical then 9 else 10, math.round(size * (if vertical then 0.6 else 0.85)))
+end
+
 -- A workspace header's frame: as wide as the group on the vertical bar, and
 -- on a horizontal bar as tall, and as wide as a longer text label needs.
 local function markerFrame(ctx, info: nav.Label, m, vertical: boolean, quiet: boolean, size: number,
@@ -751,8 +739,7 @@ local function markerFrame(ctx, info: nav.Label, m, vertical: boolean, quiet: bo
     end
     local text = info.text
     if text and (info.long or (utf8.len(text) or #text) > 2) then
-        local textSize = if info.long then math.max(10, math.round(size * 0.85)) else size
-        local measured = ctx.format.measure(text, { size = textSize, weight = weight })
+        local measured = ctx.format.measure(text, { size = labelTextSize(info, size, false), weight = weight })
         return math.clamp(math.ceil(measured) + 8, math.round(cross * 0.72), math.round(cross * 2.4)), cross
     end
     return math.max(18, math.round(cross * 0.72)), cross
@@ -787,14 +774,11 @@ function hooks.workspaceMarker(ctx, workspace, style, m, occupied)
     local frameW, frameH = markerFrame(ctx, info, m, vertical, compact or duoQuiet, size, weight)
     local frame = { w = frameW, h = frameH, target = "workspace " .. workspace.id, help = help }
     if info.text then
-        -- A number or a short name, sized like a symbol; a longer name
-        -- smaller, cut to fit. Numeric labels use rounded numerals to match
-        -- the clock and badge counts.
-        local textSize = if info.long then math.max(if vertical then 9 else 10, math.round(size * (if vertical then 0.6 else 0.85)))
-            else size
+        -- Cut to fit. Numeric labels use rounded numerals to match the clock
+        -- and badge counts.
         frame[1] = ui.text{ text = info.text, weight = weight, color = color,
             style = if info.numeric then "rounded" else nil,
-            size = textSize,
+            size = labelTextSize(info, size, vertical),
             maxWidth = frameW - 4 }
         return ui.stack(frame)
     end
@@ -836,7 +820,7 @@ function hooks.workspacePill(pill, workspace, style, m, occupied)
     -- The active workspace's selection lens is the sliding box behind the
     -- groups (slidingSelection), not the group's own; paintGroup clears any
     -- default background and keeps hover/press consistent on both axes.
-    paintGroup(pill, false, not currentDisplayFocused, currentCtx, true)
+    paintGroup(pill, false, not currentDisplayFocused, currentCtx)
     if workspace.focused then
         -- Selected glass segments hold steady under the pointer (macOS 27 kit).
         pill.hover = nil
@@ -875,7 +859,7 @@ function hooks.scratchpadPill(node, scratchpad, style, m)
     else
         node.h = inner(m)
     end
-    paintGroup(node, scratchpad.revealed or scratchpad.focused, not currentDisplayFocused, currentCtx, true)
+    paintGroup(node, scratchpad.revealed or scratchpad.focused, not currentDisplayFocused, currentCtx)
 end
 
 -- App icons keep still under the pointer, like the Dock without
@@ -968,9 +952,7 @@ function hooks.notificationBadge(item, mode, m)
     if mode == "dot" then
         local size = math.max(5, math.round(m.icon * 0.22))
         local narrow = m.slot < 24
-        return ui.box{ align = "topTrailing", dx = if narrow then -1 else -4, dy = if narrow then 1 else 2,
-            w = size, h = size, radius = size / 2, fill = "badge",
-            shadow = glass.BADGE_SHADOW, shadowRadius = glass.BADGE_SHADOW_RADIUS }
+        return glass.badgeDot(size, { align = "topTrailing", dx = if narrow then -1 else -4, dy = if narrow then 1 else 2 })
     end
     return countCapsule(m, { align = "topTrailing", dx = -2, dy = -1, fill = "badge",
         shadow = glass.BADGE_SHADOW, shadowRadius = glass.BADGE_SHADOW_RADIUS },

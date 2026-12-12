@@ -7,7 +7,7 @@
 local glass = require("./glass")
 local footer = require("./footer")
 local power = require("./power")
-local wifiSummary = require("./wifi-summary")
+local wifiSummary = require("./wifi-summary").summary
 
 local panels = {}
 
@@ -43,14 +43,21 @@ local function addActions(L: any, ctx: Context, rows: { [any]: any }, list: { an
     end
 end
 
+-- A detail view's title in Control Center, after a Back button running
+-- `backAction`.
+local function backHeader(L: any, key: string, backAction: (any) -> (), title: string, width: number,
+    status: string?)
+    return ui.row{ w = width, gap = 6,
+        L.button("chevron.left", backAction, L.smallButton{ key = key, w = 22, h = 22, radius = 11, size = 11,
+            help = "Back" }),
+        L.panelTitle(title, width - 28, status) }
+end
+
 -- Native macOS 27 Bluetooth rows (shared by the standalone Bluetooth popover
 -- and Control Center's inline Bluetooth detail view).
 function panels.bluetoothRows(L: any, ctx: Context, m: any, width: number, backAction: ((any) -> ())?)
     local title = if backAction
-        then ui.row{ w = width, gap = 6,
-            L.button("chevron.left", backAction, { key = "cc-bt-back", w = 22, h = 22, radius = 11, size = 11,
-                fill = "foreground/0.08", hover = "foreground/0.14", pressFill = "foreground/0.20", help = "Back" }),
-            L.panelTitle("Bluetooth", width - 28, m and m.status or nil) }
+        then backHeader(L, "cc-bt-back", backAction, "Bluetooth", width, m and m.status or nil)
         else L.panelTitle("Bluetooth", width, m and m.status or nil)
     if not m then
         return { w = glass.panelOuter(width), gap = 10,
@@ -102,11 +109,9 @@ function panels.wifiRows(L: any, ctx: Context, m: any, width: number, backAction
         if not backAction then
             return L.panelTitle(label, width, status)
         end
-        local button = L.button("chevron.left", backAction, { key = "cc-wifi-back", w = 22, h = 22, radius = 11,
-            size = 11, fill = "foreground/0.08", hover = "foreground/0.14", pressFill = "foreground/0.20",
-            help = "Back" })
+        local header = backHeader(L, "cc-wifi-back", backAction, label, width, status)
         backAction = nil
-        return ui.row{ w = width, gap = 6, button, L.panelTitle(label, width - 28, status) }
+        return header
     end
     if not m or (not m.wired and not m.available) then
         return { w = glass.panelOuter(width), gap = 10,

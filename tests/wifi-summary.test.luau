@@ -4,7 +4,8 @@
 -- Tests for styles/mullion/lib/mullion/wifi-summary.luau.
 -- Run: luau tests/wifi-summary.test.luau
 
-local wifiSummary = require("../styles/mullion/lib/mullion/wifi-summary")
+local wifi = require("../styles/mullion/lib/mullion/wifi-summary")
+local wifiSummary = wifi.summary
 
 local failures = 0
 local function check(name: string, got, want)
@@ -23,6 +24,16 @@ check("weak", wifiSummary({ rssi = -90, security = "" }), "Weak")
 check("no signal", wifiSummary({ security = "WPA2 Personal" }), "WPA2 Personal")
 check("empty", wifiSummary({}), nil)
 check("no data", wifiSummary(nil), nil)
+
+-- The level edges every Wi-Fi reading shares, and the summary's words on them.
+check("bars on -60", wifi.bars(-60), 3)
+check("bars under -60", wifi.bars(-61), 2)
+check("bars on -70", wifi.bars(-70), 2)
+check("bars on -80", wifi.bars(-80), 1)
+check("bars under -80", wifi.bars(-81), 0)
+check("words on -70", wifiSummary({ rssi = -70 }), "Good")
+check("words on -80", wifiSummary({ rssi = -80 }), "Fair")
+check("words under -80", wifiSummary({ rssi = -81 }), "Weak")
 
 if failures > 0 then
     error(string.format("%d wifi-summary check(s) failed", failures))

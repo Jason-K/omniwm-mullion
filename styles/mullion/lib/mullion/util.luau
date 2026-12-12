@@ -88,12 +88,9 @@ end
 -- on a horizontal bar.
 function util.insertDivider(ctx, items, count: number, size: number, key: string)
     if count > 0 and #items > count then
-        local span = glass.insetSpan(size)
-        local divider = if glass.isVertical(ctx)
-            then ui.stack{ key = key, w = size, h = 5, decorative = true,
-                glass.divider(ctx, span) }
-            else ui.stack{ key = key, w = 5, h = size, decorative = true,
-                ui.box{ w = glass.hairlineFor(ctx), h = span, fill = glass.SEPARATOR, decorative = true } }
+        local vertical = glass.isVertical(ctx)
+        local divider = ui.stack{ key = key, w = if vertical then size else 5, h = if vertical then 5 else size,
+            decorative = true, glass.insetRule(ctx, size, not vertical) }
         table.insert(items, count + 1, divider)
     end
 end

@@ -23,12 +23,16 @@ local noise = require("./noise-control")
 
 local airpods = {}
 
-local MODES = {
-    { id = "noise-cancellation", name = "Noise Cancellation", symbol = "person.and.background.dotted" },
-    { id = "adaptive", name = "Adaptive", symbol = "sparkles" },
-    { id = "transparency", name = "Transparency", symbol = "person.wave.2.fill" },
-    { id = "off", name = "Off", symbol = "person.fill" },
-}
+-- The listening modes (noise.MODES), strongest first.
+local ORDER = { "noise-cancellation", "adaptive", "transparency", "off" }
+local MODES = {}
+for _, id in ORDER do
+    for _, entry in noise.MODES do
+        if entry.id == id then
+            MODES[#MODES + 1] = entry
+        end
+    end
+end
 
 -- Each request takes a number, and only the latest one's answer clears or
 -- sets pending and failed: a refresh that finishes after the user picked a

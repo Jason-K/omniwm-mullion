@@ -25,6 +25,8 @@ local env = setmetatable({
 setfenv(gauges.closed, env)
 setfenv(gauges.open, env)
 setfenv(gauges.perimeterRing, env)
+setfenv(gauges.ringStack, env)
+setfenv(gauges.valueRing, env)
 setfenv(gauges.valueLabel, env)
 setfenv(gauges.badgeSymbol, env)
 
@@ -170,6 +172,28 @@ do
     local perimHalf = gauges.perimeterRing(darkCtx, { key = "media", size = 36, fraction = 0.5, color = "foreground/0.86" })
     check("half perimeterRing has track + fill", #perimHalf, 2)
     check("perimeterRing fill color", perimHalf[2].border, "foreground/0.86")
+
+    -- Keys stay as they were before the rings shared one builder, so a
+    -- tile's ring animates across renders.
+    check("closed ring key", filledClosed.key, "bat-ring")
+    check("closed track key", filledClosed[1].key, "bat-track")
+    check("closed fill key", filledClosed[2].key, "bat-fill")
+    check("open center key", openNode[3].key, "cpu-center")
+    check("perimeter key", perimHalf.key, "media-perim")
+    check("perimeter track key", perimHalf[1].key, "media-perim-track")
+    check("perimeter fill key", perimHalf[2].key, "media-perim-fill")
+    check("unkeyed ring", gauges.closed(darkCtx, { size = 30, fraction = 0.5, color = "accent" }).key, nil)
+
+    -- valueRing: closed with the rounded value at the centre; open with a badge.
+    local plain = gauges.valueRing(darkCtx, "vol", 30, 42.6, "accent")
+    check("valueRing closed", #plain, 3)
+    check("valueRing centre text", plain[3].text, "43")
+    check("valueRing centre colour", plain[3].color, "accent")
+    check("valueRing fraction", plain[2].d, gauges.closedArc(0.426))
+    local badged = gauges.valueRing(darkCtx, "bat", 30, 80, "success", gauges.badgeSymbol("bolt.fill", 30, "success"))
+    check("valueRing open with badge", #badged, 4)
+    check("valueRing open arc", badged[2].d, gauges.openArc(0.8))
+    check("valueRing badge", badged[4][1].name, "bolt.fill")
 end
 
 if failures > 0 then

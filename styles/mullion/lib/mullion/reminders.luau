@@ -111,8 +111,7 @@ end
 local function header(width: number)
     return ui.row{ w = width, gap = 8,
         look.sectionLabel("Reminders", width - 32, 1),
-        look.button("plus", openApp, { w = 24, h = 24, radius = 12, size = 10,
-            fill = "foreground/0.08", hover = "foreground/0.14", pressFill = "foreground/0.20",
+        look.button("plus", openApp, look.smallButton{ w = 24, h = 24, radius = 12, size = 10,
             help = "New Reminder" }) }
 end
 

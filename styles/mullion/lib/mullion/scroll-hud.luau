@@ -59,4 +59,40 @@ function hud.active(state: { [string]: any }, key: string, now: number?): (boole
     return false, nil
 end
 
+-- The level `key`'s control is at for a scroll step: the `live` level when
+-- OmniWM has reported a change since the last step, else the HUD's value
+-- while it shows (OmniWM may not have reported that step yet, so a quick
+-- flick of several steps is not counted as one), else `live`. Kept in
+-- state[key .. "Base"]: the live level at the last step.
+local function base(state: { [string]: any }, key: string, live: number?, now: number?): number
+    local active, value = hud.active(state, key, now)
+    if type(live) == "number" and live ~= state[key .. "Base"] then
+        return live
+    elseif active and type(value) == "number" then
+        return value
+    end
+    return if type(live) == "number" then live else 0
+end
+
+-- One scroll step of `delta` percent on the control `key` whose level is
+-- `live` (0..100): shows the HUD with the level the step aims at, and
+-- returns that level.
+function hud.step(state: { [string]: any }, key: string, live: number?, delta: number, now: number?): number
+    local target = math.clamp(math.round(base(state, key, live, now) + delta), 0, 100)
+    state[key .. "Base"] = live
+    hud.touch(state, key, target, now)
+    return target
+end
+
+-- The level to draw for the control `key` whose level is `live`: the HUD's
+-- value while it shows and OmniWM has not reported a change since the last
+-- step, else `live` (0 when unknown).
+function hud.shown(state: { [string]: any }, key: string, live: number?, now: number?): number
+    local active, value = hud.active(state, key, now)
+    if active and type(value) == "number" and live == state[key .. "Base"] then
+        return value
+    end
+    return if type(live) == "number" then live else 0
+end
+
 return table.freeze(hud)

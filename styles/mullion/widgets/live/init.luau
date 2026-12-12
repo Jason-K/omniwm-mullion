@@ -1,3 +1,4 @@
+--!strict
 -- SPDX-License-Identifier: GPL-2.0-only
 -- Copyright (C) 2026 olujicz
 --
@@ -8,7 +9,8 @@
 -- upcoming meeting, Wi-Fi outage (when Wi-Fi isn't shown in the System
 -- capsule), Keep Awake, Secure Input, or Now Playing.
 -- Settings (widgets/live/settings.luau): cpuAlert, temperatureAlert, diskAlert,
--- memoryAlert, meetingMinutes, wifiAlert, keepAwake, secureInput.
+-- memoryAlert, meetingMinutes, wifiAlert, keepAwake,
+-- secureInput.
 
 local look = require("../lib/look")
 local media = require("../lib/media")
@@ -23,7 +25,7 @@ local util = require("../lib/mullion/util")
 -- 2 s, and with the alerts off a declared one would wake every 2 s for a
 -- clock that changes once a minute.
 
-local ALERTS = {
+local ALERTS: { { [string]: any } } = {
     { key = "cpu", option = "cpuAlert", symbol = "cpu", show = 70, margin = 20, hot = 90, unit = "%", label = "CPU" },
     { key = "thermal", option = "temperatureAlert", symbol = "thermometer.medium", show = 95, margin = 7, hot = 100,
       unit = "°", label = "CPU temperature" },
@@ -57,14 +59,14 @@ local function syncMediaTick(state: { [string]: any }, active: boolean)
     end
 end
 
-local function alertValue(ctx, key: string): number?
+local function alertValue(ctx: Context, key: string): number?
     if key == "thermal" then
         return ctx.select("thermal", "cpu")
     end
-    return ctx.data[key]
+    return (ctx.data :: any)[key]
 end
 
-local function nextMeeting(ctx)
+local function nextMeeting(ctx: Context): any
     local soon = setting(ctx, "meetingMinutes", SOON)
     if soon <= 0 then
         return nil
@@ -85,8 +87,8 @@ local function nextMeeting(ctx)
     return nil
 end
 
-local function alertGaugeTile(ctx, size: number, key: string, fraction: number, valueText: string, symbol: string,
-    color: string, props)
+local function alertGaugeTile(ctx: Context, size: number, key: string, fraction: number, valueText: string, symbol: string,
+    color: string, props: { [any]: any })
     local ringSize = gauges.ringSize(size)
     props.key = key
     props.h = size
@@ -101,7 +103,28 @@ local function alertGaugeTile(ctx, size: number, key: string, fraction: number, 
     return slot(size, ring, props, ctx)
 end
 
-local function addAlerts(ctx, items, size: number, glyph: number)
+-- An alert tile's fill, hover and press in `color` (warning or error).
+local function alertProps(color: string, props: { [any]: any }): { [any]: any }
+    props.fill = look.statusFill(color, "alert")
+    props.hover = color .. "/0.22"
+    props.pressFill = color .. "/0.28"
+    return props
+end
+
+-- A system alert that opens System Stats: a ring filled to `fraction` with
+-- `valueText` in it on the vertical bar, else the symbol over `text`.
+local function statsAlert(ctx: Context, items, size: number, glyph: number, key: string, symbol: string, color: string,
+    fraction: number, valueText: string, text: string, help: string)
+    if look.isVertical(ctx) then
+        items[#items + 1] = alertGaugeTile(ctx, size, key, fraction, valueText, symbol, color,
+            alertProps(color, { onClick = "toggle-system-stats", help = help }))
+    else
+        items[#items + 1] = captioned(ctx, size, glyph, symbol, text, color,
+            alertProps(color, { key = key, onClick = "toggle-system-stats", help = help }))
+    end
+end
+
+local function addAlerts(ctx: Context, items, size: number, glyph: number)
     local vertical = look.isVertical(ctx)
     local shown = ctx.state.shownAlerts
     if not shown then
@@ -118,25 +141,13 @@ local function addAlerts(ctx, items, size: number, glyph: number)
         end
         if shown[alert.key] and value then
             local color = if value >= math.max(alert.hot, show) then "error" else "warning"
-            local text = if alert.unit == "%" then ctx.format.percent(value / 100)
+            local percent = alert.unit == "%"
+            local text = if percent then ctx.format.percent(value / 100)
                 else ctx.format.number(math.round(value), 0) .. alert.unit
-            if vertical then
-                local fraction = if alert.key == "thermal" then gauges.thermalFraction(value) else value / 100
-                local valueText = if alert.unit == "%" then tostring(math.round(value)) else text
-                items[#items + 1] = alertGaugeTile(ctx, size, alert.key, fraction, valueText, alert.symbol, color, {
-                    fill = look.statusFill(color, "alert"),
-                    hover = color .. "/0.22",
-                    pressFill = color .. "/0.28",
-                    onClick = "toggle-system-stats",
-                    help = alert.label .. " " .. text,
-                })
-            else
-                items[#items + 1] = captioned(ctx, size, glyph, alert.symbol, text, color,
-                    { key = alert.key, fill = look.statusFill(color, "alert"),
-                      hover = color .. "/0.22", pressFill = color .. "/0.28",
-                      onClick = "toggle-system-stats",
-                      help = alert.label .. " " .. text })
-            end
+            local fraction = if alert.key == "thermal" then gauges.thermalFraction(value) else value / 100
+            local valueText = if percent then tostring(math.round(value)) else text
+            statsAlert(ctx, items, size, glyph, alert.key, alert.symbol, color, fraction, valueText, text,
+                alert.label .. " " .. text)
         end
     end
 
@@ -146,23 +157,9 @@ local function addAlerts(ctx, items, size: number, glyph: number)
         local text = if used then ctx.format.percent(used / 100) else "!"
         local color = if pressure == "critical" then "error" else "warning"
         local help = string.format("Memory pressure: %s", if pressure == "critical" then "Critical" else "Warning")
-        if vertical then
-            local fraction = if used then used / 100 elseif pressure == "critical" then 0.95 else 0.78
-            local valueText = if used then tostring(math.round(used)) else "!"
-            items[#items + 1] = alertGaugeTile(ctx, size, "memory", fraction, valueText, "memorychip", color, {
-                fill = look.statusFill(color, "alert"),
-                hover = color .. "/0.22",
-                pressFill = color .. "/0.28",
-                onClick = "toggle-system-stats",
-                help = help,
-            })
-        else
-            items[#items + 1] = captioned(ctx, size, glyph, "memorychip", text, color,
-                { key = "memory", fill = look.statusFill(color, "alert"),
-                  hover = color .. "/0.22", pressFill = color .. "/0.28",
-                  onClick = "toggle-system-stats",
-                  help = help })
-        end
+        local fraction = if used then used / 100 elseif pressure == "critical" then 0.95 else 0.78
+        local valueText = if used then tostring(math.round(used)) else "!"
+        statsAlert(ctx, items, size, glyph, "memory", "memorychip", color, fraction, valueText, text, help)
     end
 
     local event = nextMeeting(ctx)
@@ -198,12 +195,10 @@ local function addAlerts(ctx, items, size: number, glyph: number)
                     help = help,
                 })
         else
+            local props = { key = "meeting", onClick = "calendar open " .. event.id, onRightClick = onRightClick,
+                help = help }
             items[#items + 1] = captioned(ctx, size, glyph, if callUrl then "video.fill" else "calendar", text,
-                if hot then "warning" else nil,
-                { key = "meeting", fill = if hot then look.statusFill("warning", "alert") else nil,
-                  hover = if hot then "warning/0.22" else nil, pressFill = if hot then "warning/0.28" else nil,
-                  onClick = "calendar open " .. event.id, onRightClick = onRightClick,
-                  help = help })
+                if hot then "warning" else nil, if hot then alertProps("warning", props) else props)
         end
     end
 
@@ -213,36 +208,31 @@ local function addAlerts(ctx, items, size: number, glyph: number)
     end
 end
 
-local function addLiveStatus(ctx, items, size: number, glyph: number)
+local function addLiveStatus(ctx: Context, items, size: number, glyph: number)
     -- Skip the Wi-Fi outage alert when the System capsule already shows Wi-Fi.
+    -- Wi-Fi has no widget pin, only the helper's choice, which both read.
     if setting(ctx, "wifiAlert", true) and not menubar.shows(ctx, "wifi") then
         local power = ctx.select("wifi", "power")
         if power ~= nil and (not power or not ctx.select("wifi", "connected")) then
             local link = ctx.select("connection", "kind")
             if link == nil or link == "wifi" or link == "none" then
                 items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "wifi.slash", size = glyph, color = "warning" }),
-                    { key = "wifi", h = size, fill = look.statusFill("warning", "alert"),
-                      hover = "warning/0.22", pressFill = "warning/0.28",
-                      onClick = "wifi settings",
-                      help = if power then "Wi-Fi not connected" else "Wi-Fi is off" }, ctx)
+                    alertProps("warning", { key = "wifi", h = size, onClick = "wifi settings",
+                        help = if power then "Wi-Fi not connected" else "Wi-Fi is off" }), ctx)
             end
         end
     end
 
     if setting(ctx, "keepAwake", true) and ctx.select("awake", "on") == true then
         items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "cup.and.saucer.fill", size = glyph, color = "warning" }),
-            { key = "awake", h = size, fill = look.statusFill("warning", "alert"),
-              hover = "warning/0.22", pressFill = "warning/0.28",
-              onClick = "shell menu",
-              help = "Keep Awake is on (click for menu)" }, ctx)
+            alertProps("warning", { key = "awake", h = size, onClick = "shell menu",
+                help = "Keep Awake is on (click for menu)" }), ctx)
     end
 
     if setting(ctx, "secureInput", true) and ctx.select("bar", "style", "secureInput") then
         items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "lock.shield.fill", size = glyph, color = "warning" }),
-            { key = "secure-input", h = size, fill = look.statusFill("warning", "alert"),
-              hover = "warning/0.22", pressFill = "warning/0.28",
-              onClick = "shell menu",
-              help = "Secure Input is on: Option shortcuts are paused" }, ctx)
+            alertProps("warning", { key = "secure-input", h = size, onClick = "shell menu",
+                help = "Secure Input is on: Option shortcuts are paused" }), ctx)
     end
 end
 
@@ -250,8 +240,8 @@ end
 -- Read artwork and timing from ctx.data.media directly (like media.model)
 -- rather than ctx.select("media", "artwork"), which does not deliver artwork
 -- updates to the bar tile.
-local function stabilizedMedia(ctx)
-    local raw = media.state(ctx)
+local function stabilizedMedia(ctx: Context)
+    local raw: any = media.state(ctx)
     if raw then
         local data = ctx.data.media
         raw.album = if data then data.album else ctx.select("media", "album")
@@ -267,7 +257,7 @@ local function stabilizedMedia(ctx)
     return hold.media(ctx, "mediaHold", raw)
 end
 
-local function addMedia(ctx, items, size: number)
+local function addMedia(ctx: Context, items, size: number)
     local playing = stabilizedMedia(ctx)
     if not playing then
         syncMediaTick(ctx.state, false)
@@ -343,7 +333,7 @@ local function addMedia(ctx, items, size: number)
         artWithBadge })))
 end
 
-function render(ctx)
+function render(ctx: Context)
     local size = look.pillWidth(ctx)
     local glyph = look.controlGlyph * look.scale(ctx)
     local items = { gap = 2, center = true }
@@ -370,6 +360,6 @@ function render(ctx)
     return look.pill(items, ctx)
 end
 
-function popout(ctx)
-    return look.mediaPanel(ctx, media.model(ctx))
+function popout(ctx: Context)
+    return look.mediaPanel(ctx, media.model(ctx :: any))
 end

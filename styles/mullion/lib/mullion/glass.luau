@@ -101,6 +101,20 @@ function glass.insetSpan(size: number): number
     return math.max(10, size - 12)
 end
 
+-- An inset hairline across a capsule `size` thick (glass.insetSpan long):
+-- upright (one hairline wide) between the sections of a horizontal bar,
+-- else lying across a vertical one. `props` may add the box's own fill
+-- (glass.SEPARATOR by default), opacity and animation.
+function glass.insetRule(ctx: Context?, size: number, upright: boolean?, props: { [any]: any }?)
+    local rule: { [any]: any } = props or {}
+    local hairline, span = glass.hairlineFor(ctx), glass.insetSpan(size)
+    rule.w = if upright then hairline else span
+    rule.h = if upright then span else hairline
+    rule.fill = rule.fill or glass.SEPARATOR
+    rule.decorative = true
+    return ui.box(rule)
+end
+
 -- The 26 pt round badge behind a panel row's icon: filled when on (accent,
 -- or onFill), grey when off. Animates fill transitions smoothly, and pulses
 -- subtly when a keyed active state changes.
@@ -327,14 +341,12 @@ function glass.props(items: any, ctx: Context?)
     return items
 end
 
--- Selection on the glass: on a display without keyboard focus the active
--- workspace takes a quiet grey fill (AWAY). Other groups stay bare until hovered.
 -- Hover and press, from the macOS 27 UI Kit, which gives glass toolbar
 -- buttons no hover state at all: the hover is the kit's selected toolbar
 -- button (white 8% plus-lighter in Dark Mode, black 7% in Light), and the
 -- press sits between that and the menu bar's pressed item (white 20%,
 -- black 8%).
-glass.HOVER, glass.AWAY = "foreground/0.08", "foreground/0.14"
+glass.HOVER = "foreground/0.08"
 glass.PRESS_FILL = "foreground/0.15"
 glass.SEL_SYMBOL = "accentForeground"
 
@@ -362,6 +374,17 @@ glass.TEXT_SHADOW = "#00000040"
 -- The soft shadow that lifts a badge or dot off what it sits on (app badges,
 -- unread dots, count capsules), and its blur.
 glass.BADGE_SHADOW, glass.BADGE_SHADOW_RADIUS = glass.TEXT_SHADOW, 2
+
+-- A red badge dot `size` across, lifted with the badge shadow. `props` adds
+-- its placement (align, dx, dy), key and motion.
+function glass.badgeDot(size: number, props: { [any]: any }?)
+    local dot: { [any]: any } = props or {}
+    dot.w, dot.h, dot.radius = size, size, size / 2
+    dot.fill = "badge"
+    dot.shadow = glass.BADGE_SHADOW
+    dot.shadowRadius = glass.BADGE_SHADOW_RADIUS
+    return ui.box(dot)
+end
 glass.TEXT_LIFT = table.freeze({ x = 0, y = 1 })
 
 -- Adds press and smooth hover motion to a button's props. Neutral glass tiles
@@ -465,24 +488,17 @@ function glass.panel(items: any, ctx: Context?, horizontal: boolean?)
     return if horizontal then ui.row(wrapped) else ui.column(wrapped)
 end
 
--- Group look shared by workspaces and scratchpads: accent fill when active
--- (grey on a display without keyboard focus; no nested glass material or
--- border), bare otherwise. Clears any default occupiedBackground fill set by
--- OmniWM's workspaces widget so inactive groups sit cleanly on the shared
--- capsule instead of stacking into separate oval pills.
--- quiet: the vertical bar's luminous frosted glass lens instead of solid accent.
-function glass.paintGroup(node: any, active: boolean, away: boolean?, ctx: Context?, quiet: boolean?)
+-- Group look shared by workspaces and scratchpads: the vertical bar's
+-- luminous frosted glass lens when active (quieter on a display without
+-- keyboard focus), bare otherwise. Clears any default occupiedBackground fill
+-- set by OmniWM's workspaces widget so inactive groups sit cleanly on the
+-- shared capsule instead of stacking into separate oval pills.
+function glass.paintGroup(node: any, active: boolean, away: boolean?, ctx: Context?)
     node.radius = if ctx then glass.tileRadiusFor(ctx) else glass.RADIUS
     if active then
-        if quiet then
-            node.fill = glass.sidebarSelectionFill(ctx, away)
-            node.border = glass.sidebarSelectionRim(ctx, away)
-            node.borderWidth = glass.hairlineFor(ctx)
-        else
-            node.fill = if away then glass.AWAY else glass.selectionFill(ctx)
-            node.border = nil
-            node.borderWidth = nil
-        end
+        node.fill = glass.sidebarSelectionFill(ctx, away)
+        node.border = glass.sidebarSelectionRim(ctx, away)
+        node.borderWidth = glass.hairlineFor(ctx)
     else
         node.fill = nil
         node.border = nil
@@ -501,12 +517,11 @@ function glass.emptyTrack(ctx: Context?): string
     return if glass.isLight(ctx) then "foreground/0.24" else "foreground/0.11"
 end
 
--- Menus, after the macOS 27 UI Kit's Regular menu: 24 pt rows with 8 pt
--- corners, inset 5 pt from a 12 pt menu edge (concentric: 8 + 5 = 13), and
--- 13 pt medium labels. The hovered row is solid accent with white text.
--- macOS 27 UI Kit menus (Menus/Dark/Regular): 24 pt rows with 8 pt
--- highlights inside a 5 pt pad, labels 11 pt inside the highlight (16 pt from
--- the menu's edge), and 1 pt white 8% separators across the content width.
+-- Menus, after the macOS 27 UI Kit's Regular menu (Menus/Dark/Regular): 24 pt
+-- rows with 8 pt corners inside a 5 pt pad of a 12 pt menu edge (concentric:
+-- 8 + 5 = 13), 13 pt medium labels 11 pt inside the highlight (16 pt from
+-- the menu's edge), and 1 pt white 8% separators inset to the labels. The
+-- hovered row is solid accent with white text.
 glass.MENU = table.freeze({ rowH = 24, rowRadius = 8, pad = 5, radius = 12, separatorH = 11,
     inset = 11, separator = "foreground/0.08", symbolW = 13, symbolGap = 6 })
 
@@ -558,11 +573,10 @@ end
 function glass.menuRow(ctx: Context, row: any, key: string, enabled: boolean?)
     row.h = glass.MENU.rowH
     row.radius = glass.MENU.rowRadius
+    row.hover = nil
     if enabled == false then
-        row.hover = nil
         return row
     end
-    row.hover = nil
     row.pressFill = nil
     row.onHover = function(c, event)
         if event.phase == "began" then
@@ -622,8 +636,17 @@ end
 -- the symbol would be when no item has one; 11 pt after the label. Labels
 -- are SF Pro Medium 13.
 local MENU_CHECK_X, MENU_CHECK_W, MENU_SYMBOL_STEP = 5, 12, 19
--- Average SF Pro Medium 13 advance, to size a menu to its longest label.
+-- Average SF Pro Medium 13 advance, to size a menu to its longest label
+-- where the text cannot be measured (the tests' stand-in context).
 local MENU_CHAR_W = 7.2
+
+-- The width of a menu label: measured where OmniShell can, else guessed.
+local function labelWidth(ctx: Context, title: string): number
+    if ctx.format then
+        return math.ceil((ctx.format.measure(title, { size = 13, weight = "medium" })))
+    end
+    return (utf8.len(title) or #title) * MENU_CHAR_W
+end
 
 export type MenuItem = {
     key: string,
@@ -641,19 +664,19 @@ export type MenuItem = {
 -- its longest label needs, at least minWidth.
 function glass.menu(ctx: Context, items: { any }, minWidth: number?)
     local menu = glass.MENU
-    local checks, iconW, chars = false, 0, 0
+    local checks, iconW, labelW = false, 0, 0
     for _, item in items do
         if type(item) == "table" then
             checks = checks or item.checked ~= nil
             if item.icon or item.symbol then
                 iconW = math.max(iconW, item.iconW or menu.symbolW)
             end
-            chars = math.max(chars, utf8.len(item.title) or #item.title)
+            labelW = math.max(labelW, labelWidth(ctx, item.title))
         end
     end
     local lead = if checks then MENU_CHECK_X + MENU_CHECK_W + 6 else menu.inset
     local labelX = if iconW > 0 then lead + math.max(MENU_SYMBOL_STEP, iconW + 6) else lead
-    local width = math.round(math.clamp(labelX + chars * MENU_CHAR_W + menu.inset, minWidth or 140, 360))
+    local width = math.round(math.clamp(labelX + labelW + menu.inset, minWidth or 140, 360))
     local rows: { [any]: any } = { w = width, gap = 0 }
     for _, item in items do
         if type(item) ~= "table" then

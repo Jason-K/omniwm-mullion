@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 -- Copyright (C) 2026 olujicz
 --
--- Modified by olujicz: 2026-12-07 to 2026-12-11. Takes the place of
+-- Modified by olujicz: 2026-12-07 to 2026-12-12. Takes the place of
 -- OmniWM's Default lib/look.luau, which builds the Default skin
 -- (lib/skin.luau) with capsules and a glass command palette panel; Mullion
 -- keeps that start and passes in its own hooks, listed below.
@@ -104,6 +104,15 @@ local hooks = {
     -- pill like macOS Control Center and Music.
     primaryButton = { w = 36, h = 36, radius = 18, fill = "foreground/0.12",
         hover = "foreground/0.18", pressFill = "foreground/0.24" },
+    -- The small round buttons in popover headers (Back, New Event, New
+    -- Reminder): a faint disc that deepens on hover and press. Gives a
+    -- look.button's `props` that look and returns them.
+    smallButton = function(props)
+        props.fill = "foreground/0.08"
+        props.hover = "foreground/0.14"
+        props.pressFill = "foreground/0.20"
+        return props
+    end,
     button = function(name, action, props)
         local color = props.color
         local size = props.size or 14

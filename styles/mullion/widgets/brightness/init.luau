@@ -29,19 +29,9 @@ local function scroll(ctx, event)
         return
     end
     -- Up (positive) brightens. Steps build on the value last set while
-    -- OmniWM may not have reported it yet (for up to a second; os.clock:
-    -- sub-second, unlike os.time), so a quick flick of several steps is not
-    -- counted as one.
-    local base = brightness.value
-    local target, at = ctx.state.brightnessTarget, ctx.state.brightnessAt
-    if type(target) == "number" and type(at) == "number" and os.clock() - at <= 1 then
-        base = target
-    end
-    local value = math.clamp(math.round(base + steps * setting(ctx, "step", 5)), 0, 100)
-    ctx.state.brightnessTarget = value
-    ctx.state.brightnessAt = os.clock()
-    ctx.state.brightnessHudBase = math.round(brightness.value)
-    scrollHud.touch(ctx.state, "brightnessHud", value)
+    -- OmniWM may not have reported it yet (scroll-hud.luau).
+    local value = scrollHud.step(ctx.state, "brightnessHud", math.round(brightness.value),
+        steps * setting(ctx, "step", 5))
     omniwm.run("brightness set " .. tostring(value))
 end
 
@@ -54,9 +44,8 @@ function render(ctx: Context)
     local nightAvailable = ctx.select("nightShift", "available") == true
     local nightOn = nightAvailable and ctx.select("nightShift", "enabled") == true
     local liveLevel = math.round(ctx.select("brightness", "value") or 0)
-    local hudActive, hudValue = scrollHud.active(ctx.state, "brightnessHud")
-    local level = if hudActive and liveLevel == ctx.state.brightnessHudBase and type(hudValue) == "number"
-        then hudValue else liveLevel
+    local hudActive = scrollHud.active(ctx.state, "brightnessHud")
+    local level = scrollHud.shown(ctx.state, "brightnessHud", liveLevel)
     local percent = ctx.format.percent(level / 100)
     local help = string.format("Brightness %s", percent)
     if nightAvailable then
@@ -82,22 +71,10 @@ function render(ctx: Context)
         -- clean numeric ring dial during the ~1.2 s scroll HUD.
         local ringSize = if hudActive or showPercent then gauges.ringSize(w) else gauges.compactRingSize(w)
         if hudActive then
-            props[1] = gauges.closed(ctx, {
-                key = "brightness",
-                size = ringSize,
-                fraction = level / 100,
-                color = tint,
-                center = gauges.valueLabel(tostring(level), ringSize, tint),
-            })
+            props[1] = gauges.valueRing(ctx, "brightness", ringSize, level, tint)
         elseif showPercent then
-            props[1] = gauges.open(ctx, {
-                key = "brightness",
-                size = ringSize,
-                fraction = level / 100,
-                color = tint,
-                center = gauges.valueLabel(tostring(level), ringSize, tint),
-                badge = gauges.badgeSymbol(sunName, ringSize, tint),
-            })
+            props[1] = gauges.valueRing(ctx, "brightness", ringSize, level, tint,
+                gauges.badgeSymbol(sunName, ringSize, tint))
         else
             props[1] = gauges.closed(ctx, {
                 key = "brightness",
@@ -115,14 +92,7 @@ function render(ctx: Context)
         return look.bar(ctx, props)
     end
     if hudActive and not showPercent then
-        local ringSize = gauges.ringSize(w)
-        props[1] = gauges.closed(ctx, {
-            key = "brightness-hud",
-            size = ringSize,
-            fraction = level / 100,
-            color = tint,
-            center = gauges.valueLabel(tostring(level), ringSize, tint),
-        })
+        props[1] = gauges.valueRing(ctx, "brightness-hud", gauges.ringSize(w), level, tint)
         return look.bar(ctx, props)
     end
     props[1] = look.barGlyph(ctx, {

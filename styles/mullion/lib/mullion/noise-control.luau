@@ -21,32 +21,27 @@
 --                            moves before the helper reads it again
 --   mullion.airpodsCommands  the commands' version, set when they load;
 --                            with "at" (the recipe flex/mullion-airpods
---                            renews it every minute) it lapses after STALE
+--                            renews it every minute) it lapses after listening.STALE
 
 local look = require("../look")
 local glass = require("./glass")
-local power = require("./power")
-local util = require("./util")
-local vars = require("./vars")
+local listening = require("./listening")
 
 local noise = {}
 
--- In the order of macOS's Sound menu.
-local MODES = {
-    { id = "off", name = "Off", symbol = "person.fill" },
-    { id = "transparency", name = "Transparency", symbol = "person.wave.2.fill" },
-    { id = "adaptive", name = "Adaptive", symbol = "sparkles" },
-    { id = "noise-cancellation", name = "Noise Cancellation", symbol = "person.and.background.dotted" },
-}
+-- The listening modes, the band's reading, and whether it is in the panel
+-- (lib/mullion/listening.luau, which tests/noise-control.test.luau loads
+-- without OmniShell).
+noise.MODES = listening.MODES
+noise.inPanel = listening.inPanel
+noise.reading = listening.reading
+local shown = listening.shown
+
 local AWARENESS = {
     { id = "off", name = "Off", symbol = "person.wave.2" },
     { id = "on", name = "On", symbol = "person.wave.2.fill" },
 }
 
--- The helper sends its reading again at least once a minute.
-local STALE = 180
--- How long a clicked row shows as chosen before the helper confirms it.
-local PENDING = 6
 -- The band's inset around its rows.
 local BAND_PAD = 4
 -- Opening and closing: the band and the rows after it glide to their new
@@ -54,39 +49,6 @@ local BAND_PAD = 4
 -- ROW_DELAY after the last.
 local MOTION = glass.GENTLE
 local ROW_DELAY = 0.018
-
--- Whether noise control is in the sound panel: the Flex commands loaded.
-function noise.inPanel(ctx): boolean
-    return vars.read(ctx, "mullion.airpodsCommands", STALE) ~= nil
-end
-
--- The helper's reading while the band applies: the commands loaded, AirPods
--- are the sound output and pods-control answered. Otherwise nil.
-function noise.reading(ctx): any?
-    if not noise.inPanel(ctx) then
-        return nil
-    end
-    local reading = vars.read(ctx, "mullion.airpods", STALE)
-    if type(reading) ~= "table" or reading.off then
-        return nil
-    end
-    if not power.isAirPodsOutput(util.defaultOutput(ctx)) then
-        return nil
-    end
-    if type(reading.error) == "string" or type(reading.mode) ~= "string" or type(reading.modes) ~= "table" then
-        return nil
-    end
-    local supported: { [string]: boolean } = {}
-    for _, id in reading.modes do
-        supported[id] = true
-    end
-    for _, entry in MODES do
-        if supported[entry.id] then
-            return reading
-        end
-    end
-    return nil
-end
 
 -- Whether the band is open (a click on the AirPods row); closed at first.
 function noise.isOpen(ctx): boolean
@@ -107,24 +69,6 @@ end
 -- The AirPods row's click while they are the output: opens or closes the band.
 function noise.toggle(next)
     next.state.listeningOpen = not (next.state.listeningOpen == true)
-end
-
--- What to show for `field`: the newer of the helper's reading and what a
--- Flex command last set, unless a row clicked a moment ago is still pending.
-local function shown(ctx: Context, reading: any, field: string): string?
-    local set = vars.read(ctx, "mullion.airpodsSet")
-    local value = reading[field]
-    if type(set) == "table" and type(set[field]) == "string" and type(set.at) == "number"
-        and type(reading.at) == "number" and set.at >= reading.at then
-        value = set[field]
-    end
-    local pendingMap = ctx.state.listeningPending
-    local pending = if type(pendingMap) == "table" then pendingMap[field] else nil
-    if type(pending) == "table" and pending.value ~= value
-        and os.clock() - pending.at <= PENDING then
-        return pending.value
-    end
-    return value
 end
 
 -- A band row's entrance, the nth from the top.
@@ -165,26 +109,16 @@ function noise.section(ctx, width: number): any?
     if not reading or not noise.isOpen(ctx) then
         return nil
     end
-    local supported: { [string]: boolean } = {}
-    for _, id in reading.modes do
-        supported[id] = true
-    end
-    local modes = {}
-    for _, entry in MODES do
-        if supported[entry.id] then
-            modes[#modes + 1] = entry
-        end
-    end
     local inner = width - 2 * BAND_PAD
     -- It grows down from the AirPods row and folds back up into it.
     local band: { [any]: any } = { key = "listening-mode", w = width, gap = 0, pad = BAND_PAD, center = false,
-        radius = look.radius(12), fill = "foreground/0.05", animate = MOTION,
+        radius = look.radius(12), fill = glass.CARD_FILL, animate = MOTION,
         appear = { opacity = 0, scale = 0.96, anchor = { x = 0.5, y = 0 }, animate = MOTION },
         exit = { opacity = 0, scale = 0.96, anchor = { x = 0.5, y = 0 }, animate = MOTION } }
-    block(ctx, band, inner, "Listening Mode", "mode", "mullion-airpods-", modes, shown(ctx, reading, "mode"))
+    block(ctx, band, inner, "Listening Mode", "mode", "mullion-airpods-", reading.modes, shown(ctx, reading, "mode"))
     -- Conversation Awareness needs version 2 of the commands, and AirPods
     -- that report it.
-    local commands = vars.read(ctx, "mullion.airpodsCommands", STALE)
+    local commands = reading.commands
     local awareness = shown(ctx, reading, "conversationAwareness")
     if type(commands) == "table" and type(commands.version) == "number" and commands.version >= 2
         and (awareness == "on" or awareness == "off") then
