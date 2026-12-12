@@ -15,14 +15,14 @@ local function check(name: string, got, want)
     end
 end
 
--- MM:SS under an hour, H:MM:SS from an hour; fractions drop, negatives are 0.
-check("zero", media.formatClock(0), "00:00")
-check("fraction", media.formatClock(59.9), "00:59")
+-- M:SS under an hour, H:MM:SS from an hour; fractions drop, negatives are 0.
+check("zero", media.formatClock(0), "0:00")
+check("fraction", media.formatClock(59.9), "0:59")
 check("minutes", media.formatClock(605), "10:05")
 check("just under an hour", media.formatClock(3599), "59:59")
 check("an hour", media.formatClock(3600), "1:00:00")
 check("hours", media.formatClock(2 * 3600 + 3 * 60 + 4), "2:03:04")
-check("negative", media.formatClock(-5), "00:00")
+check("negative", media.formatClock(-5), "0:00")
 
 -- "Artist — Album", or whichever of the two is known.
 check("both", media.subtitle({ artist = "A", album = "B" }), "A — B")

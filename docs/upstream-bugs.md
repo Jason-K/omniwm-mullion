@@ -37,3 +37,21 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
 - **Likely cause:** `ShellWidgetSurface.updateTooltip(at:)` reads the help text once, when the pointer reaches the element, and only runs again when the pointer moves to another element. `apply` never looks at the tooltip after a render.
 - **Fix (not filed yet):** local branch `fix/tooltip-follows-help` in the OmniWM checkout, uncommitted. It reads the text when the tooltip appears and, after each render, shows the new text if the element's help changed. The test `testAShownTooltipFollowsItsHelpAcrossRenders` covers it.
 - **Effect on Mullion:** the volume tooltip shows a stale percentage while scrolling.
+
+## `shell toggle` on a widget without a panel breaks the widget
+
+- **Seen with:** OmniWM 0.9.0 (build e264a7037, protocol 24), Mullion's mic, omniwm and tray widgets and OmniWM's own scratchpads widget.
+- **What happens:** `omniwmctl shell toggle <widget>` on a widget that has no `popout` function marks the widget as failed, with the error "the widget does not define a popout function". Its bar item turns into a yellow warning sign. In a capsule group the sign sits outside the bar and is cut off at the screen's left edge, and the bar's other items shift to make room. The widget stays failed until another profile is selected and then the style again.
+- **Expected:** the command fails and the widget keeps working, or the toggle does nothing.
+- **Likely cause:** the host renders the popout view and records the missing-entry error from `ShellRender.cpp` (`missingEntries`) as the widget's own failure, not as the command's.
+- **Workaround:** select another profile and then the style again (`omniwmctl shell profile default`, then `omniwmctl shell profile mullion`).
+- **Effect on Mullion:** a script or agent that toggles every widget, for example to take screenshots of each panel, leaves warning signs in the bar.
+
+## Notification cards stack their buttons and repeat the sender
+
+- **Seen with:** OmniWM 0.9.0 (build e264a7037), the default style's notifications widget (`widgets/notifications/init.luau`), WhatsApp notifications.
+- **What happens:** a card whose text is long enough to collapse shows "Show More" on one line and "Reply" on the next, each left-aligned. WhatsApp cards also show the sender twice: once in small grey text and again as the bold title.
+- **Expected:** the buttons share one row, as in macOS Notification Center, and the sender shows once.
+- **Likely cause:** `notification()` appends each button as its own row of the card. The sender is skipped only when it equals the title or subtitle exactly (the `seen` table), so a sender that differs by invisible characters, such as direction marks, shows again.
+- **Workaround:** none in Mullion; the widget is OmniWM's own.
+- **Effect on Mullion:** the notifications panel uses this widget, so its cards show both problems.

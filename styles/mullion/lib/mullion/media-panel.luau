@@ -29,14 +29,14 @@ local EQ_BANDS = table.freeze({ 1, 27, 48 })
 local LYRIC_APPEAR = table.freeze({ opacity = 0, animate = glass.GENTLE })
 local LYRIC_EXIT = table.freeze({ opacity = 0, animate = TEXT_FADE })
 
--- A track time: MM:SS under an hour, else H:MM:SS.
+-- A track time as Music shows it: M:SS under an hour, else H:MM:SS.
 function media.formatClock(seconds: number): string
     local total = math.max(0, math.floor(seconds))
     local hours, minutes, rest = total // 3600, total % 3600 // 60, total % 60
     if hours > 0 then
         return string.format("%d:%02d:%02d", hours, minutes, rest)
     end
-    return string.format("%02d:%02d", minutes, rest)
+    return string.format("%d:%02d", minutes, rest)
 end
 
 -- "Artist — Album", or whichever of the two is known.
@@ -299,7 +299,7 @@ end
 -- Native macOS 27 Now Playing popover: single smoky Liquid Glass card with
 -- large square album artwork on the left, title/subtitle + waveform indicator,
 -- bare centered transport glyphs, and thumbless accent scrub bar with elapsed
--- and remaining (-MM:SS) timestamps on the right. Synced lyrics sit cleanly
+-- and remaining (-M:SS) timestamps on the right. Synced lyrics sit cleanly
 -- below a hairline divider on the same glass surface.
 function media.panel(L, ctx, fresh, width: number)
     local state = ctx.state

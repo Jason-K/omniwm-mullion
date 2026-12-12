@@ -15,6 +15,8 @@ local power = require("./power")
 local controlCenter = {}
 local TAB_SLIDE = table.freeze({ response = 0.26, bounce = 0.12 })
 local function rssiBars(rssi: number?): number
+-- How far the tab bar sits in from the popover's edges.
+local TAB_INSET = 6
     if not rssi then
         return 0
     elseif rssi >= -60 then
@@ -23,15 +25,6 @@ local function rssiBars(rssi: number?): number
         return 2
     end
     return if rssi >= -80 then 1 else 0
-end
-
-local function rssiQuality(rssi: number): string
-    if rssi >= -60 then
-        return "Excellent"
-    elseif rssi >= -70 then
-        return "Good"
-    end
-    return if rssi >= -80 then "Fair" else "Weak"
 end
 
 -- Lightweight Wi-Fi model for Control Center's inline detail view (avoids a
@@ -55,19 +48,7 @@ local function inlineWifiModel(ctx)
     if data then
         m.status = if data.power then "On" else "Off"
         m.name = data.ssid or "Network name hidden"
-        if data.power and data.connected then
-            if data.rssi then
-                m.details[#m.details + 1] = { value = string.format("%d dBm · %s", data.rssi, rssiQuality(data.rssi)) }
-            end
-            if data.band then
-                m.details[#m.details + 1] = {
-                    value = if data.channel then string.format("%s · %d", data.band, data.channel) else data.band,
-                }
-            end
-            if data.security then
-                m.details[#m.details + 1] = { value = data.security }
-            end
-        end
+        -- The connected row's summary comes from networkPanels.wifiSummary.
         if data.power and data.location ~= "authorized" then
             m.actions[#m.actions + 1] = {
                 symbol = "location.fill",
@@ -556,10 +537,12 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
         -- The macOS 27 UI Kit's over-glass segmented control (Large, 28 pt):
         -- segments flush with the control, the selected one solid accent with
         -- a white symbol (a lens that slides between segments), and 1 x 18 pt
-        -- dividers that fade out next to it.
-        local pad = 0
+        -- dividers that fade out next to it. It sits TAB_INSET in from the
+        -- popover's edges, as the kit insets controls, so the lens does not
+        -- press into the popover's corner.
+        local barW = outerW - TAB_INSET * 2
         local count = #tabs
-        local innerW = outerW - pad * 2
+        local innerW = barW
         local tabWidth = (innerW - (count - 1)) / count
         local chosen = {}
         local activeIndex = 1
@@ -620,14 +603,15 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
             trail = true,
             decorative = true,
         }
-        tabBar = ui.stack{
-            key = "cc-tab-bar",
-            w = outerW,
-            pad = pad,
-            radius = 14,
-            material = "glass",
-            fill = glass.popoverTint(ctx),
-            ui.stack{ w = innerW, h = 28, align = "leading", lens, ui.row(row) },
+        tabBar = ui.stack{ w = outerW, pad = TAB_INSET,
+            ui.stack{
+                key = "cc-tab-bar",
+                w = barW,
+                radius = 14,
+                material = "glass",
+                fill = glass.popoverTint(ctx),
+                ui.stack{ w = innerW, h = 28, align = "leading", lens, ui.row(row) },
+            },
         }
     end
 

@@ -7,6 +7,7 @@
 local glass = require("./glass")
 local footer = require("./footer")
 local power = require("./power")
+local wifiSummary = require("./wifi-summary")
 
 local panels = {}
 
@@ -128,14 +129,18 @@ function panels.wifiRows(L: any, ctx: Context, m: any, width: number, backAction
         if m.power then
             rows[#rows + 1] = glass.divider(ctx, width)
             if m.connected then
-                local summaryParts = {}
-                for _, entry in m.details do
-                    summaryParts[#summaryParts + 1] = entry.value
+                local summary = wifiSummary(ctx.data.wifi)
+                if not summary then
+                    local summaryParts = {}
+                    for _, entry in m.details do
+                        summaryParts[#summaryParts + 1] = entry.value
+                    end
+                    summary = if #summaryParts > 0 then table.concat(summaryParts, " · ") else nil
                 end
                 rows[#rows + 1] = L.listRow{ w = width,
                     badge = glass.badge(true, glass.wifiFan(m.level, 15, "accentForeground", "accentForeground/0.32")),
                     title = m.name, selected = true,
-                    subtitle = if #summaryParts > 0 then table.concat(summaryParts, " · ") else nil,
+                    subtitle = summary,
                     subtitleLines = 2 }
             else
                 rows[#rows + 1] = L.text{ text = "Not Connected", size = 13, color = "secondaryForeground" }
