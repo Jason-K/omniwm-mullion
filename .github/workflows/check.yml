@@ -46,13 +46,16 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /Sources/OmniWM/Resources/omniwm.d.luau
+            /Sources/OmniWM/Resources/omniwm-config.d.luau
             /Sources/OmniWM/ShellDefault/
-      # Lays them out the way OmniWM installs them in ~/.config/omniwm/shell.
+      # Lays them out the way OmniWM installs them in ~/.config/omniwm: the
+      # shell folder, and the Flex recipes' definitions beside it.
       - name: Lay out the shell folder
         run: |
           mkdir -p "$RUNNER_TEMP/shell"
           cp omniwm/Sources/OmniWM/Resources/omniwm.d.luau "$RUNNER_TEMP/shell/"
           cp -R omniwm/Sources/OmniWM/ShellDefault "$RUNNER_TEMP/shell/default"
+          cp omniwm/Sources/OmniWM/Resources/omniwm-config.d.luau "$RUNNER_TEMP/"
           echo "OMNIWM_SHELL=$RUNNER_TEMP/shell" >> "$GITHUB_ENV"
       # luau, luau-lsp, shellcheck and actionlint, pinned in mise.toml.
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
