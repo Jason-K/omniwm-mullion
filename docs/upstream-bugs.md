@@ -11,6 +11,7 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
 - **Workaround:** restart OmniWM.
 - **Effect on Mullion:** the microphone capsule stays orange after the call.
 - **Reported:** [#1485](https://github.com/OmniNull/OmniWM/issues/1485) on 2026-12-11, with the fix in pull request [#1486](https://github.com/OmniNull/OmniWM/pull/1486). It rereads the processes still marked as recording whenever the process list changes.
+- **Fixed:** merged on 2026-12-11; shipped in canary 20261212-0414 (build 705d78d75). Remove this entry once a stable release includes it.
 
 ## A style's component goes missing after its folder is replaced
 
