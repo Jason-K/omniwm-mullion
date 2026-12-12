@@ -173,6 +173,37 @@ check("malformed reading: shows", shows("{oops", "wifi"), true)
 check("concealed by Hidden Bar", shows(wifiShown, "wifi", { enabled = true, items = { { name = "Wi-Fi" } } }), true)
 check("Hidden Bar off", shows(wifiShown, "wifi", { enabled = false, items = { { name = "Wi-Fi" } } }), false)
 
+-- A widget's own "Always show" option keeps its tile whatever the menu bar shows.
+do
+    local function pinned(reading, key: string, settings): boolean
+        local ctx = context({ ["mullion.menubar"] = reading })
+        ctx.data.settings = settings
+        return menubar.shows(ctx, key)
+    end
+    check("pinned over menu bar", pinned(wifiShown, "wifi", { alwaysShowWifi = true }), true)
+    check("clock has no pin", pinned(modes, "clock", { alwaysShow = true }), false)
+    check("pin off: auto", pinned(wifiShown, "wifi", { alwaysShowWifi = false }), false)
+    check("other tile's pin ignored", pinned(wifiShown, "wifi", { alwaysShowBluetooth = true }), false)
+    check("non-boolean pin ignored", pinned(wifiShown, "wifi", { alwaysShowWifi = "yes" }), false)
+    local powerNever = value("power never", { at = NOW, items = {}, modes = { power = "never" } })
+    check("pinned power over never", pinned(powerNever, "power", { alwaysShow = true }), true)
+end
+
+-- Each pin option is declared in the widget that draws the tile.
+do
+    local owners = {
+        notifications = "notifications", controlCenter = "control-center", omniwm = "omniwm",
+        tray = "tray", power = "power", wifi = "controls", bluetooth = "controls",
+    }
+    for key, option in menubar.PINNED do
+        local owner = owners[key]
+        local ok, settings = pcall(require, "../styles/mullion/widgets/" .. (owner or "?") .. "/settings")
+        local declared = ok and settings.options[option]
+        check("pin declared for " .. key, declared and declared.type, "boolean")
+        check("pin off by default for " .. key, declared and declared.default, false)
+    end
+end
+
 -- The defaults repeat the helper's options; they must not drift apart.
 do
     local manifest = require("../styles/mullion/widgets/helper/component.manifest")

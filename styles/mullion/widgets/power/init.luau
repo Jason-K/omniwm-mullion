@@ -4,8 +4,9 @@
 --
 -- Power menu: Lock Screen, Sleep, Log Out, Restart, Shut Down (OmniWM's
 -- "session ..." commands; the destructive ones still ask macOS to confirm).
--- Shows only while the macOS menu bar is hidden; the helper's "Power button"
--- option overrides it. Settings (settings.luau): one switch per action.
+-- Shows only while the macOS menu bar is hidden, unless its "Always show on
+-- the bar" option is on. Settings (settings.luau): alwaysShow, and one switch
+-- per action.
 
 local look = require("../lib/look")
 local menubar = require("../lib/mullion/menubar")

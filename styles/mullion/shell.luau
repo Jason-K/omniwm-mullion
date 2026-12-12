@@ -18,7 +18,8 @@ return {
     -- OmniWM's own widgets (Calendar, World Clock, Active Window…), all on
     -- the same glass tile (lib/look.luau). Tiles that repeat a menu bar item
     -- (OmniWM, tray, Wi-Fi, Bluetooth, Control Center, notifications, power)
-    -- show only while the menu bar doesn't; see "helper" below.
+    -- show only while the menu bar doesn't, unless the widget's "Always
+    -- show" option is on; see "helper" below.
     leading = {
         -- OmniWM menu, with the layout mark while Show Layout is on.
         "omniwm",

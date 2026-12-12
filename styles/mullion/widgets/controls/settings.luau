@@ -7,6 +7,18 @@
 -- center-lane Live Activity widget (widgets/live/settings.luau).
 return {
     options = {
+        -- On, the tile stays even while the macOS menu bar shows its item;
+        -- off, it shows only while the menu bar doesn't (lib/mullion/menubar.luau).
+        alwaysShowWifi = {
+            type = "boolean",
+            title = "Always show Wi-Fi",
+            default = false,
+        },
+        alwaysShowBluetooth = {
+            type = "boolean",
+            title = "Always show Bluetooth",
+            default = false,
+        },
         mainLayout = {
             type = "string",
             title = "Main keyboard layout (input source ID; empty: the first one)",

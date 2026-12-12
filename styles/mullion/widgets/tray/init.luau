@@ -5,7 +5,7 @@
 -- Hidden menu bar items: a glass tile that opens OmniWM's Hidden Bar panel
 -- with the menu bar icons it conceals. Shows only while the Hidden Bar is on
 -- (Settings > Menu Bar; it needs macOS 27 and Full Disk Access).
--- Settings (settings.luau): count.
+-- Settings (settings.luau): alwaysShow, count.
 
 local look = require("../lib/look")
 local menubar = require("../lib/mullion/menubar")

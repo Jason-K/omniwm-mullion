@@ -10,7 +10,8 @@
 -- Each tile opens its popover directly beside itself; the wifi, bluetooth,
 -- batteries, volume and media widgets remain in the bar as empty anchors for
 -- "shell toggle" keyboard shortcuts.
--- Settings (widgets/controls/settings.luau): mainLayout, batteryPercent.
+-- Settings (widgets/controls/settings.luau): alwaysShowWifi,
+-- alwaysShowBluetooth, mainLayout, batteryPercent.
 
 local look = require("../lib/look")
 local glass = require("../lib/mullion/glass")
