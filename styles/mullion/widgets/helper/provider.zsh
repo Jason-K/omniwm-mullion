@@ -305,9 +305,12 @@ find_tool() {
 # that. Waits by polling instead of a sleeping watchdog, so no stray sleep
 # is left behind when the command ends first. Returns the command's status;
 # its errors go to the file TIMED_ERR when set. With JOB_NAME set (a
-# background reading in widgets/helper), the tool's pid is noted in
-# $JOBS/$JOB_NAME.child while it runs, so the provider's stop() can end it
-# too, and no tool starts once the job's run file (JOB_RUN) is gone: a job
+# background reading in widgets/helper), the tool's pid is noted in a
+# .child file beside the job's run file (JOB_RUN) while it runs, so
+# stop_job can signal it at once. The job also ends the tool itself, as at
+# the time limit (SIGTERM, then SIGKILL), once its run file is gone, so a
+# tool that ignores SIGTERM or started just as the job was stopped does not
+# outlive it; and no tool starts once the run file is gone, so a job
 # stopped between two tools does not start the next. In the provider's own
 # shell the pid is kept in timed_pid instead, for stop() to end: once the
 # provider exits, nothing would enforce the time limit any more.
@@ -319,12 +322,17 @@ timed() {
     "$@" >|$out 2>|${TIMED_ERR:-/dev/null} &
     local pid=$! deadline=$(( SECONDS + TOOL_TIMEOUT )) signal=TERM
     if [[ -n ${JOB_NAME:-} ]]; then
-        child=$JOBS/$JOB_NAME.child
+        child=${JOB_RUN:+${JOB_RUN%.run}.child}
+        child=${child:-$JOBS/$JOB_NAME.child}
         print -r -- $pid >|$child
     elif [[ $ZSH_SUBSHELL == 0 ]]; then
         timed_pid=$pid
     fi
     while kill -0 $pid 2>/dev/null; do
+        # Stopped: end it now, as at the time limit.
+        if [[ -n ${JOB_RUN:-} && ! -e $JOB_RUN ]] && (( deadline > SECONDS + 1 )); then
+            deadline=$SECONDS
+        fi
         if (( SECONDS >= deadline )); then
             kill -$signal $pid 2>/dev/null
             [[ $signal == KILL ]] && break
@@ -353,8 +361,10 @@ job_running() {
 
 # Start a reading ($1: idevices, logitech or airpods) in the background with
 # the function that prints it ($2), unless one is still running. The reading
-# is written to a file and renamed, so collect_jobs sees it whole or not at
-# all; a job stopped meanwhile (its run file gone) hands on nothing.
+# is written to a file of this run and renamed, so collect_jobs sees it
+# whole or not at all. Every file is this run's own (job_result), and
+# collect_jobs takes only the current run's: a job stopped meanwhile hands
+# on nothing, even while it is still ending its tool as the next one runs.
 start_job() {
     local name=$1 fn=$2
     job_running $name && return
@@ -363,43 +373,61 @@ start_job() {
     job_run[$name]=$run
     {
         JOB_NAME=$name JOB_RUN=$run
-        $fn >|$JOBS/$name.tmp && [[ -e $run ]] && mv -f $JOBS/$name.tmp $JOBS/$name.json
-        rm -f $run
+        local tmp=${run%.run}.tmp
+        if $fn >|$tmp && [[ -e $run ]]; then
+            mv -f $tmp ${run%.run}.json
+            # Stopped just now: nothing will collect it.
+            [[ -e $run ]] || rm -f ${run%.run}.json
+        fi
+        rm -f $run $tmp
     } &
     job_pid[$name]=${!} # not $!: zsh stores that literally in an array element
 }
 
-# Stop a background reading ($1): no further tool of it starts, the running
-# one ends, and its result, if any, is dropped. Only a job still running is
+# Stop a background reading ($1): its run file goes, so no further tool of
+# it starts, the running one is sent SIGTERM now and is killed by the job a
+# second later if it ignores that (see timed), and its result, if any, is
+# dropped. The job itself is left to end on its own, so something is
+# always there to kill a stubborn tool. Only a job still running is
 # signalled.
 stop_job() {
     local name=$1
+    local run=${job_run[$name]:-}
+    local child=${run:+${run%.run}.child}
     if job_running $name; then
-        kill ${job_pid[$name]} 2>/dev/null
-        [[ -r $JOBS/$name.child ]] && kill $(<$JOBS/$name.child) 2>/dev/null
+        rm -f $run
+        [[ -n $child && -r $child ]] && kill $(<$child) 2>/dev/null
     fi
-    [[ -n ${job_run[$name]:-} ]] && rm -f ${job_run[$name]}
-    rm -f $JOBS/$name.json $JOBS/$name.child
+    [[ -n $run ]] && rm -f $run ${run%.run}.json
     unset "job_pid[$name]" "job_run[$name]"
+}
+
+# The file the current run of a background reading ($1) hands its reading
+# on in, in REPLY; empty when none is running or done.
+job_result() {
+    REPLY=${job_run[$1]:-}
+    [[ -n $REPLY ]] && REPLY=${REPLY%.run}.json
 }
 
 # Publish the background readings that are done, stamped with the time, so
 # the widgets drop a reading the helper stopped renewing (see power.luau).
 collect_jobs() {
     local name reading
-    if [[ -s $JOBS/airpods.json ]]; then
-        reading=$(<$JOBS/airpods.json)
-        rm -f $JOBS/airpods.json
+    job_result airpods
+    if [[ -n $REPLY && -s $REPLY ]]; then
+        reading=$(<$REPLY)
+        rm -f $REPLY
         unset "job_pid[airpods]" "job_run[airpods]"
         airpods_apply "$reading"
     fi
     for name in idevices logitech; do
-        [[ -s $JOBS/$name.json ]] || continue
+        job_result $name
+        [[ -n $REPLY && -s $REPLY ]] || continue
         # Each job prints one compact JSON object, so the time is added to
         # the text without starting jq.
-        reading=$(<$JOBS/$name.json)
+        reading=$(<$REPLY)
         [[ $reading == '{'*'}' ]] && reading="${reading%\}},\"at\":$EPOCHSECONDS}" || reading=
-        rm -f $JOBS/$name.json
+        rm -f $REPLY
         unset "job_pid[$name]" "job_run[$name]"
         [[ -n $reading ]] && publish mullion.$name "$reading"
     done
@@ -719,14 +747,16 @@ airpods_read() {
     [[ -n $out ]] || out='{"device":null,"mode":null,"modes":[],"error":"bad-output"}'
     # Conversation Awareness ("on" or "off") for the sound panel; "none"
     # when the AirPods answer without it, which airpods_apply leaves out.
-    # Read when airpods_start asked for it, the mode reading changed or
+    # Read when airpods_start asked for it (after an action, or when the
+    # reading is due to be sent again, unless the AirPods said they have
+    # none: nothing can have set it since), the mode reading changed or
     # there is no value to keep (the last read failed); otherwise the last
-    # value is kept, "none" included, so AirPods without it are not asked on
-    # every reading. This runs in a background job, so it sees those as
+    # value is kept. This runs in a background job, so it sees those as
     # they were when the job started.
     if [[ $out == *'"error":null}' ]]; then
         local ca=$airpods_ca
-        if [[ -n $airpods_ca_due || $out != "$airpods_base" || -z $ca ]]; then
+        if [[ $airpods_ca_due == action || ( -n $airpods_ca_due && $ca != none ) \
+            || $out != "$airpods_base" || -z $ca ]]; then
             ca=$($JQ -r 'objects | select(.result == "ok") | .conversationAwareness
                 | if . == "on" or . == "off" then . else "none" end' \
                 <<<"$(pods_raw conversation-awareness get)" 2>/dev/null)
@@ -745,8 +775,10 @@ airpods_ca_due=
 airpods_start() {
     job_running airpods && return
     airpods_ca_due=
-    if [[ -n ${1:-} ]] || (( SECONDS >= airpods_published_at + AIRPODS_REPUBLISH )); then
-        airpods_ca_due=1
+    if [[ -n ${1:-} ]]; then
+        airpods_ca_due=action
+    elif (( SECONDS >= airpods_published_at + AIRPODS_REPUBLISH )); then
+        airpods_ca_due=republish
     fi
     start_job airpods airpods_read
 }

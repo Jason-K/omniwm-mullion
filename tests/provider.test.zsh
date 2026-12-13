@@ -395,8 +395,42 @@ start_job idevices slow
 check "job: one at a time" "${job_pid[idevices]}" "$first"
 stop_job idevices
 wait
-check "job: stopped hands on nothing" "$(print -r -- $JOBS/idevices.json(N))" ""
+check "job: stopped hands on nothing" "$(print -r -- $JOBS/idevices.*.json(N))" ""
 check "job: forgotten" "${job_pid[idevices]:-none}" "none"
+# A stopped job's tool goes even when it ignores SIGTERM, or started just
+# as the job was stopped; the next run starts meanwhile, and only its
+# reading is handed on.
+print -r -- '#!/bin/zsh
+trap "" TERM
+exec sleep 8' >|$WORK/stubborn
+chmod +x $WORK/stubborn
+stubborn() { timed $WORK/stubborn-out $WORK/stubborn; print -r -- '{"devices":["old"]}' }
+start_job idevices stubborn
+stubborn_run=${job_run[idevices]}
+for _ in {1..100}; do [[ -s ${stubborn_run%.run}.child ]] && break; zselect -t 2; done
+stubborn_pid=$(<${stubborn_run%.run}.child)
+started=$SECONDS
+stop_job idevices
+fresh() { print -r -- '{"devices":["new"]}' }
+start_job idevices fresh
+check "job: next run starts meanwhile" "${job_run[idevices]}" "${job_run[idevices]:#$stubborn_run}"
+wait
+check "job: stubborn tool killed" "$(kill -0 $stubborn_pid 2>/dev/null && print alive || print gone)" "gone"
+check "job: killed soon" "$(( SECONDS - started < 5 ))" "1"
+: >|$CALLS
+collect_jobs
+check "job: only the new run handed on" "$(grep -c '"new"' $CALLS)/$(grep -c '"old"' $CALLS)" "1/0"
+check "job: stopped run's files gone" "$(print -r -- ${stubborn_run%.run}.*(N))" ""
+# A tool started just as the job was stopped (its run file already gone
+# once it is noted) is ended too.
+gone_run=$JOBS/late.1.run
+started=$SECONDS
+JOB_NAME=late JOB_RUN=$gone_run timed $WORK/out $WORK/stubborn 2>/dev/null
+check "job: late tool refused" "$?" "143"
+: >|$gone_run
+( sleep 0.3; rm -f $gone_run ) &
+JOB_NAME=late JOB_RUN=$gone_run timed $WORK/out $WORK/stubborn
+check "job: late tool ended" "$(( SECONDS - started < 5 ))" "1"
 # A job that is done counts as done even when its pid is alive again
 # (handed out to another process): its run file is gone.
 quick() { print -r -- '{"devices":[]}' }

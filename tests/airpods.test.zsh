@@ -73,7 +73,7 @@ STATE='{"device":"Pods","mode":"adaptive","modes":["off","adaptive"],"error":nul
 action airpods-refresh '{"device":"Pods"}' >|$WORK/out
 out=$(<$WORK/out)
 check "refresh: answered at once" "$out" '["result","1",true,{}]'
-check "refresh: read in the background" "$(job_running airpods || [[ -e $JOBS/airpods.json ]] && print yes)" "yes"
+check "refresh: read in the background" "$(job_running airpods || { job_result airpods; [[ -e $REPLY ]] } && print yes)" "yes"
 wait
 collect_jobs >|$WORK/out
 out=$(<$WORK/out)
@@ -148,6 +148,13 @@ wait
 collect_jobs >/dev/null
 check "awareness: not asked again" "$(grep -c 'conversation-awareness get' $CALLS)" "1"
 check "awareness: none never sent" "$(grep -c '"none"' $PUBLISHED)" "0"
+# Nor when the reading is sent again on the timer.
+airpods_published_at=$(( SECONDS - AIRPODS_REPUBLISH ))
+next_airpods=0
+refresh >/dev/null
+wait
+collect_jobs >/dev/null
+check "awareness: not asked when sent again" "$(grep -c 'conversation-awareness get' $CALLS)" "1"
 rm -f $CA_NONE
 # No pair: the saved one goes.
 airpods_apply '{"device":null,"mode":null,"modes":[],"error":"no-device"}' >/dev/null
@@ -168,7 +175,7 @@ check "device remembered" "$(grep -c -- '--device Pods listening-mode set off' $
 # The mode after a set is read in the background, not before the answer.
 action airpods-set '{"mode":"off"}' >|$WORK/out
 check "set: answered" "$(tail -1 $WORK/out | $JQ -c '.[2]')" "true"
-check "set: read in the background" "$(job_running airpods || [[ -e $JOBS/airpods.json ]] && print yes)" "yes"
+check "set: read in the background" "$(job_running airpods || { job_result airpods; [[ -e $REPLY ]] } && print yes)" "yes"
 wait
 check "set: reading handed on" "$(collect_jobs | grep -c '"state","mode"')" "1"
 check "set fails" "$(action airpods-set '{"mode":"adaptive"}' | tail -1 | $JQ -c '.[2:]')" '[false,"unsupported"]'
@@ -180,8 +187,10 @@ check "not an action" "$(handle '["state", "x"]')" ""
 check "not JSON" "$(handle 'nonsense')" ""
 
 # Any other action reads everything again, AirPods included.
+# Not in $( ): collect_jobs takes only the run this shell started.
 next_airpods=$(( SECONDS + 999 ))
-out=$(action refresh '{}')
+action refresh '{}' >|$WORK/out
+out=$(<$WORK/out)
 check "other action" "$(tail -1 <<<$out)" '["result","1",true,null]'
 wait
 collect_jobs >|$WORK/collected
