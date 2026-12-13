@@ -137,6 +137,20 @@ do
     check("renamed airpods symbol", devices[1].symbol, "airpodsmax")
 end
 
+-- Two helper devices with the same name but different ids each get an
+-- entry; the same id twice is listed once.
+do
+    local twins = value("twins", { at = NOW - 30, devices = {
+        { id = "a", name = "iPhone", kind = "iphone", level = 40 },
+        { id = "b", name = "iPhone", kind = "iphone", level = 8 },
+        { id = "b", name = "iPhone", kind = "iphone", level = 8 },
+    } })
+    local devices = power.devices(context({ ["mullion.idevices"] = twins }))
+    check("same name, two ids: two entries", #devices, 2)
+    check("low twin first", devices[1].level, 8)
+    check("ids differ", devices[1].id ~= devices[2].id, true)
+end
+
 do
     local stale = value("stale phones", { at = NOW - 3600, devices = { { name = "iPhone", kind = "iphone", level = 5 } } })
     local devices = power.devices(context({ ["mullion.idevices"] = stale, ["mullion.logitech"] = "{oops" }))

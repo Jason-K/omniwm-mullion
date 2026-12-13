@@ -585,6 +585,16 @@ local function duoWorkspaceGroup(ctx, pills, cells, m)
     local tileRadius = glass.tileRadiusFor(ctx)
     local emptyH = math.max(22, math.round(w * 0.72))
 
+    -- OmniWM's strip gives each pill one cell with its workspace. Anything
+    -- else keeps the strip as it came, so cells and pills never fall out of
+    -- step (the selection lens and separators follow the cells).
+    for index in ipairs(pills) do
+        local cell = cells[index]
+        if not (cell and cell.workspace) then
+            return wrapSelection(ctx, cells, pills, m, false)
+        end
+    end
+
     local duoPills = {}
     local duoCells = {}
 
@@ -594,7 +604,7 @@ local function duoWorkspaceGroup(ctx, pills, cells, m)
         local focused = workspace ~= nil and workspace.focused
         local occupied = cell ~= nil and cell.occupied
 
-        if focused or workspace == nil then
+        if focused then
             duoPills[#duoPills + 1] = pill
             duoCells[#duoCells + 1] = padActiveBottom(pill, cell)
         else

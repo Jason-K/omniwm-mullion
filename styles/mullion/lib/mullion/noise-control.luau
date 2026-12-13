@@ -11,9 +11,8 @@
 -- row runs a Flex command from init.luau instead (docs/noise-control.md):
 -- "mullion-airpods-<mode>", and from version 2 "mullion-airpods-ca-on" and
 -- "mullion-airpods-ca-off". Noise control moves here once those commands
--- load; until then it stays the orb on the bar (airpods.luau). It is not an
--- option of the helper: OmniWM gives a component on a bar lane only its
--- default options. Shell values it reads:
+-- load; until then it stays the orb on the bar (airpods.luau). Shell values
+-- it reads:
 --   mullion.airpods          the helper's reading: mode, modes,
 --                            conversationAwareness ("on" or "off"), at
 --   mullion.airpodsSet       what a Flex command just set (mode or
@@ -108,6 +107,13 @@ local function block(ctx: Context, band: { [any]: any }, inner: number, title: s
                 end
                 next.state.listeningPending[field] = { value = entry.id, at = os.clock() }
                 omniwm.invokeFlexCommand(command .. entry.id)
+                -- Redraw once the click stops pending (listening.shown), in
+                -- case no new reading arrives to do it: the widget redraws
+                -- on timed updates only once a minute.
+                local state = next.state
+                omniwm.after(listening.PENDING + 0.05, function()
+                    state.listeningPendingWoke = os.clock()
+                end)
             end,
             ui.box{ w = 6, h = 1 },
             ui.row{ gap = 6, grow = 1,

@@ -7,10 +7,12 @@
 # item?}]} out, $at being now and $endless how long a meeting without an end
 # counts as on (seconds, ENDLESS in provider.zsh). end is when the meeting is
 # over (see ends below), which the provider's alerts read rather than work
-# out again. Two
-# meetings at the same time with the same title both stay when their links
-# differ; only then do they keep item (the event's identifier), so the
-# calendar panel can tell them apart (links.luau).
+# out again. Every
+# event keeps its calendar and item (the event's identifier; left out when
+# the database has none), even the same invite in two calendars with one
+# link, so the calendar panel matches each event by its own identifier
+# (links.luau) and the provider filters quiet calendars per event before it
+# puts alerts together.
 #
 # url: the first Google Meet, Zoom or Teams link in the text. Hosts are
 # matched whole, so a lookalike (evilzoom.us, zoom.us.example.com) is no
@@ -43,9 +45,9 @@ def ends:
     | {start, finish, end: ends, title: (.title // ""), calendar: (.calendar // ""),
        item: (.item // "" | tostring), url: ((.text // "") | call_link)}
     | select(.url != null and .end > $at)]
-  | unique_by([.start, .title, .url])
+  | unique_by([.start, .title, .url, .calendar, .item])
+  | map(if .item == "" then del(.item) else . end)
   | group_by([.start, .title])
-  | map(if length > 1 then . else map(del(.item)) end | map(if .item == "" then del(.item) else . end))
   | sort_by(if .[0].start <= $at then 0 else 1 end, .[0].start)
   | reduce .[] as $group ({size: ($empty | tojson | utf8bytelength), count: 0, list: []};
       ($group | map(tojson | utf8bytelength + 1) | add) as $n

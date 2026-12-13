@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Mullion's bar tiles no longer redraw every second: OmniWM counts reading
+  the time as reading the clock, so each widget now declares how often its
+  timed content needs redrawing (once a minute; Live Activity every 5 s).
+- Join never opens the call of another event with the same title and start.
+- A meeting in both a quiet and an audible calendar still alerts.
+- Dim Inactive Windows shows "Unknown" without the helper, instead of
+  guessing.
+- Brightness sliders keep a dragged or released level to their own display,
+  the Displays sliders no longer snap back on release, and scrolling changes
+  the Overview's brightness only over the slider.
+- Muting and unmuting the microphone quickly no longer drops the second
+  press.
+- Two devices with the same name (two iPhones, say) each get a battery
+  entry.
+- Hyper hints show when Hyper is already held as the helper starts.
+- The helper's protocol error clears once a matching mullion-helper is
+  found.
+- `make install` fails when healing the profile fails.
+
+### Release
+
+- Helper releases never replace a published archive (the Homebrew tap pins
+  its checksum), and the libimobiledevice load check runs in its own job,
+  away from the signing and notary secrets.
+
 ## 0.3.0 (2026-12-13)
 
 Needs OmniWM 0.9.5 or later. After every update, OmniWM asks you to approve

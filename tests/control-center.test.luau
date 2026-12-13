@@ -5,7 +5,7 @@
 -- the one-page sheet shows (controlCenter.detail), and the Dim Inactive
 -- Windows tile's state (controlCenter.dimming): the helper's
 -- mullion.dimming reading, and a click that holds the tile until the
--- reading changes or DIM_HOLD (10 s) passes.
+-- reading changes or DIM_HOLD (10 s) passes; without a reading, unknown.
 -- Run: luau tests/control-center.test.luau
 --
 -- OmniShell's json and omniwm globals are stood in for as in
@@ -101,10 +101,10 @@ local on = value("on", { enabled = true })
 local off = value("off", { enabled = false })
 local stopped = value("stopped", { off = true, enabled = true })
 
-check("no reading: off", (controlCenter.dimming(context({}))), false)
+check("no reading: unknown", (controlCenter.dimming(context({}))), nil)
 check("reading on", (controlCenter.dimming(context({ ["mullion.dimming"] = on }))), true)
 check("reading off", (controlCenter.dimming(context({ ["mullion.dimming"] = off }))), false)
-check("helper stopped: off", (controlCenter.dimming(context({ ["mullion.dimming"] = stopped }))), false)
+check("helper stopped: unknown", (controlCenter.dimming(context({ ["mullion.dimming"] = stopped }))), nil)
 
 -- A click flips the tile at once and runs OmniWM's toggle.
 do
@@ -136,16 +136,28 @@ do
     check("hold lapses", (controlCenter.dimming(ctx)), false)
 end
 
--- Without any reading (no helper) the tile follows the clicks.
+-- Without any reading (no helper) a click still toggles dimming, but the
+-- tile cannot know the result: it stays unknown rather than guess.
 do
     local ctx = context({})
     local _, toggle = controlCenter.dimming(ctx)
+    local before = #ran
     toggle(ctx)
-    ctx.state.ccDim.at -= 60
-    check("no reading: click kept", (controlCenter.dimming(ctx)), true)
-    local _, again = controlCenter.dimming(ctx)
-    again(ctx)
-    check("no reading: second click", (controlCenter.dimming(ctx)), false)
+    check("no reading: toggle runs", #ran, before + 1)
+    check("no reading: no guess", ctx.state.ccDim, nil)
+    check("no reading: still unknown", (controlCenter.dimming(ctx)), nil)
+end
+
+-- A click made with a reading, then the helper's value goes away: the
+-- click is not kept as if it were the truth.
+do
+    local values = { ["mullion.dimming"] = off }
+    local ctx = context(values)
+    local _, toggle = controlCenter.dimming(ctx)
+    toggle(ctx)
+    values["mullion.dimming"] = nil
+    check("reading gone: unknown", (controlCenter.dimming(ctx)), nil)
+    check("reading gone: click ended", ctx.state.ccDim, nil)
 end
 
 if failures > 0 then

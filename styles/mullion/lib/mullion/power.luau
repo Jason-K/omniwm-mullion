@@ -124,6 +124,9 @@ end
 -- level, charging, airpods, detail? }. AirPods count by their lower bud and list
 -- both buds and the case as the detail.
 export type Battery = {
+    -- The helper's id for a device it reads (source and device), so two
+    -- devices with the same name stay apart; nil for Bluetooth devices.
+    id: string?,
     name: string,
     symbol: string,
     level: number,
@@ -155,25 +158,33 @@ function power.devices(ctx): { Battery }
             if level then
                 -- AirPods by their audio output's kind, else by name.
                 local airpods = airpodsOutputKind(ctx, device.name) or airpodsSymbol(string.lower(device.name))
-                result[#result + 1] = { name = device.name, symbol = symbol(device, airpods), level = level,
+                result[#result + 1] = { id = nil, name = device.name :: string, symbol = symbol(device, airpods), level = level,
                     detail = detail, charging = false, airpods = airpods ~= nil }
             end
         end
     end
     -- Devices handed on as shell values by widgets/helper (iPhone, iPad and
     -- Apple Watch through libimobiledevice, Logitech through OpenLogi). A
-    -- device Bluetooth already lists under the same name is not listed twice.
-    local listed = {}
+    -- device Bluetooth already lists under the same name is not listed twice;
+    -- the helper's own devices are told apart by id, so two iPhones both
+    -- named "iPhone" each get an entry.
+    local bluetoothNames = {}
     for _, entry in result do
-        listed[entry.name] = true
+        bluetoothNames[entry.name] = true
     end
+    local seen = {}
     for _, source in SOURCES do
         local reading = vars.read(ctx, source.key, STALE)
         if type(reading) == "table" and type(reading.devices) == "table" then
             for _, device in reading.devices do
-                if type(device.level) == "number" and type(device.name) == "string" and not listed[device.name] then
-                    listed[device.name] = true
-                    result[#result + 1] = { name = device.name, level = device.level,
+                local id = if type(device.id) == "string" and device.id ~= ""
+                    then source.key .. ":" .. device.id else nil
+                if type(device.level) == "number" and type(device.name) == "string"
+                    and not bluetoothNames[device.name] and not (id and seen[id]) then
+                    if id then
+                        seen[id] = true
+                    end
+                    result[#result + 1] = { id = id, name = device.name, level = device.level,
                         symbol = source.symbol(device),
                         detail = if device.charging == true then "Charging" else nil,
                         charging = device.charging == true, airpods = false }

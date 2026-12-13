@@ -82,16 +82,23 @@ wide=$(/usr/bin/jq -cn '[range(0; 100) as $i | {start: (2000 + $i), finish: 9000
 reading=$(/usr/bin/jq -c --argjson at 1000 --argjson endless 900 -f $HELPER_DIR/meetings.jq <<<"$wide")
 check "many: UTF-8 bytes" "$(( $(print -rn -- "$reading" | wc -c) <= 3800 ))" "1"
 
-# Two meetings with the same start and title but different links keep
-# their event identifiers (item), so the panel can tell them apart; others
-# leave it out to save room. Such a pair goes in whole or not at all.
+# Every meeting keeps its event identifier (item) and calendar, so the
+# panel matches each event by its own identifier. Meetings with the same
+# start and title go in whole or not at all.
 pair='[{"start": 2000, "finish": 3000, "title": "Sync", "calendar": "Work", "item": "A", "text": "https://zoom.us/j/1"},
     {"start": 2000, "finish": 3000, "title": "Sync", "calendar": "Home", "item": "B", "text": "https://zoom.us/j/2"},
     {"start": 2500, "finish": 3000, "title": "Solo", "calendar": "Work", "item": "C", "text": "https://zoom.us/j/3"}]'
 check "item: kept for a pair" "$(/usr/bin/jq -c --argjson at 1000 --argjson endless 900 -f $HELPER_DIR/meetings.jq <<<"$pair" \
-    | /usr/bin/jq -c '[.meetings[] | .item // "-"]')" '["A","B","-"]'
+    | /usr/bin/jq -c '[.meetings[] | .item // "-"]')" '["A","B","C"]'
 check "item: a pair whole or not at all" "$(/usr/bin/jq -c --argjson at 1000 --argjson endless 900 --argjson budget 180 \
     -f $HELPER_DIR/meetings.jq <<<"$pair" | /usr/bin/jq -c '[.meetings[].title]')" '["Solo"]'
+# The same invite in two calendars, one link: each event stays, with its
+# calendar and identifier (the quiet-calendar filter and Join need both).
+twice='[{"start": 2000, "finish": 3000, "title": "Sync", "calendar": "Holidays", "item": "A", "text": "https://zoom.us/j/1"},
+    {"start": 2000, "finish": 3000, "title": "Sync", "calendar": "Work", "item": "B", "text": "https://zoom.us/j/1"},
+    {"start": 2000, "finish": 3000, "title": "Sync", "calendar": "Work", "text": "https://zoom.us/j/1"}]'
+check "item: an invite in two calendars" "$(/usr/bin/jq -c --argjson at 1000 --argjson endless 900 -f $HELPER_DIR/meetings.jq <<<"$twice" \
+    | /usr/bin/jq -c '[.meetings[] | "\(.calendar):\(.item // "-")"] | sort')" '["Holidays:A","Work:-","Work:B"]'
 
 # ---- status-icon.awk: statusBar.showIcon ----
 
@@ -201,10 +208,10 @@ check "meetings kept" "$($JQ -r '[.meetings[] | "\(.title)@\(.calendar)"] | sort
 check "meetings published" "$(grep -c 'shell set mullion.meetings' $CALLS)" "1"
 # The query's rows (titles, links, descriptions) do not stay on disk.
 check "meetings rows removed" "$(print -l $JOBS/calendar.*(N))" ""
-# Two meetings with the same start and title keep their event identifiers
-# (EKCalendarItem.calendarItemIdentifier, the UUID column).
+# Meetings keep their event identifiers (EKCalendarItem.calendarItemIdentifier,
+# the UUID column).
 check "meetings items" "$($JQ -c '[.meetings[] | select(.title == "Standup") | .item] | sort' <<<"$meeting_reading")" '["U1","U7"]'
-check "meetings item only when needed" "$($JQ -c '[.meetings[] | select(.title == "Accepted") | has("item")]' <<<"$meeting_reading")" '[false]'
+check "meetings no item without an identifier" "$($JQ -c '[.meetings[] | select(.title == "Accepted") | has("item")]' <<<"$meeting_reading")" '[false]'
 
 # OmniWM refusing the reading (over its limit, say): the panel must not
 # keep the last one it took, so an error reading replaces it, and the
@@ -341,6 +348,21 @@ check "pruned alerted" "${(j:,:)${(@ok)alerted}}" "${(j:,:)${(@o)kept_keys}}"
 check "pruned tries" "${(j:,:)${(@k)alert_tries}}" "$retry_key"
 check "pruned file" "$(cat $ALERTED)" "$new_key"
 check "pruned digests" "${alert_keys[$(( now - 90000 )) https://zoom.us/j/[old]]:-none}" "none"
+
+# An invite in a quiet calendar and an audible one, with one link: the
+# audible copy alerts, once, whichever copy comes first.
+quiet='["holidays"]'
+for order in '["Holidays","Work","Work"]' '["Work","Holidays","Work"]'; do
+    meeting_reading=$($JQ -c --argjson at $now --argjson order "$order" '[$order | to_entries[]
+        | {start: ($at + 30), finish: ($at + 1800), title: "Invite", calendar: .value, item: "I\(.key)",
+           text: "https://zoom.us/j/42"}]' <<<null \
+        | $JQ -c --argjson at $now --argjson endless $ENDLESS -f $HELPER_DIR/meetings.jq)
+    reset_alerts
+    : >|$NOTES
+    meetings_due
+    check "quiet copy of an invite: $order" "$(sort $NOTES | paste -sd, -)" "notify Invite"
+done
+quiet='[]'
 
 # No meeting in the alert window: nothing happens, and jq is not run.
 meeting_starts=("$(( now + 3600 )) $(( now + 4200 )) https://zoom.us/j/7")
@@ -529,13 +551,53 @@ check "mh: no answer" "$? ${#mh_features} ${mh_key:-none}" "1 0 none"
 check "mh: no answer, stopped soon" "$(( SECONDS - started < 4 ))" "1"
 # Missing, then installed: found without a restart.
 TOOL_DIRS=($WORK/none)
-mh_find
+mh_find >|$WORK/mh-out
 check "mh: missing" "$? ${MH:-none} ${#mh_features}" "1 none 0"
+# The protocol error reported above goes with the binary.
+check "mh: missing clears the error" "$(cat $WORK/mh-out)" '["state","error",null]'
 TOOL_DIRS=($WORK/mh)
 print -r -- '{"protocol":1,"version":"0.1.0","features":["watch-hyper","idevices"]}' >|$WORK/mh-caps-answer
 ln -sf stub1 $WORK/mh/mullion-helper
 mh_find
 check "mh: installed later" "$? ${(ok)mh_features}" "0 idevices watch-hyper"
+# A protocol error is taken back once a binary that speaks the protocol is
+# found (OmniShell keeps a state until another comes), and only once.
+print -r -- '{"protocol":2,"version":"9.0.0","features":["idevices"]}' >|$WORK/mh-caps-answer
+ln -sf stub3 $WORK/mh/mullion-helper
+mh_find >/dev/null
+print -r -- '{"protocol":1,"version":"0.1.0","features":["watch-hyper","idevices"]}' >|$WORK/mh-caps-answer
+ln -sf stub1 $WORK/mh/mullion-helper
+mh_find >|$WORK/mh-out
+check "mh: error cleared" "$? $(cat $WORK/mh-out)" '0 ["state","error",null]'
+ln -sf stub2 $WORK/mh/mullion-helper
+mh_find >|$WORK/mh-out
+check "mh: cleared once" "$(cat $WORK/mh-out)" ""
+# A changed file's error still holds, so it is reported again instead.
+print -r -- '{"protocol":2,"version":"9.0.0","features":["idevices"]}' >|$WORK/mh-caps-answer
+ln -sf stub3 $WORK/mh/mullion-helper
+mh_find >/dev/null
+source_state[meetings.jq]=bad
+print -r -- '{"protocol":1,"version":"0.1.0","features":["watch-hyper","idevices"]}' >|$WORK/mh-caps-answer
+ln -sf stub1 $WORK/mh/mullion-helper
+mh_find >|$WORK/mh-out
+check "mh: changed file still reported" "$(cat $WORK/mh-out)" \
+    '["state","error","meetings.jq is not the file this helper was approved with: reinstall Mullion"]'
+source_state[meetings.jq]=ok
+
+# The Hyper watcher's pid counts only while its job runs: once it has
+# exited, or for a pid that is not this shell's job (one the system handed
+# out again), it is cleared and never signalled.
+sleep 0.2 &
+hyper_pid=$!
+hyper_running
+check "hyper: running" "$? ${hyper_pid:-cleared}" "0 $hyper_pid"
+zselect -t 60
+: # zsh reaps the job at the next command
+hyper_running
+check "hyper: exited, cleared" "$? ${hyper_pid:-cleared}" "1 cleared"
+hyper_pid=$$
+hyper_running
+check "hyper: not a job of ours" "${hyper_pid:-cleared}" "cleared"
 
 # OpenLogi's answer, as its api devices command prints it.
 OPENLOGI=$WORK/openlogi
@@ -609,11 +671,6 @@ timed $WORK/out sleep 5
 # Stopped by SIGTERM (143): the tool did run, and the time limit ended it.
 check "timeout: tool ran and was stopped" "$?" "143"
 check "timeout stops the tool" "$(( SECONDS - started < 4 ))" "1"
-# The old watchdog left its sleep running, adopted by launchd but still in
-# this process group.
-group=$(ps -o pgid= -p $$ | tr -d ' ')
-check "no stray sleep" "$(ps -axo pgid=,command= | awk -v g=$group '$1 == g && $2 == "sleep" && $3 == "5"' | wc -l | tr -d ' ')" "0"
-
 # A tool that ignores SIGTERM is killed a second later.
 print -r -- '#!/bin/zsh
 trap "" TERM
@@ -627,6 +684,30 @@ check "stubborn tool killed" "$(( SECONDS - started < 5 ))" "1"
 # never signals a pid the system has handed out again.
 JOB_NAME=done timed $WORK/out true
 check "tool note removed" "$(print -r -- $JOBS/done.child(N))" ""
+
+# ---- AirPods: each pods-control run has its own output ----
+
+# A background reading stopped by an action ignores SIGTERM and writes late,
+# during its second of grace, while the action's own run is under way: the
+# action still reads only its own answer.
+print -r -- '#!/bin/sh
+trap "" TERM
+case "$*" in
+    *"listening-mode list"*)
+        sleep 0.3
+        echo "{\"result\":\"error\",\"error\":\"late output of the stopped reading\"}" ;;
+    *"listening-mode set"*)
+        sleep 0.6
+        echo "{\"result\":\"ok\"}" ;;
+esac' >|$WORK/pods-late
+chmod +x $WORK/pods-late
+PODS=$WORK/pods-late
+airpods_start
+zselect -t 10
+check "airpods: late write, reading running" "$(job_running airpods && print yes)" "yes"
+check "airpods: late write, action's answer" "$(airpods_action s1 airpods-set off '' | $JQ -c '.[2]')" "true"
+stop_job airpods
+PODS=
 
 if (( failures )); then
     print -r -- "helper: $failures failed"

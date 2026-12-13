@@ -7,6 +7,11 @@ return {
     theme = "native",
     widgets = {
         workspaces = { occupiedBackground = true, showColumnGroups = false, compact = false },
+        -- OmniWM's notifications widget, shipped unchanged, so its interval
+        -- is set here: the bell checks the helper's reading for staleness
+        -- with os.time() (lib/mullion/menubar.luau), which would otherwise
+        -- redraw it every second. Its relative times change once a minute.
+        notifications = { interval = 60 },
         -- The alerts' and meetings' settings are declared in
         -- widgets/live/settings.luau and edited in Settings, like those of
         -- power, tray and the column map.

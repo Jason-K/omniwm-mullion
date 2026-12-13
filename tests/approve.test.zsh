@@ -234,6 +234,27 @@ check "script changed: said" "$(grep -c 'changed while approving' <<<$out)" "1"
 check "script changed: entry kept" "$(grep -c "sha256 = \"$OLD\"" $OMNIWM_SETTINGS)" "1"
 print -r -- 'echo new' >|$DEST/widgets/helper/provider.zsh
 
+# Changed at the last moment before the rename, after the rewritten copy
+# was made: OmniWM saved a denial, in place or by replacing the file. The
+# denial stays and nothing is approved.
+deny="sed 's/denied = false/denied = true/' $OMNIWM_SETTINGS"
+for how in "sed -i '' 's/denied = false/denied = true/' $OMNIWM_SETTINGS" \
+    "$deny >$WORK/saved && mv -f $WORK/saved $OMNIWM_SETTINGS"; do
+    settings "$(entry helper $DEST/widgets/helper $OLD false)"
+    out=$(APPROVE_TEST_BEFORE_RENAME=$how approve 2>&1)
+    check "late change: fails" "$?" "1"
+    check "late change: said" "$(grep -c 'changed while approving' <<<$out)" "1"
+    check "late change: denial kept" "$(grep -c 'denied = true' $OMNIWM_SETTINGS)" "1"
+    check "late change: not approved" "$(grep -c "sha256 = \"$OLD\"" $OMNIWM_SETTINGS)" "1"
+    check "late change: no temporary left" "$(ls -A $WORK | grep -c '^\.settings')" "0"
+done
+# Saved right after the rename: that save stands, and it is reported.
+settings "$(entry helper $DEST/widgets/helper $OLD false)"
+out=$(APPROVE_TEST_AFTER_RENAME="$deny >$WORK/saved && mv -f $WORK/saved $OMNIWM_SETTINGS" approve 2>&1)
+check "saved after: fails" "$?" "1"
+check "saved after: said" "$(grep -c 'right after approving' <<<$out)" "1"
+check "saved after: denial kept" "$(grep -c 'denied = true' $OMNIWM_SETTINGS)" "1"
+
 # Comments are not fields: a commented-out SHA-256 before the real one, and
 # a whole entry in a block comment, are left alone.
 settings "$(entry helper $DEST/widgets/helper $OLD false | sed "s/sha256 = /-- sha256 = \"$OTHER\", { }\\

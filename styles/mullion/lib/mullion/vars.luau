@@ -18,8 +18,9 @@ local cache: { [string]: { text: string, value: any } } = {}
 -- With `stale` given, a value whose `at` (Unix seconds) is more than
 -- `stale` seconds old is nil too, and the second result is true: the
 -- provider stopped or died without saying so. The age is measured with
--- os.time(), not ctx.data.seconds: reading that feed would redraw every
--- widget that calls this on each timed update just to check the age.
+-- os.time(), which OmniWM counts as reading ctx.data.seconds: a widget that
+-- calls this with `stale` redraws on every timed update unless it declares
+-- an interval, as every caller does (60 s, or 5 s for widgets/live).
 function vars.read(ctx, key: string, stale: number?): (any, boolean)
     -- Only this key: reading all of ctx.data.vars would redraw the caller
     -- whenever any provider publishes.

@@ -15,7 +15,7 @@ A vertical bar of Liquid Glass capsules floats over the wallpaper along the left
 - Workspaces and scratchpads share one tall capsule. The active workspace sits in an accent-tinted glass lens with Dock-sized app icons and a focus dot. Other workspaces with windows shrink to one mini-icon or a 2×2 cluster, and empty ones fade back.
 - Windows that share a column are outlined together; in a tabbed column the tabs behind the active one are dimmed.
 - The Live Activity capsule in the middle shows only what is live: a meeting soon, Now Playing, an active mic or camera, heavy CPU, a hot CPU, memory pressure, a nearly full disk, a keyboard mode, Keep Awake, Secure Input, or Wi-Fi off.
-- Tiles that repeat the macOS menu bar (clock, notifications, Wi-Fi, Bluetooth, Control Center, OmniWM, power) show while the menu bar hides them; the clock always shows. That needs **Mullion helper** approved under **Settings > Network & Permissions > Programs**; until then every tile shows.
+- Tiles that repeat the macOS menu bar (clock, notifications, Wi-Fi, Bluetooth, Control Center, OmniWM, hidden menu bar items, power) show while the menu bar hides them; by default the clock always shows. That needs **Mullion helper** approved under **Settings > Network & Permissions > Programs**; until then every tile shows.
 - Buttons dip when pressed, alerts grow in with a spring, the clock's digits roll, and panels open as one Liquid Glass sheet.
 
 ## Clicks and gestures
@@ -68,6 +68,6 @@ Style code is GPL-2.0-only, as declared in [style.luau](https://github.com/oluji
 Parts come from [OmniWM](https://github.com/OmniNull/OmniWM) (GPL-2.0-only, © OmniNull) and keep its notices:
 
 - `lib/look.luau` builds on OmniWM's Default skin.
-- `lib/actions.luau`, `lib/audio.luau`, `lib/calendar.luau`, `lib/notification-style.luau`, `lib/mullion/palette.luau`, `lib/mullion/system-stats.luau` (the system stats panel's sections), `lib/mullion/media-panel.luau` (the track clock and lyrics list), `widgets/omniwm/`, `widgets/clock/`, `widgets/control-center/` and `widgets/system-stats/` (unchanged, with more options) are OmniWM's Default versions with local changes, marked in their comments. `widgets/notifications/` is OmniWM's Default widget, unchanged.
+- `lib/actions.luau`, `lib/audio.luau`, `lib/calendar.luau`, `lib/notification-style.luau`, `lib/mullion/palette.luau`, `lib/mullion/system-stats.luau` (the system stats panel's sections), `lib/mullion/media-panel.luau` (the track clock and lyrics list), `widgets/omniwm/` and `widgets/control-center/` are OmniWM's Default versions with local changes, marked in their comments. `widgets/clock/` and `widgets/system-stats/` are OmniWM's Default widgets unchanged, with more options. `widgets/notifications/` is OmniWM's Default widget, unchanged.
 
 Optional extras use [mullion-helper](https://github.com/olujicz/omniwm-mullion/tree/main/helper), [pods-control](https://github.com/raulgg/pods-control), [libimobiledevice](https://libimobiledevice.org) and [OpenLogi](https://github.com/AprilNEA/OpenLogi), each installed separately; the style includes none of them. Thanks to everyone whose work Mullion builds on: see [Credits](https://github.com/olujicz/omniwm-mullion/blob/main/docs/credits.md).

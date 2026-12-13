@@ -48,14 +48,18 @@ check("bad host", links.link(list, { start = 300, title = "Phish" }), nil)
 check("no list", links.link(nil, { start = 100, title = "Standup" }), nil)
 
 -- link: two meetings sharing a start and title (the same meeting in two
--- calendars, say) with different links: told apart by calendar, then by the
--- event's identifier; never a guess.
+-- calendars, say) with different links: told apart by the event's
+-- identifier, else by calendar; never a guess.
 local pair = {
     { start = 100, title = "Sync", calendar = "Work", item = "A", url = "https://zoom.us/j/1" },
     { start = 100, title = "Sync", calendar = "Home", item = "B", url = "https://zoom.us/j/2" },
 }
-check("pair by calendar", links.link(pair, { start = 100, title = "Sync", calendar = "Home", id = "X@100" }),
+check("pair by calendar", links.link(pair, { start = 100, title = "Sync", calendar = "Home" }),
     "https://zoom.us/j/2")
+-- An identifier the helper did not read is no other event's, whatever
+-- the calendar.
+check("pair, unknown id in a known calendar", links.link(pair, { start = 100, title = "Sync", calendar = "Home", id = "X@100" }),
+    nil)
 check("pair by id", links.link(pair, { start = 100, title = "Sync", calendar = "Other", id = "A@100" }),
     "https://zoom.us/j/1")
 check("pair, id with @", links.link({
@@ -72,6 +76,18 @@ check("same calendar, by id", links.link(same, { start = 100, title = "Sync", ca
     "https://zoom.us/j/2")
 check("same calendar, no id", links.link(same, { start = 100, title = "Sync", calendar = "Work" }), nil)
 check("same calendar, wrong id", links.link(same, { start = 100, title = "Sync", calendar = "Work", id = "C@100" }), nil)
+-- Two events at once with the same title, one in person (the helper leaves
+-- it out: no link) and one on Zoom: the in-person event gets no Join.
+local review = {
+    { start = 100, title = "Review", calendar = "Work", item = "Z", url = "https://zoom.us/j/9" },
+}
+check("unlinked event, same title and start", links.link(review, { start = 100, title = "Review", calendar = "Work", id = "P@100" }),
+    nil)
+check("linked event, same title and start", links.link(review, { start = 100, title = "Review", calendar = "Work", id = "Z@100" }),
+    "https://zoom.us/j/9")
+-- Without identifiers from the helper (an older Calendar database), the
+-- title and start still match.
+check("no items, by title", links.link(list, { start = 100, title = "Standup", id = "Q@100" }), "https://zoom.us/j/1")
 -- One link for both: no doubt which call it is.
 check("pair, one link", links.link({
     { start = 100, title = "Sync", calendar = "Work", url = "https://zoom.us/j/1" },

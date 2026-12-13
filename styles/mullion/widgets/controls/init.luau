@@ -12,6 +12,12 @@
 -- batteries, volume and media widgets remain in the bar as empty anchors for
 -- "shell toggle" keyboard shortcuts.
 
+-- Redraws on timed updates (the clock, the sampled stats) at most once a
+-- minute. Its stale-reading checks (lib/mullion/vars.luau) read os.time(),
+-- which would otherwise redraw it every second. Everything else it shows
+-- redraws as soon as it changes.
+interval = 60
+
 local look = require("../lib/look")
 local glass = require("../lib/mullion/glass")
 local gauges = require("../lib/mullion/gauges")
@@ -344,7 +350,7 @@ function trigger(ctx: Context, event: any)
         return
     end
     if event.name == "join" then
-        if not util.once("join", 3) then
+        if not util.once("join", 0.5) then
             return
         end
         local meeting: any = meetings.current(ctx)
@@ -354,7 +360,7 @@ function trigger(ctx: Context, event: any)
             omniwm.log("mullion: no meeting with a call link to join")
         end
     elseif event.name == "mic-mute" then
-        if util.once("mic-mute", 2) then
+        if util.once("mic-mute", 0.5) then
             omniwm.run("microphone mute")
         end
     end

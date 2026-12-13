@@ -72,12 +72,14 @@
 #   meeting: others starting at the same time get a notification. url: see
 #   meetings.jq (the running and soonest meetings that fit in 3,800 bytes,
 #   under OmniWM's 4,096-byte limit for a shell value; at most 50). item:
-#   the event's identifier, only for meetings that share a start and title
-#   with another (see links.luau). Cancelled and all-day events, and
+#   the event's identifier, so Join goes with that event alone (see
+#   links.luau); each event is its own entry, the same invite in two
+#   calendars included. Cancelled and all-day events, and
 #   meetings you declined, are left out (see calendar_filters). calendar: the
 #   calendar's name; meetings in the calendars named in the quietCalendars
 #   option (a list of names, any case; an older comma-separated string still
-#   works) keep their Join button but get no alert. Meetings already alerted
+#   works) keep their Join button but get no alert: an invite in a quiet
+#   and another calendar still alerts, once. Meetings already alerted
 #   are remembered for a day in $CACHE/alerted (a private folder; a digest
 #   of each meeting's start and link, never the link, which often carries
 #   the passcode), so a restart of the provider
@@ -134,6 +136,7 @@ typeset -F SECONDS
 zmodload zsh/datetime
 zmodload zsh/zselect
 zmodload zsh/system
+zmodload zsh/parameter # jobstates
 
 zmodload -F zsh/stat b:zstat
 # Built-in rm, mv and mkdir: the loop and the background readings use them
@@ -145,7 +148,7 @@ JQ=/usr/bin/jq
 typeset -A SOURCE_SHA256=(
     status-icon.awk 8b361a3addff22d33c6b36e9018cd81203badc98533a49f965b66c41a5e8630f
     shortcuts.awk 4c8ba5e55a52a92d46a6c6604fe8f6e16957d93331d1850cc2193700da111d84
-    meetings.jq 6b42bdfdfd15141a7ccf523e3238711e535a0d5600847d1d3f5e537afdd67ccf
+    meetings.jq a6d8fe502e8c55d08a5fb7f1029009209c6d66a48763529b51dfbbb17b77cf7c
 )
 MENU_POLL=3
 MENU_FILES=($HOME/Library/Preferences/com.apple.controlcenter.plist
@@ -221,7 +224,6 @@ AIRPODS_IDLE_POLL=60
 AIRPODS_REPUBLISH=60
 AIRPODS_MISSING_POLL=300
 AIRPODS_TIMEOUT=5
-AP_OUTPUT=$JOBS/airpods.out
 AIRPODS_DEVICE_FILE=$CACHE/airpods-device
 airpods_device=
 
@@ -239,6 +241,24 @@ publish() {
 report() {
     local message=${1//[\"\\[:cntrl:]]/}
     print -r -- "[\"state\",\"error\",\"$message\"]"
+}
+
+# Take back an "error" state that mh_find reported, once the problem is
+# gone (another mullion-helper, or none): OmniShell keeps a state until the
+# provider sends another, and null clears it. A file that failed its check
+# (verify_sources) is reported again instead, as that error still holds.
+mh_reported=
+mh_unreport() {
+    [[ -n $mh_reported ]] || return 0
+    mh_reported=
+    local name
+    for name in ${(ok)source_state}; do
+        if [[ $source_state[$name] == bad ]]; then
+            source_report $name
+            return 0
+        fi
+    done
+    print -r -- '["state","error",null]'
 }
 
 # ---- The files this program loads ----
@@ -261,9 +281,14 @@ verify_sources() {
         else
             source_state[$name]=bad
             rm -f $copy
-            report "$name is not the file this helper was approved with: reinstall Mullion"
+            source_report $name
         fi
     done
+}
+
+# Report a loaded file ($1) that failed verify_sources.
+source_report() {
+    report "$1 is not the file this helper was approved with: reinstall Mullion"
 }
 
 # Whether a loaded file ($1) passed verify_sources, and where its copy is.
@@ -550,6 +575,7 @@ mh_find() {
         MH=
         mh_key=
         mh_features=()
+        mh_unreport
         return 1
     fi
     MH=$found
@@ -572,11 +598,13 @@ mh_find() {
                 mh_features[$name]=1
             done
             mh_key=$key
+            mh_unreport
             ;;
         old*)
             # Kept, so it is said once per binary.
             local -a words=(${=answer})
             report "mullion-helper $words[3] speaks protocol $words[2]; this Mullion needs $MH_PROTOCOL: upgrade both"
+            mh_reported=1
             mh_key=$key
             return 1
             ;;
@@ -713,7 +741,10 @@ find_pods() {
 # Run pods-control with --json for the remembered pair and print what it
 # printed, or a JSON error object when it is not installed. A run over
 # AIRPODS_TIMEOUT seconds is stopped (see timed), so a hung Bluetooth query
-# cannot stall the reading.
+# cannot stall the reading. Each run writes a file of its own (named by the
+# process and the time) and removes it: a stopped background reading may
+# still be ending its run while an action's begins, and a shared file would
+# hand the action what the stopped run wrote last.
 pods_raw() {
     find_pods
     if [[ -z $PODS ]]; then
@@ -722,8 +753,10 @@ pods_raw() {
     fi
     local -a target=()
     [[ -n $airpods_device ]] && target=(--device "$airpods_device")
-    TOOL_TIMEOUT=$AIRPODS_TIMEOUT timed $AP_OUTPUT "$PODS" "${target[@]}" "$@" --json
-    print -r -- "$(<$AP_OUTPUT)"
+    local out=$JOBS/airpods.$sysparams[pid].${EPOCHREALTIME/./}.out
+    TOOL_TIMEOUT=$AIRPODS_TIMEOUT timed $out "$PODS" "${target[@]}" "$@" --json
+    print -r -- "$(<$out)"
+    rm -f $out
 }
 
 # pods_raw, but always one JSON object.
@@ -949,8 +982,8 @@ calendar_filters() {
     calendar_name="''"
     calendar_item="''"
     # The event's identifier (EKCalendarItem.calendarItemIdentifier, which
-    # OmniWM's calendar event ids start with), to tell apart meetings that
-    # share a start and title.
+    # OmniWM's calendar event ids start with), so Join goes with its own
+    # event (links.luau).
     [[ $item == *' UUID '* ]] && calendar_item="coalesce(ci.UUID, '')"
     if [[ $item == *' calendar_id '* && $calendar == *' title '* ]]; then
         calendar_join="left join Calendar cal on cal.ROWID = ci.calendar_id"
@@ -1102,14 +1135,19 @@ meetings_alert() {
 
 # The due meetings' alerts (see meetings_alert). A meeting is over at its
 # end (meetings.jq works it out); the reading may be a minute old, so that
-# is checked again here.
+# is checked again here. The reading holds each event, so an invite in two
+# calendars is there twice: quiet calendars are left out first, then one
+# alert goes out per start and link, so the copy in an audible calendar
+# still alerts.
 meetings_due() {
     local start finish url title key card=1 changed= REPLY
     local -a fields
     fields=("${(@f)$($JQ -r --argjson now $EPOCHSECONDS --argjson before $ALERT_BEFORE \
         --argjson after $ALERT_AFTER --argjson quiet "$quiet" "$LOUD"'
-        .meetings[] | select(.start - $now <= $before and $now - .start <= $after) | loud
-            | select(.end > $now)
+        [.meetings[] | select(.start - $now <= $before and $now - .start <= $after) | loud
+            | select(.end > $now)]
+        | reduce .[] as $m ([]; if any(.[]; .start == $m.start and .url == $m.url) then . else . + [$m] end)
+        | .[]
             | .start, .end, (.url // ""),
               (if (.title // "") == "" then "Meeting" else .title end | gsub("[\\r\\n\\t]"; " "))' \
         <<<"$meeting_reading" 2>/dev/null)}")
@@ -1368,6 +1406,18 @@ shortcuts_read() {
 HYPER_CHECK=10
 hyper_checked=-999
 hyper_key_running=
+# Whether the watcher is still running: its job is in this shell's job
+# table (jobstates), which zsh leaves once it has reaped the watcher, so a
+# pid the system has handed out again never counts. Once it does not run,
+# hyper_pid is cleared, so nothing signals that pid later.
+hyper_running() {
+    [[ -n $hyper_pid ]] || return 1
+    if [[ -n ${(M)${(v)jobstates}:#running:*:$hyper_pid=*} ]] && kill -0 $hyper_pid 2>/dev/null; then
+        return 0
+    fi
+    hyper_pid=
+    return 1
+}
 hyper_start() {
     if [[ -z $hyper_enabled ]]; then
         (( hyper_checked < 0 )) && publish mullion.hyper '{"enabled":false,"hyper":false}'
@@ -1380,7 +1430,7 @@ hyper_start() {
     local ctl=
     [[ $CTL == */* && -x $CTL ]] && ctl=${CTL:a}
     local want="$mh_key $ctl $shortcuts_hyper"
-    if [[ -n $hyper_pid ]] && kill -0 $hyper_pid 2>/dev/null; then
+    if hyper_running; then
         [[ $want == $hyper_key_running ]] && return 0
         kill $hyper_pid 2>/dev/null
     fi
@@ -1472,7 +1522,7 @@ stop() {
     local -a sets
     [[ -n $hyper_enabled ]] && hints_on=true
     [[ -n $timed_pid ]] && kill $timed_pid 2>/dev/null
-    [[ -n $hyper_pid ]] && kill $hyper_pid 2>/dev/null
+    hyper_running && kill $hyper_pid 2>/dev/null
     for name in ${(k)job_pid}; do
         stop_job $name
     done

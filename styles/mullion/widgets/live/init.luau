@@ -20,9 +20,12 @@ local meetings = require("../lib/mullion/meetings")
 local menubar = require("../lib/mullion/menubar")
 local util = require("../lib/mullion/util")
 
--- No declared interval: reading the sampled stats already refreshes every
--- 2 s, and with the alerts off a declared one would wake every 2 s for a
--- clock that changes once a minute.
+-- Redraws on timed updates at most every 5 s: often enough for the alerts,
+-- the meeting countdown and the Now Playing ring. It reads the clock on
+-- every draw (os.time and os.clock count as ctx.data.seconds), so without
+-- an interval it would redraw every second. Holds shorter than that wake
+-- it themselves (lib/mullion/media-hold.luau).
+interval = 5
 
 local ALERTS: { { [string]: any } } = {
     { key = "cpu", symbol = "cpu", show = 70, margin = 20, hot = 90, unit = "%", label = "CPU" },
@@ -37,26 +40,6 @@ local SOON_HOT = 5
 local LATE = 5
 
 local setting, slot, captioned = util.setting, util.slot, util.captioned
-local MEDIA_PROGRESS_TICK = 5
-
--- Schedules a quiet 5 s wakeup while a timed track is actively playing so the
--- Now Playing progress ring keeps advancing even when all system alerts are
--- disabled; cancels immediately when paused or stopped.
-local function syncMediaTick(state: { [string]: any }, active: boolean)
-    if not active then
-        if state.mediaTickTimer then
-            state.mediaTickTimer:cancel()
-            state.mediaTickTimer = nil
-        end
-        return
-    end
-    if state.mediaTickTimer == nil and omniwm ~= nil and omniwm.after ~= nil then
-        state.mediaTickTimer = omniwm.after(MEDIA_PROGRESS_TICK, function()
-            state.mediaTickTimer = nil
-            state.mediaTickWoke = os.clock()
-        end)
-    end
-end
 
 local function alertValue(ctx: Context, key: string): number?
     if key == "thermal" then
@@ -74,8 +57,6 @@ local function nextMeeting(ctx: Context): any
     if not data or data.access ~= "full" then
         return nil
     end
-    -- os.time(), not ctx.data.seconds: ctx.data.clock redraws once a minute.
-    local _ = ctx.data.clock
     local now = os.time()
     for _, event in data.events do
         if not event.allDay and event.start - now <= soon * 60 and now - event.start < LATE * 60
@@ -262,11 +243,9 @@ end
 local function addMedia(ctx: Context, items, size: number)
     local playing = stabilizedMedia(ctx)
     if not playing then
-        syncMediaTick(ctx.state, false)
         return
     end
     local fraction = gauges.mediaFraction(playing)
-    syncMediaTick(ctx.state, playing.playing == true and fraction ~= nil)
     -- When track timing is known, inset the artwork slightly so a thin
     -- monochrome perimeter ring tracks progress concentrically around it; live
     -- streams without duration fill the full 36 pt circle.

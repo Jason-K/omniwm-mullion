@@ -3,9 +3,13 @@
 -- Copyright (C) 2026 olujicz
 --
 -- Video-call links: which service a link belongs to, which helper
--- meeting's link goes with one of OmniWM's calendar events, and when a
--- helper meeting is over. Plain Luau with
--- no requires, so tests/links.test.luau can run it without OmniWM.
+-- meeting's link goes with one of OmniWM's calendar events, when a helper
+-- meeting is over, and which one to join now (meetings.luau hands these
+-- on). Plain Luau that requires only vars.luau (plain too), so
+-- tests/links.test.luau and tests/meetings.test.luau can run it without
+-- OmniWM.
+
+local vars = require("./vars")
 
 local links = {}
 
@@ -67,12 +71,15 @@ end
 
 -- The call link for one of OmniWM's calendar events: the helper meeting
 -- with the same start and title. Without the title there is no telling which
--- event a link belongs to, so none is guessed. Two meetings may share both
--- (the same meeting in two calendars, say) with different links: then the
--- one in the event's calendar, or else the one with the event's identifier
--- (the helper's item; OmniWM's event id is "<identifier>@<start>"), is
--- taken, and when that still leaves more than one link, none is, so Join
--- never opens another event's call.
+-- event a link belongs to, so none is guessed. When the event has an id
+-- (OmniWM's is "<identifier>@<start>") and the helper read identifiers (its
+-- item), only the meeting with the event's identifier counts: an event
+-- without a call (an in-person meeting, which the helper leaves out) never
+-- gets the link of another at the same time with the same title. Two
+-- meetings may still share start and title (without identifiers, the same
+-- meeting in two calendars, say) with different links: then the one in the
+-- event's calendar is taken, and when that still leaves more than one link,
+-- none is, so Join never opens another event's call.
 function links.link(list: { any }?, event: { start: number, title: string?, calendar: string?, id: string? }): string?
     if not list then
         return nil
@@ -83,27 +90,25 @@ function links.link(list: { any }?, event: { start: number, title: string?, cale
             and links.service(meeting.url) ~= nil
             and trim(meeting.title or "") == title
     end)
+    local item = if type(event.id) == "string" then string.match(event.id, "^(.+)@[^@]*$") else nil
+    if item then
+        local identified = only(found, function(meeting): boolean
+            return type(meeting.item) == "string" and meeting.item ~= ""
+        end)
+        if #identified > 0 then
+            found = only(identified, function(meeting): boolean
+                return meeting.item == item
+            end)
+        end
+    end
     local url, ambiguous = sole(found)
     if not ambiguous then
         return url
     end
     local calendar = event.calendar
     if type(calendar) == "string" and calendar ~= "" then
-        local same = only(found, function(meeting): boolean
-            return meeting.calendar == calendar
-        end)
-        if #same > 0 then
-            found = same
-            url, ambiguous = sole(found)
-            if not ambiguous then
-                return url
-            end
-        end
-    end
-    local item = if type(event.id) == "string" then string.match(event.id, "^(.+)@[^@]*$") else nil
-    if item then
         url, ambiguous = sole(only(found, function(meeting): boolean
-            return meeting.item == item
+            return meeting.calendar == calendar
         end))
         if not ambiguous then
             return url
@@ -120,6 +125,43 @@ local ENDLESS = 15 * 60
 -- it has no end after its start, so Join stays once an open meeting starts.
 function links.ends(meeting: { start: number, finish: number }): number
     return if meeting.finish > meeting.start then meeting.finish else meeting.start + ENDLESS
+end
+
+-- A reading older than 10 minutes counts as gone (the helper stopped).
+links.STALE = 600
+
+-- The helper's meetings (the mullion.meetings value), [{start, finish,
+-- title, url, ...}], or nil when there is none or it is stale.
+function links.list(ctx): { any }?
+    local value = vars.read(ctx, "mullion.meetings", links.STALE)
+    return if value and type(value.meetings) == "table" then value.meetings else nil
+end
+
+-- Join opens from JOIN_BEFORE seconds before a meeting until it ends, as
+-- the calendar panel's Join button does (it reads meetings.JOIN_BEFORE).
+local JOIN_BEFORE = 30 * 60
+links.JOIN_BEFORE = JOIN_BEFORE
+
+-- The meeting to join now (now: Unix seconds, os.time() when not given): of
+-- the helper's meetings with a call link that run now or start within
+-- JOIN_BEFORE, the one whose start is closest. nil when none.
+function links.current(ctx, now: number?): any
+    local list = links.list(ctx)
+    if not list then
+        return nil
+    end
+    local at = now or os.time()
+    local best, distance = nil, math.huge
+    for _, meeting in list do
+        if type(meeting.url) == "string" and type(meeting.start) == "number" and type(meeting.finish) == "number"
+            and meeting.start - JOIN_BEFORE <= at and at < links.ends(meeting) then
+            local away = math.abs(meeting.start - at)
+            if away < distance then
+                best, distance = meeting, away
+            end
+        end
+    end
+    return best
 end
 
 return table.freeze(links)

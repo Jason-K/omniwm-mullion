@@ -58,11 +58,13 @@ local ran: { [string]: number } = {}
 
 -- True the first time `name` is asked for within `seconds`. A widget's
 -- trigger hook runs once per display, so a command that acts on the Mac
--- (open a call, mute the microphone) uses this to act only once. os.time()
--- counts whole seconds, so `seconds` must be 2 or more for the displays'
--- calls, a moment apart, to land within it.
+-- (open a call, mute the microphone) uses this to act only once. The
+-- displays' calls come a moment apart, so a fraction of a second covers
+-- them and a quick second press (unmute right after mute) still acts.
+-- os.clock(), not os.time(): whole seconds would merge presses up to 2 s
+-- apart.
 function util.once(name: string, seconds: number): boolean
-    local now = os.time()
+    local now = os.clock()
     local last = ran[name]
     if last and now - last < seconds then
         return false

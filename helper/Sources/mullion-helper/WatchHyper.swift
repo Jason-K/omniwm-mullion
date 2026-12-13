@@ -254,6 +254,11 @@ private final class HyperWatcher {
       }
     }
     CFRunLoopAddTimer(CFRunLoopGetMain(), watchdog, .commonModes)
+    // The tap reports only changes from now on: Hyper already held (at
+    // start, or since the last poll) would stay hidden until the next key
+    // event, so read the keyboard once the tap is on.
+    readKeyboard()
+    update()
     // Coming from polling: a hold under way needs its timer, and a
     // publish under way its pump.
     apply(state.tick(now: now()))

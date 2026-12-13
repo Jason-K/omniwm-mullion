@@ -26,7 +26,9 @@
 # very folder is changed, and never one OmniWM's gallery installed (those
 # carry a version or a payload). A style from OmniWM's gallery is approved
 # through OmniWM, never here. OMNIWM_SETTINGS overrides the path of
-# settings.luau (for the tests).
+# settings.luau, and APPROVE_TEST_BEFORE_RENAME and APPROVE_TEST_AFTER_RENAME
+# run a command right before and after settings.luau is replaced (all for
+# the tests).
 set -eu
 usage='usage: approve.sh check|approve|unattended|keep <style folder> <backups folder>'
 mode=${1:?$usage}
@@ -193,17 +195,29 @@ fi
 
 # Written to the file a symlinked settings.luau points to, through a
 # private file beside it (one file system for the rename), and only if
-# neither it nor the installed script changed since they were read.
+# neither it nor the installed script changed since they were read. The
+# settings are checked last, right before the rename, and the result right
+# after it. A decision OmniWM saves between that last check and the rename
+# is still lost: closing that needs a conditional write through OmniWM's
+# own settings writer (docs/upstream-bugs.md).
 tmp=$(mktemp "$(dirname "$target")/.settings.luau.XXXXXX")
 entry set "$target" "$new" >"$tmp" || fail "could not write the approval"
 [ "$(entry get "$tmp")" = "$new" ] \
     && [ "$(stat -f %z "$tmp")" = "$(stat -f %z "$target")" ] \
     || fail "the rewritten settings.luau did not check out; left as it is"
 chmod "$(stat -f %Lp "$target")" "$tmp"
+written=$(printf '%s %s' "$(stat -f %i "$tmp")" "$(sum "$tmp")")
 [ "$(sum "$script")" = "$new" ] \
     || fail "$script changed while approving; run it again"
+# Test seams: run at the last moment before and after the rename.
+[ -z "${APPROVE_TEST_BEFORE_RENAME:-}" ] || sh -c "$APPROVE_TEST_BEFORE_RENAME"
 [ "$(state)" = "$before" ] \
     || fail "$settings changed while approving; run it again"
 mv -f "$tmp" "$target"
 tmp=
+[ -z "${APPROVE_TEST_AFTER_RENAME:-}" ] || sh -c "$APPROVE_TEST_AFTER_RENAME"
+# Something else saved over it at once (OmniWM, most likely): that change
+# stands, and the approval may be gone.
+[ "$(state)" = "$written" ] \
+    || fail "$settings changed again right after approving; left as OmniWM saved it, so check the helper in OmniWM's Settings"
 echo "Approved in $settings"

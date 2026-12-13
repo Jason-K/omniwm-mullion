@@ -12,6 +12,12 @@
 -- no window-mode chip here, the live activity pill shows it.
 -- Settings (settings.luau): iconColor.
 
+-- Redraws on timed updates (the clock, the sampled stats) at most once a
+-- minute. Its stale-reading checks (lib/mullion/vars.luau) read os.time(),
+-- which would otherwise redraw it every second. Everything else it shows
+-- redraws as soon as it changes.
+interval = 60
+
 local layoutMark = require("../lib/layout-mark")
 local look = require("../lib/look")
 local menubar = require("../lib/mullion/menubar")

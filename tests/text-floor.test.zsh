@@ -15,6 +15,9 @@
 # unchanged (tools/check.sh holds them to OmniWM's copy) are left out. Text built from a props table (ui.text(props)) cannot be read
 # this way: each such call is listed below with what covers it, and
 # tests/text-floor.test.luau renders those at every bar size.
+# A text node without a size is not checked: OmniWM then draws it at 12 pt,
+# or 10 pt for the small and caption styles (ShellTextStore.swift), both at
+# or over the floor.
 # Run: zsh tests/text-floor.test.zsh
 
 setopt no_unset pipe_fail

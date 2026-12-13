@@ -10,10 +10,18 @@
 -- brightness. The helper's Control Center tile choice decides whether it
 -- shows (lib/mullion/menubar.luau).
 
+-- Redraws on timed updates (the clock, the sampled stats) at most once a
+-- minute; the open sheet redraws every second anyway (keepAlive in
+-- lib/mullion/control-center.luau), which keeps Now Playing moving. Its stale-reading checks (lib/mullion/vars.luau) read os.time(),
+-- which would otherwise redraw it every second. Everything else it shows
+-- redraws as soon as it changes.
+interval = 60
+
 local look = require("../lib/look")
 local audio = require("../lib/audio")
 local media = require("../lib/media")
 local controlCenter = require("../lib/mullion/control-center")
+local sliderDrag = require("../lib/mullion/slider-drag")
 
 local CONTENT = look.panelWidth("control-center")
 local INNER = CONTENT - 24
@@ -22,25 +30,19 @@ local function card(props)
     return look.group(props)
 end
 
+-- Each display's slider holds its own drag and released level
+-- (lib/mullion/slider-drag.luau), so the thumb stays where it was let go
+-- until OmniWM reports the new brightness.
 local function brightnessSlider(ctx, display)
     local id = display.id or "main"
-    local drag = ctx.state.brightnessDrag
-    local level = if drag and drag.id == id then drag.level else display.value / 100
+    local dragKey = controlCenter.brightnessDragKey(id)
+    local level = sliderDrag.level(ctx.state, dragKey, display.value / 100)
     local command = if display.id then "brightness display " .. display.id else "brightness"
     return ui.row{ w = INNER, gap = 8,
         look.glyph{ name = "sun.max", w = 18, h = 18 },
         ui.slider{ key = "display-brightness-" .. id, value = level, w = INNER - 76, h = 16,
-            color = "accent", help = display.name, onChange = function(owner, event)
-                local value = event.value and math.clamp(event.value, 0, 1)
-                if event.phase == "ended" or event.phase == "cancelled" then
-                    owner.state.brightnessDrag = nil
-                    if event.phase == "ended" and value then
-                        omniwm.run(string.format("%s set %d", command, math.round(value * 100)))
-                    end
-                elseif value then
-                    owner.state.brightnessDrag = { id = id, level = value }
-                end
-            end },
+            color = "accent", help = display.name,
+            onChange = sliderDrag.handler(dragKey, sliderDrag.setPercent(command)) },
         look.text{ text = ctx.format.percent(level), size = 12, w = 42, reserve = ctx.format.percent(1) } }
 end
 

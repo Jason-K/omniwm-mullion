@@ -106,8 +106,9 @@ test-swift:
 # forward instead, after showing the diff and asking on the terminal, and
 # with APPROVE=unattended without asking (for automated updates). It runs
 # before old backups are pruned, and pruning keeps the one that holds the
-# approved copy, so there is always a diff to show. A failed approval fails
-# the install, after the profile is healed.
+# approved copy, so there is always a diff to show. A failed approval or a
+# failed heal fails the install (the approval's status when both fail), and
+# the profile is healed either way.
 install: check test
 	@mkdir -p "$(BACKUPS)"
 	@if [ -e "$(DEST)" ]; then cp -Rp "$(DEST)" "$(BACKUPS)/$(PREFIX)$(STAMP)"; fi
@@ -117,7 +118,7 @@ install: check test
 		keep=$$(sh tools/approve.sh keep "$(DEST)" "$(BACKUPS)"); \
 		ls -1d "$(BACKUPS)/$(PREFIX)"* 2>/dev/null | sort -r | tail -n +$$(($(KEEP) + 1)) \
 			| while read -r old; do [ "$$old" = "$$keep" ] || rm -rf "$$old"; done; \
-		sh tools/heal.sh $(STYLE); \
+		sh tools/heal.sh $(STYLE) || { healed=$$?; [ "$$status" -ne 0 ] || status=$$healed; }; \
 		exit $$status
 
 # Switches OmniWM to its default style first when this one is in use, as

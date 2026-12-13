@@ -79,3 +79,11 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
 - **Workaround:** none. Doing it in Mullion's helper would duplicate OmniWM's adapter and mix two feeds that can disagree.
 - **Effect on Mullion:** with two players open, the panel and tile show whichever macOS picked; switching means playing the other one in its own app.
 - **Note:** Spotifast plays through the Spotify account, so Spotify and Spotifast mirror each other (same track, playing and pausing together). Separate players such as Music and a browser would switch independently.
+
+## No way to change a shell program's approval except by rewriting settings.luau
+
+- **Seen with:** OmniWM 0.9.5, Mullion's `make install APPROVE=1` (`tools/approve.sh`), which carries an existing approval of the helper's `provider.zsh` forward to a changed copy.
+- **What happens:** OmniWM offers no command to update an approval, so the script rewrites `settings.luau` itself: it reads the file, writes a copy with the one `sha256` replaced, and renames that over the original. It checks the file's inode and SHA-256 right before the rename and again right after it, but a decision OmniWM saves between that last check and the rename (a denial, say) is overwritten and lost. A shell script cannot close that window.
+- **Expected:** a conditional write through OmniWM's own settings writer, for example `omniwmctl shell approve <folder> <program> --sha256 <new> --if-sha256 <old>`, which refuses when the entry is denied, missing or no longer holds `<old>`, and serializes with the Settings window's own saves.
+- **Workaround:** the checks above, which leave only a window of a few milliseconds; a save just after the rename is detected and reported instead of overwritten.
+- **Effect on Mullion:** a denial saved in OmniWM's Settings at the very moment `make install APPROVE=1` approves can be lost, and the helper then runs the new script.

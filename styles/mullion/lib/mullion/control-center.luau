@@ -164,14 +164,19 @@ end
 -- The key OmniWM's Default Control Center (widgets/control-center/init.luau)
 -- gives each display's brightness slider, followed by the display's id.
 local BRIGHTNESS_PREFIX = "display-brightness-"
+
+-- The ctx.state key of a display's brightness drag (lib/mullion/slider-drag),
+-- in the Displays detail and the Overview's Display pill alike, so a level
+-- dragged or released on one display never shows on another.
+function controlCenter.brightnessDragKey(id: string): string
+    return "brightnessDrag-" .. id
+end
 -- The texts of its Night Shift card, which the upgrade below finds it by.
 local ON_LABEL, OFF_LABEL, NIGHT_LABEL = "On", "Off", "Night Shift"
 
 -- Upgrades the Displays detail's content tree in place with macOS 27 Golden
 -- Gate interactive toggle switches (Night Shift) and brightness sliders.
--- dragId, the display whose slider is being dragged, is looked up once by
--- the caller, not at each node of the tree.
-local function upgradeControlCenterNode(ctx, node, depth: number, dragId: string?)
+local function upgradeControlCenterNode(ctx, node, depth: number)
     if type(node) ~= "table" or depth <= 0 then
         return
     end
@@ -213,11 +218,13 @@ local function upgradeControlCenterNode(ctx, node, depth: number, dragId: string
                 end
                 node[index] = controls.slider(ctx, {
                     key = child.key, w = child.w, h = controls.SLIDER_H,
-                    value = child.value, color = "accent", dragging = dragId ~= nil and child.key == BRIGHTNESS_PREFIX .. dragId,
+                    value = child.value, color = "accent",
+                    dragging = drag.active(ctx.state,
+                        controlCenter.brightnessDragKey(string.sub(child.key, #BRIGHTNESS_PREFIX + 1))),
                     help = child.help, onChange = child.onChange,
                 })
             else
-                upgradeControlCenterNode(ctx, child, depth - 1, dragId)
+                upgradeControlCenterNode(ctx, child, depth - 1)
             end
         end
     end
@@ -376,23 +383,24 @@ end
 -- OmniWM's Dim Inactive Windows: whether it is on, and the tile's click.
 -- Widgets cannot read the setting, so the Mullion helper publishes it as
 -- mullion.dimming (widgets/helper/provider.zsh), within a few seconds of a
--- change. A click flips the tile at once (ctx.state.ccDim) and keeps that
--- until the helper's reading changes, or for DIM_HOLD seconds, so a helper
--- that is not running does not leave the tile stuck. A changed reading ends
--- the click, so dimming turned back another way within DIM_HOLD shows.
+-- change. Without a reading (the helper not running) the state is unknown:
+-- nil, and the tile claims neither On nor Off. A click still toggles it.
+-- With a reading, a click flips the tile at once (ctx.state.ccDim) and keeps
+-- that until the reading changes, or for DIM_HOLD seconds at most. A changed
+-- reading ends the click, so dimming turned back another way shows.
 local DIM_HOLD = 10
-local function dimming(ctx)
+local function dimming(ctx): (boolean?, (any) -> ())
     local reading = vars.read(ctx, "mullion.dimming")
     local known: boolean? = if reading and reading.off ~= true then reading.enabled == true else nil
-    local on = known == true
+    local on: boolean? = known
     local pending = ctx.state.ccDim
-    if pending and pending.from ~= known then
+    if pending and (known == nil or pending.from ~= known or os.time() - pending.at >= DIM_HOLD) then
         ctx.state.ccDim = nil
-    elseif pending and (known == nil or os.time() - pending.at < DIM_HOLD) then
+    elseif pending then
         on = pending.on
     end
     local function toggle(next)
-        next.state.ccDim = { on = not on, from = known, at = os.time() }
+        next.state.ccDim = if on == nil then nil else { on = not on, from = known, at = os.time() }
         omniwm.run("toggle-inactive-dimming")
     end
     return on, toggle
@@ -408,8 +416,10 @@ controlCenter.dimming = dimming
 -- one row would cut their titles short.
 local function togglesRow(L, ctx, outerW: number)
     local dimOn, dimToggle = dimming(ctx)
-    local dimHelp = if dimOn then "Dim Inactive Windows: On" else "Dim Inactive Windows: Off"
-    local dimPulse = glass.bounce(if dimOn then "cc-dim-on" else "cc-dim-off")
+    local dimState = if dimOn == nil then "Unknown" elseif dimOn then "On" else "Off"
+    local dimHelp = "Dim Inactive Windows: " .. dimState
+        .. (if dimOn == nil then " (the Mullion helper shows it)" else "")
+    local dimPulse = if dimOn == nil then nil else glass.bounce(if dimOn then "cc-dim-on" else "cc-dim-off")
     local isDark = not glass.isLight(ctx)
     local night = ctx.data.nightShift
     local nightAvail = night ~= nil and night.available
@@ -433,7 +443,7 @@ local function togglesRow(L, ctx, outerW: number)
                 help = if nightAvail then "Night Shift" else "Night Shift (Unavailable)", pulse = nightPulse,
             }),
             circleToggle(L, {
-                size = PILL_H, active = dimOn, symbol = "sun.min.fill",
+                size = PILL_H, active = dimOn == true, symbol = "sun.min.fill",
                 onClick = dimToggle, help = dimHelp, pulse = dimPulse,
             }),
             capsuleTile(L, {
@@ -462,8 +472,8 @@ local function togglesRow(L, ctx, outerW: number)
             pulse = nightPulse,
         }) },
         capsuleTile(L, {
-            w = outerW, h = PILL_H, active = dimOn, symbol = "sun.min.fill",
-            title = "Dim Inactive Windows", subtitle = if dimOn then "On" else "Off",
+            w = outerW, h = PILL_H, active = dimOn == true, symbol = "sun.min.fill",
+            title = "Dim Inactive Windows", subtitle = dimState,
             onClick = dimToggle, help = dimHelp, pulse = dimPulse,
         }) }
 end
@@ -524,18 +534,19 @@ local function displayPill(L, ctx, outerW: number)
     if not disp then
         return sliderPill(L, ctx, outerW, "Display", "displays", unavailableRow(L, inner))
     end
-    local level = drag.level(ctx.state, "ccBrightnessDrag", math.clamp(disp.value / 100, 0, 1))
-    local dragging = drag.active(ctx.state, "ccBrightnessDrag")
+    local dragKey = controlCenter.brightnessDragKey(disp.id)
+    local level = drag.level(ctx.state, dragKey, math.clamp(disp.value / 100, 0, 1))
+    local dragging = drag.active(ctx.state, dragKey)
     -- Per display, so a step never builds on another display's level.
     local hudKey = "ccBrightnessHud-" .. disp.id
-    -- Scrolling over the slider row steps the brightness by 5%, as the bar's
+    -- Scrolling over the slider steps the brightness by 5%, as the bar's
     -- brightness tile did; a step within a second builds on the last one,
     -- which OmniWM may not have reported yet (scroll-hud.luau). It starts
     -- from what the slider shows, so a drag in between is not undone.
     local function scroll(owner, event)
         local steps = util.scrollSteps(owner, "ccBrightnessScroll-" .. disp.id, event, SCROLL_POINTS)
         if steps ~= 0 then
-            local shown = drag.level(owner.state, "ccBrightnessDrag", math.clamp(disp.value / 100, 0, 1))
+            local shown = drag.level(owner.state, dragKey, math.clamp(disp.value / 100, 0, 1))
             local value = scrollHud.step(owner.state, hudKey, math.round(shown * 100),
                 steps * BRIGHTNESS_STEP, nil, BRIGHTNESS_HOLD)
             omniwm.run(string.format("%s set %d", disp.command, value))
@@ -548,15 +559,15 @@ local function displayPill(L, ctx, outerW: number)
         state[hudKey .. "Target"] = nil
         setPercent(value)
     end
-    return sliderPill(L, ctx, outerW, "Display", "displays", ui.row{ w = inner, gap = 8, onScroll = scroll,
+    return sliderPill(L, ctx, outerW, "Display", "displays", ui.row{ w = inner, gap = 8,
         ui.stack{ w = 22, h = 22, L.glyph{ name = "sun.min", size = 14, color = "secondaryForeground" } },
-        controls.slider(ctx, {
+        ui.row{ onScroll = scroll, controls.slider(ctx, {
             key = "cc-display-brightness-" .. disp.id, w = inner - 66, h = controls.SLIDER_H,
             color = "accent",
             value = level,
             dragging = dragging,
-            onChange = drag.handler("ccBrightnessDrag", apply),
-        }),
+            onChange = drag.handler(dragKey, apply),
+        }) },
         controls.trailingValue(L, ctx, { key = "cc-display", symbol = "sun.max", size = 16,
             level = level, dragging = dragging }) })
 end
@@ -647,8 +658,7 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
         content[1][1] = header
         return sheet({ content })
     end
-    -- Only the slider being dragged shows the lens, not every display's.
-    upgradeControlCenterNode(ctx, content, 6, (ctx.state.brightnessDrag or {}).id)
+    upgradeControlCenterNode(ctx, content, 6)
     return sheet({ header, content })
 end
 
