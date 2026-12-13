@@ -167,6 +167,16 @@ Follow-up after installing to OmniWM and inspecting real Dark Mode, Light Mode, 
 
 Fresh audit of Mullion's popovers, sliders, Calendar, Media, Sound, System Stats, Columns, and Badges against macOS 27 Golden Gate / iPhone Duo / iOS 27 / watchOS HIG.
 
+### Re-checked against the December review (2026-12-13)
+
+Checked against the code on `main` and, for Control Center, the live panel. The four done items (2, 3, 7, 8) still fit the review's rules. A bar fills to how much is done or left, and amber and red only flag what needs attention. The open ones:
+
+- **1. Drop.** Control Center is one page now, so there is no Media tab to jump to. Its Now Playing module already has the track's progress bar, and its title opens the Now Playing detail. The Battery pill (Macs with a battery only) opens Battery settings, the plain-click route for the battery tile's right-click. The bar's battery tile already opens the Batteries panel, so a second way in from Control Center would only repeat it.
+- **4. Keep the lyrics half, smaller.** The current line is already semibold `foreground` and the others `secondaryForeground/0.75`. Left: dim the lines already sung. Leave the current line at 12 pt, since a larger 2-line row would move the list. Drop the clickable title: the artwork and the equalizer button already open the playing app.
+- **5. Keep.** The AirPods row in use shows no listening mode while its modes are closed; the mode as its subtitle fits the macOS Sound menu. In the mixer, a paused app's icon is at 0.6 but its name is not dimmed, and the app sliders show no live percentage while dragged.
+- **6. Keep the highlight, drop the scroll.** The column map tints a whole focused column; tinting only the focused window in a stacked column keeps accent meaning focus. Scrolling the map to change columns adds a gesture to a widget that is off by default, and a click on a column already does it.
+- **9. Keep the Batteries half.** `batteries-panel.luau` still draws OmniWM's `stats.gauge`, while the bar's battery uses `gauges.closed`; one ring style fits step 4's ring rule. Drop the Bluetooth half: the Bluetooth panel's small battery pill matches the macOS Bluetooth menu, and a ring in every device row would add rings the review cut back.
+
 ### Popovers & Controls
 
 - [ ] **1. Control Center Overview: inline Battery drill-down & Now Playing mini-progress** (`styles/mullion/lib/mullion/control-center.luau`)
