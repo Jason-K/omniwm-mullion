@@ -72,11 +72,11 @@ local function cell(column: Column, w: number, cellHeight: number?)
     local focused, tabbed, target = false, false, column.items[1]
     for _, item in column.items do
         focused = focused or item.focused
-        if item.activeTab ~= nil then
+        -- OmniWM sends activeTab for every column member, false in a
+        -- stacked column; only a tabbed column has a true one.
+        if item.activeTab == true then
             tabbed = true
-            if item.activeTab then
-                target = item
-            end
+            target = item
         end
         if item.focused then
             target = item

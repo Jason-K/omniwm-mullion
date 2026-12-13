@@ -31,8 +31,8 @@
 --   crossfades to a live percentage while the app's slider is dragged;
 -- * scrolling counts steps with util.scrollSteps (lib/mullion/util.luau), so
 --   a mouse wheel notch is one step however small macOS makes its delta;
--- * an app Now Playing reports as paused is not playing, though its audio
---   output is still open (docs/upstream-bugs.md);
+-- * an app Now Playing reports as paused dims in the mixer, though its
+--   audio output is still open (docs/upstream-bugs.md);
 -- * the panel ends with "Sound Settings…", as the macOS Sound menu does.
 
 local look = require("./look")
@@ -143,13 +143,19 @@ function audio.model(ctx)
     local list = if apps then apps.apps else {}
     -- Local change: OmniWM counts an app as playing while its audio output
     -- is open, which some players keep open while paused
-    -- (docs/upstream-bugs.md). Now Playing knows better for its own app.
-    -- Media changes only on play, pause or a new track, so this is cheap.
-    local media = if #list > 0 then ctx.data.media else nil
-    local pausedApp = if media and media.playing == false then media.bundle else nil
+    -- (docs/upstream-bugs.md). Now Playing knows better for its own app,
+    -- so that app dims. It stays listed: a browser with a paused video can
+    -- still play sound from another tab. Only Now Playing's playing and
+    -- bundle are read (ctx.select), so a seek or new artwork does not
+    -- redraw the panel.
+    local pausedApp = if #list > 0 and ctx.select("media", "playing") == false
+        then ctx.select("media", "bundle") else nil
     for _, entry in list do
         local playing = entry.playing and entry.id ~= pausedApp
-        if playing or entry.muted or entry.volume < 100 then
+        -- A row being dragged stays, so dragging a paused app to 100% does
+        -- not take the slider away mid-gesture.
+        if entry.playing or entry.muted or entry.volume < 100
+            or drag.active(ctx.state, "volumeDrag:" .. entry.id) then
             local id = entry.id
             m.apps[#m.apps + 1] = { id = id, name = entry.name, playing = playing, muted = entry.muted,
                 level = entry.volume / 100, percent = ctx.format.percent(math.round(entry.volume) / 100),
