@@ -150,15 +150,14 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
         end
     end
 
+    -- Memory pressure is a state, not a level: a plain chip in the alert's
+    -- colour, never a ring, which would read as how full memory is.
     local pressure = setting(ctx, "memoryAlert", true) and ctx.select("system", "memory", "pressure")
     if pressure == "warning" or pressure == "critical" then
-        local used = ctx.data.memory
-        local text = if used then ctx.format.percent(used / 100) else "!"
         local color = if pressure == "critical" then "error" else "warning"
         local help = string.format("Memory pressure: %s", if pressure == "critical" then "Critical" else "Warning")
-        local fraction = if used then used / 100 elseif pressure == "critical" then 0.95 else 0.78
-        local valueText = if used then tostring(math.round(used)) else "!"
-        statsAlert(ctx, items, size, glyph, "memory", "memorychip", color, fraction, valueText, text, help)
+        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "memorychip", size = glyph, color = color }),
+            alertProps(color, { key = "memory", h = size, onClick = "toggle-system-stats", help = help }), ctx)
     end
 
     local event = nextMeeting(ctx)
@@ -171,8 +170,11 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
         local callUrl = meetings.link(meetings.list(ctx), event)
         local help = event.title .. " · " .. event.time
             .. (if event.location and event.location ~= "" then " · " .. event.location else "")
-            .. (if callUrl then " (right-click to join)" else "")
-        local onRightClick = if callUrl then function() omniwm.open(callUrl) end else nil
+            .. (if callUrl then " (click to join, right-click for the event)" else "")
+        -- With a call link, joining is the click and the event the right-click.
+        local openEvent = "calendar open " .. event.id
+        local onClick: any = if callUrl then function() omniwm.open(callUrl) end else openEvent
+        local onRightClick = if callUrl then openEvent else nil
         local liveCall = minutes <= 0 and callUrl ~= nil
         if vertical then
             local ringColor = if liveCall then "success"
@@ -189,12 +191,12 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
                     fill = fill,
                     hover = hover,
                     pressFill = pressFill,
-                    onClick = "calendar open " .. event.id,
+                    onClick = onClick,
                     onRightClick = onRightClick,
                     help = help,
                 })
         else
-            local props = { key = "meeting", onClick = "calendar open " .. event.id, onRightClick = onRightClick,
+            local props = { key = "meeting", onClick = onClick, onRightClick = onRightClick,
                 help = help }
             items[#items + 1] = captioned(ctx, size, glyph, if callUrl then "video.fill" else "calendar", text,
                 if hot then "warning" else nil, if hot then alertProps("warning", props) else props)
