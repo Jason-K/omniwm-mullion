@@ -62,3 +62,20 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
 - **Likely cause:** `AppAudioProcess.all()` (`AppVolumeMixer.swift`) reads `playing` from `kAudioProcessPropertyIsRunningOutput`. Players that keep their audio output open while paused stay "running". Now Playing already knows the app is paused (`ctx.data.media.playing`), so OmniWM could take that for the app whose bundle matches `media.bundle`.
 - **Workaround:** `audio.model` (`lib/audio.luau`) dims the app Now Playing reports as paused (`media.bundle`). It keeps the row, since a browser with a paused video may still play sound from another tab. Other paused apps, which Now Playing does not show, still count as playing.
 - **Effect on Mullion:** a paused app at 100% stays in the Sound panel's list (dimmed, if Now Playing shows it) instead of leaving it.
+
+## Now Playing shows only one player, with no way to switch
+
+- **Seen with:** OmniWM 0.9.5, macOS 27, Spotify and Spotifast open at the same time.
+- **What happens:** `ctx.data.media` carries only the player macOS picked (the one that last played). With two or more players open, the Now Playing panel and the Live Activity tile cannot show or control the others.
+- **Expected:** a list of open players in `ctx.data.media` and a command to pick the one the shell shows and controls, as Control Center shows one card per player.
+- **What MediaRemote offers (tested on macOS 27, from a dylib loaded by `/usr/bin/perl` as OmniWM's adapter does):**
+  - `MRMediaRemoteGetNowPlayingClients` lists every player (bundle id and pid through `MRNowPlayingClientGetBundleIdentifier` and `MRNowPlayingClientGetProcessIdentifier`).
+  - `MRNowPlayingPlayerPathCreate(origin, client, nil)`, with `MRMediaRemoteGetLocalOrigin()`, gives a player path. `MRMediaRemoteGetNowPlayingInfoForPlayer` crashed on it; `MRNowPlayingRequest`'s `initWithPlayerPath:`, `requestNowPlayingInfoOnQueue:completion:` and `requestPlaybackStateOnQueue:completion:` read each player's info and state.
+  - `MRMediaRemoteSendCommandToPlayer(command, options, playerPath, 0, queue, completion)` sends play and pause to that player only (completion error 0).
+- **Proposed change:**
+  - The adapter (`OmniWMNowPlaying.m`) lists the players and reports the chosen one's info, following macOS's pick until one is chosen.
+  - `ctx.data.media.players` (app, bundle, title, playing) and a `media select <bundle>` command; play, pause, seek and the other `media` commands then go to the chosen player.
+  - Mullion: a row of app icons above the cover in the Now Playing panel when more than one player is open; the Live Activity tile follows the choice.
+- **Workaround:** none. Doing it in Mullion's helper would duplicate OmniWM's adapter and mix two feeds that can disagree.
+- **Effect on Mullion:** with two players open, the panel and tile show whichever macOS picked; switching means playing the other one in its own app.
+- **Note:** Spotifast plays through the Spotify account, so Spotify and Spotifast mirror each other (same track, playing and pausing together). Separate players such as Music and a browser would switch independently.
