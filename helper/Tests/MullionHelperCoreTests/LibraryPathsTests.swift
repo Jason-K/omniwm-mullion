@@ -152,7 +152,8 @@ private let linked: [String: FileStat] = homebrew.merging([
   tree["/h/a/b"] = trusted
   tree["/h/a"] = nil
   #expect(
-    LibraryPaths.linkProblem(path: "/h/l", user: 501, lookup: { tree[$0] }, link: target) != nil)
+    LibraryPaths.linkProblem(path: "/h/l", user: 501, lookup: { tree[$0] }, link: target)?
+      .hasPrefix("/h/a ") == true)
 }
 
 @Test func acceptsTrustedFoldersHoldingSymlinks() {

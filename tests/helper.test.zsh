@@ -568,7 +568,10 @@ check "cc flag among others" "$(flag_of $'{\n    "NSStatusItem VisibleCC Bluetoo
 print -rn -- 12345 >|$WORK/keyed
 zstat -A key_stat +mtime -- $WORK/keyed
 check "file key" "$(file_key $WORK/keyed; print -r -- $REPLY)" "$key_stat[1] 5"
+# Pinned to the same time, so a second passing between the writes cannot
+# change the key too.
 print -rn -- 123456 >|$WORK/keyed
+touch -mt "$(strftime '%Y%m%d%H%M.%S' $key_stat[1])" $WORK/keyed
 check "file key: size changes it" "$(file_key $WORK/keyed; print -r -- $REPLY)" "$key_stat[1] 6"
 check "file key: missing" "$(file_key $WORK/nothing; print -r -- ${REPLY:-empty})" "empty"
 
