@@ -45,3 +45,11 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
 - **Likely cause:** `notification()` appends each button as its own row of the card. The sender is skipped only when it equals the title or subtitle exactly (the `seen` table), so a sender that differs by invisible characters, such as direction marks, shows again.
 - **Workaround:** none in Mullion; the widget is OmniWM's own.
 - **Effect on Mullion:** the notifications panel uses this widget, so its cards show both problems.
+
+## A style cannot tell that Increase Contrast is on
+
+- **Seen with:** OmniWM 0.9.5 (build ecc0cf6de), macOS Accessibility > Display > Increase Contrast.
+- **What happens:** OmniWM's own tab rail and hover cards draw stronger borders and fills when Increase Contrast is on (`TabRailGeometry.swift`, `TabRailHoverCard.swift`). A style has no way to read the setting: neither `ctx.data` nor `ctx.select` carries it, so a style's hairlines and translucent fills stay as faint as ever.
+- **Expected:** the setting in `ctx.data` (for example `ctx.data.accessibility.increaseContrast`), redrawing widgets when it changes, as OmniWM already does for Reduce Motion and Reduce Transparency on its own side.
+- **Workaround:** none.
+- **Effect on Mullion:** the 12% separators (`glass.SEPARATOR`), inset hairlines and grey secondary symbols keep their low contrast for people who asked for more.

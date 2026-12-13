@@ -106,6 +106,12 @@ Two bugs were fixed first:
   buttons, the smallest click target in the kit, at every bar size. A
   capsule shorter than 70 pt scrolls without them
   (`tests/workspace-nav.test.luau`).
+- **Accessibility (checked in OmniWM 0.9.5's source):** Reduce Motion turns
+  off OmniWM's animations, so every Mullion `animate`, pulse and appear
+  snaps to its end; Mullion runs no animation of its own outside them.
+  Reduce Transparency makes every `material` opaque, and Mullion's glass is
+  all `material`. Increase Contrast cannot reach a style yet; asked for in
+  `docs/upstream-bugs.md`.
 
 ## Removed so far
 
@@ -142,8 +148,7 @@ through without an error, so stale ones do nothing.
 
 ## Next
 
-1. **Readable:** clock digits that swap in place.
-2. **Finish:** accessibility check, a shorter README, new Dark and Light
+1. **Finish:** a shorter README, new Dark and Light
    previews, one version bump.
 
 ## Open
@@ -158,5 +163,8 @@ through without an error, so stale ones do nothing.
   shows and opens Displays, but says "Unavailable" when OmniWM can set no
   display's brightness. Why OmniWM finds none on the owner's Mac is not yet
   known.
+- **Rolling clock digits.** They roll once a minute. With Reduce Motion on,
+  OmniWM turns off every `animate`, so the digits change in place there.
+  Swapping them in place for everyone can come later.
 - **Dimmerly.** If OmniWM cannot set those displays, a small command-line
   tool for Dimmerly could do it for the Displays card.
