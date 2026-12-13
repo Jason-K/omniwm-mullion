@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 (2026-12-13)
+
+Approve **Mullion helper** again after updating, under **Settings > Network
+& Permissions > Programs**: its provider changed.
 
 ### Fixed
 
