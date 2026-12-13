@@ -1,0 +1,106 @@
+#!/bin/zsh
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 olujicz
+#
+# One plain-click route for everything: every right- or middle-click action
+# in the style must also be reachable with plain clicks. Lists each line
+# that sets a right-click action or reads the right or middle button, and
+# compares the list with KEPT below, whose entries each name their plain
+# route, or say they are OmniWM's own (an upstream exception); the routes are
+# checked to exist outside comments. A new right-click action, button test,
+# Settings command passed for a right-click, or OmniWM context menu fails
+# here until it has a plain route and an entry.
+# Run: zsh tests/gestures.test.zsh
+
+setopt no_unset pipe_fail
+STYLE=${0:A:h:h}/styles/mullion
+failures=0
+
+check() { # name got want
+    if [[ $2 != $3 ]]; then
+        (( failures++ ))
+        print -r -- "FAIL $1: got [$2], want [$3]"
+    fi
+}
+
+# Lines that set or read a right- or middle-click action, as
+# "file: line" with the indent dropped, comments and the plumbing that only
+# passes props.onRightClick or opts.onRightClick on left out.
+found=$(cd $STYLE && grep -rn -E 'onRightClick|onMiddleClick|\.button[[:space:]]*[=~]=[[:space:]]*"|"[a-z]+"[[:space:]]*[=~]=[[:space:]]*[a-z.]*button|menuOnRightClick\(|, "[a-z-]+", "[a-z-]+ settings"\)|settings = "[a-z-]+ settings"|menu = true|, "menu",' --include='*.luau' lib widgets \
+    | grep -v -E '^[^:]+:[0-9]+:[[:space:]]*--' \
+    | grep -v -E 'onRightClick = (props|opts)\.onRightClick|or (props|opts)\.onRightClick|props\.onRightClick ~= nil|props\.onPress, props\.onRightClick|local function menuOnRightClick' \
+    | sed -E 's/^([^:]+):[0-9]+:[[:space:]]*/\1: /' | sort)
+
+# Each kept right-click action, then its plain route.
+KEPT=(
+    # Battery settings, on the Mac's battery only: the Batteries panel's top
+    # row (the Mac) opens them.
+    'widgets/controls/init.luau: props.onRightClick = settings'
+    'widgets/controls/init.luau: settings = "battery settings",'
+    'widgets/controls/init.luau: opens({ key = "battery", help = mac.percent }, "batteries", "battery settings"))'
+    # The Sound menu: the sound panel lists the outputs and ends with
+    # "Sound Settings…" (lib/audio.luau).
+    'widgets/controls/init.luau: if event.button == "right" and event.phase == "down" then'
+    'widgets/controls/init.luau: local volumeProps = menuOnRightClick('
+    'widgets/controls/init.luau: props.onRightClick = ui.popout'
+    # Input settings: the sound panel's "Sound Settings…" (Input is a tab).
+    'widgets/mic/component.luau: onRightClick = devices.openInputSettings }), ctx)'
+    # The OmniWM menu: the click opens it too.
+    'widgets/omniwm/init.luau: onRightClick = "shell menu",'
+    # The meeting's event: the clock's calendar panel opens it.
+    'widgets/live/init.luau: local onRightClick = if callUrl then openEvent else nil'
+    'widgets/live/init.luau: onRightClick = onRightClick,'
+    'widgets/live/init.luau: local props = { key = "meeting", onClick = onClick, onRightClick = onRightClick,'
+    # Wi-Fi and Bluetooth Settings: their details' footers, also when
+    # unavailable.
+    'lib/mullion/control-center.luau: onRightClick = "wifi settings",'
+    'lib/mullion/control-center.luau: onRightClick = "bluetooth settings",'
+    # Displays Settings: the Displays detail's last card.
+    'lib/mullion/control-center.luau: tint = "warning", onClick = nightCmd, onRightClick = "brightness settings",'
+    'lib/mullion/control-center.luau: onClick = nightCmd, onRightClick = "brightness settings",'
+    # Upstream exceptions, OmniWM's own: the clock's popover when a click runs
+    # a command (Mullion sets none); Default's notifications widget, shipped
+    # unchanged, whose list is a right-click away while its option sends the
+    # click to Notification Center; and OmniWM's context menus on workspace
+    # and window tiles (Rename, Close Window).
+    'widgets/clock/init.luau: local behaviour = { onClick = click or ui.popout, onRightClick = if click then ui.popout else nil }'
+    'widgets/notifications/init.luau: if native then bar.onRightClick = ui.popout end'
+    'lib/mullion/workspace-hooks.luau: local PILL_KEYS = { "key", "onClick", "target", "menu", "drop", "border", "borderWidth" }'
+    'lib/mullion/workspace-hooks.luau: menu = true,'
+)
+want=$(print -rl -- $KEPT | sort)
+
+if [[ $found != $want ]]; then
+    (( failures++ ))
+    print -r -- "FAIL right- and middle-click actions, unexpected:"
+    comm -23 <(print -r -- $found) <(print -r -- $want)
+    print -r -- "missing:"
+    comm -13 <(print -r -- $found) <(print -r -- $want)
+fi
+
+has() { # name file pattern, matched outside comments
+    grep -v -E '^[[:space:]]*--' $STYLE/$2 | grep -q -E -- $3 && return
+    (( failures++ ))
+    print -r -- "FAIL plain route for $1: no /$3/ in $2"
+}
+
+# mac.settings is "battery settings", from OmniWM's Default lib/battery.luau.
+has "Battery settings" lib/mullion/batteries-panel.luau 'onClick = mac\.settings'
+has "the outputs" lib/audio.luau 'select = "volume output "'
+has "Sound settings" lib/audio.luau 'actions\.row\("gearshape", "Sound Settings…", soundSettings\.output'
+has "the event" lib/calendar.luau 'open = "calendar open " \.\. event\.id'
+has "Wi-Fi Settings" lib/mullion/control-center.luau 'command = "wifi settings"'
+has "Bluetooth Settings" lib/mullion/control-center.luau 'command = "bluetooth settings"'
+has "Wi-Fi Settings, unavailable" lib/mullion/network-panels.luau 'footer\.row\(L, "Wi-Fi Settings…", "wifi settings"'
+has "Bluetooth Settings, unavailable" lib/mullion/network-panels.luau 'footer\.row\(L, "Bluetooth Settings…", "bluetooth settings"'
+has "Displays Settings" widgets/control-center/init.luau 'onClick = "brightness settings"'
+has "the OmniWM menu" widgets/omniwm/init.luau 'onClick = "shell menu"'
+has "mute" lib/audio.luau 'mute = "volume mute"'
+has "Play and Pause" lib/mullion/media-panel.luau 'hold\.toggle\(m, m\.toggle\)'
+has "the input source menu" widgets/controls/init.luau 'opens\(\{ key = "layout"'
+
+if (( failures )); then
+    print -r -- "$failures gestures test(s) failed"
+    exit 1
+fi
+print -r -- "gestures: ok"

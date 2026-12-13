@@ -77,17 +77,9 @@ local function addConnectivityAndInput(ctx: Context, items: { any }, size: numbe
 
     local layout = ctx.data.inputSource
     if layout and #layout.sources > 1 then
-        local nextSource = layout.sources[1]
-        for index, entry in layout.sources do
-            if entry.id == layout.id then
-                nextSource = layout.sources[index % #layout.sources + 1]
-                break
-            end
-        end
         -- Calm macOS keycap outline whatever the layout (HIG › Toolbars ›
         -- Actions: avoid heavy filled bezels at rest inside a glass capsule).
-        -- Left-click cycles to the next layout; right-click opens the Input
-        -- Source menu.
+        -- A click opens the Input Source menu.
         local chip = look.layoutChip
         local factor = size / chip.base
         local pillH = if vertical then math.round(chip.h * factor) else math.clamp(size - 6, 16, 20)
@@ -104,9 +96,7 @@ local function addConnectivityAndInput(ctx: Context, items: { any }, size: numbe
                 borderWidth = 1.1,
                 ui.text{ text = layout.short, size = fontSize, weight = "semibold", style = "rounded",
                     color = glass.IDLE_SYMBOL, maxWidth = pillW - 2 } },
-            menuOnRightClick({ key = "layout", w = if vertical then nil else pillW + 4,
-              onClick = "input-source select " .. nextSource.id,
-              help = string.format("%s (click for %s)", layout.name, nextSource.name) }, "layout"), ctx)
+            opens({ key = "layout", w = if vertical then nil else pillW + 4, help = layout.name }, "layout"), ctx)
     end
 end
 
@@ -215,7 +205,7 @@ end
 
 -- Volume: scroll changes it (briefly showing an in-place circular level HUD
 -- for ~1.2 s so continuous scroll steps read clearly without opening the
--- popover), middle click mutes or unmutes, click opens the sound panel. Keeps
+-- popover), click opens the sound panel, right-click the Sound menu. Keeps
 -- one stable container kind under key = "volume" so muting Bluetooth
 -- headphones never tears down the tile, wraps Bluetooth headphones in a closed
 -- watchOS battery ring on the vertical bar, and uses the layered vector
@@ -330,7 +320,7 @@ function render(ctx: Context)
     return look.pill(items, ctx)
 end
 
--- Right-clicking the keyboard layout pill opens a macOS 27 Input Source
+-- Clicking the keyboard layout keycap opens a macOS 27 Input Source
 -- menu (glass.menu) with solid keycap badges and a checkmark on the active
 -- layout.
 local function layoutMenu(ctx: Context): Element?

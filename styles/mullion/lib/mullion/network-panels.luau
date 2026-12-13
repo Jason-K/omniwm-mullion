@@ -64,7 +64,8 @@ function panels.bluetoothRows(L: any, ctx: Context, m: any, width: number, backA
         return { w = glass.panelOuter(width), gap = 10,
             title,
             glass.divider(ctx, width),
-            L.text{ text = "Unavailable", size = 13, color = "secondaryForeground" } }
+            L.text{ text = "Unavailable", size = 13, color = "secondaryForeground" },
+            footer.row(L, "Bluetooth Settings…", "bluetooth settings", width) }
     end
     local rows: { [any]: any } = { w = glass.panelOuter(width), gap = 10, title }
     local hasPrompt = false
@@ -118,7 +119,8 @@ function panels.wifiRows(L: any, ctx: Context, m: any, width: number, backAction
         return { w = glass.panelOuter(width), gap = 10,
             headerRow("Wi-Fi"),
             glass.divider(ctx, width),
-            L.text{ text = "Unavailable", size = 13, color = "secondaryForeground" } }
+            L.text{ text = "Unavailable", size = 13, color = "secondaryForeground" },
+            footer.row(L, "Wi-Fi Settings…", "wifi settings", width) }
     end
     local rows: { [any]: any } = { w = glass.panelOuter(width), gap = 10 }
     if m.wired then

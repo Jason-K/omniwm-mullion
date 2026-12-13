@@ -312,12 +312,11 @@ local function addMedia(ctx: Context, items, size: number)
             size = badgeSize / 2, dx = if playing.playing then 0.5 else 0, color = "foreground",
             pulse = look.bounce(if playing.playing then "play" else "pause") } }
     local artWithBadge = ui.stack(orb)
-    local toggle = hold.toggle(playing, playing.toggle)
     if not look.isVertical(ctx) then
         local titleSize = math.max(11, look.barTextSize(ctx) - 1)
         local row: { [any]: any } = { key = "media", h = size, gap = 6,
             radius = size / 2, hover = look.controlHover,
-            onClick = ui.popout, popout = true, onRightClick = toggle, help = playing.help,
+            onClick = ui.popout, popout = true, help = playing.help,
             artWithBadge }
         if playing.title ~= nil and playing.title ~= "" then
             row[#row + 1] = look.text{ text = playing.title, size = titleSize, weight = "medium",
@@ -330,7 +329,7 @@ local function addMedia(ctx: Context, items, size: number)
     end
     items[#items + 1] = ui.stack(look.presence(look.pressable({ key = "media", w = size, h = size,
         radius = size / 2, hover = look.controlHover,
-        onClick = ui.popout, popout = true, onRightClick = toggle, help = playing.help,
+        onClick = ui.popout, popout = true, help = playing.help,
         artWithBadge })))
 end
 

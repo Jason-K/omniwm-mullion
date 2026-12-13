@@ -27,9 +27,12 @@
 --   AirPods output row when it is clicked while in use, as in the Sound menu, once the
 --   mullion-airpods Flex commands load (lib/mullion/noise-control.luau);
 -- * scrolling counts steps with util.scrollSteps (lib/mullion/util.luau), so
---   a mouse wheel notch is one step however small macOS makes its delta.
+--   a mouse wheel notch is one step however small macOS makes its delta;
+-- * the panel ends with "Sound Settings…", as the macOS Sound menu does.
 
 local look = require("./look")
+local actions = require("./actions")
+local soundSettings = require("./mullion/sound-settings")
 local drag = require("./mullion/slider-drag")
 local noise = require("./mullion/noise-control")
 local util = require("./mullion/util")
@@ -278,6 +281,7 @@ function audio.content(ctx, requested: number?, m)
         end
         rows[#rows + 1] = ui.column(mixer)
     end
+    rows[#rows + 1] = actions.row("gearshape", "Sound Settings…", soundSettings.output :: any, width)
     return ui.column(rows)
 end
 

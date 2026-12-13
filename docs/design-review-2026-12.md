@@ -63,6 +63,16 @@ Two bugs were fixed first:
 - Pins cut: the widgets' "Always show" options are gone. OmniWM 0.9.5
   applies saved options to a bar-lane component (OmniWM #1483), so the
   helper's auto/always/never choice per tile is the one switch.
+- Gestures: every action has a plain-click route. The keyboard layout
+  keycap opens the Input Source menu on click; middle-click mute, right-click
+  Play/Pause, the Dark Mode tile's right-click to Appearance settings and the
+  workspace overflow cue's right-click jump are gone. The sound panel ends
+  with **Sound Settings…**, and an unavailable Wi-Fi or Bluetooth detail
+  still ends with its Settings row. Right-clicks that stay are shortcuts to
+  something a plain click also reaches (`tests/gestures.test.zsh`), except
+  OmniWM's own: the context menus on workspace and window tiles, the
+  notifications list while its option sends the click to Notification
+  Center, and menu bar apps' native menus.
 
 ## Removed so far
 
@@ -82,21 +92,24 @@ For the next release's notes: what a user upgrading from 0.2.0 loses.
   `control-center`, `omniwm`, `tray` and `power`, and **Always show
   Bluetooth** (`alwaysShowBluetooth`) in `controls`. Set the tile to
   **Always** in the helper's options instead.
+- Gestures: middle-click on the volume tile to mute, right-click on Now
+  Playing to play or pause, a click on the keyboard layout keycap to switch
+  to the next layout (it opens the Input Source menu now), right-click on
+  Control Center's Dark Mode tile for Appearance settings, and right-click
+  on a workspace overflow cue to jump to the nearest unread workspace.
 
-Remove these keys from `shell.luau`; OmniWM passes unknown widget keys
+Remove the option keys from `shell.luau`; OmniWM passes unknown widget keys
 through without an error, so stale ones do nothing.
 
 ## Next
 
-1. **One plain-click route for everything:** no action only a right- or
-   middle-click reaches.
-2. **Rings:** only battery, the meeting countdown and track progress keep
+1. **Rings:** only battery, the meeting countdown and track progress keep
    one, without numerals. CPU, temperature and disk alerts become chips;
    weather and the volume tile lose theirs.
-3. **Amber means "needs attention"**, not a mode such as Night Shift.
-4. **Readable and reachable:** the 10 pt floor, 20 pt overflow arrows and
+2. **Amber means "needs attention"**, not a mode such as Night Shift.
+3. **Readable and reachable:** the 10 pt floor, 20 pt overflow arrows and
    clock digits that swap in place.
-5. **Finish:** accessibility check, a shorter README, new Dark and Light
+4. **Finish:** accessibility check, a shorter README, new Dark and Light
    previews, one version bump.
 
 ## Open

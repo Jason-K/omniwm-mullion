@@ -292,7 +292,7 @@ end
 -- with the unread badge color and adds a crisp unread dot whenever an
 -- off-screen workspace on that side has an unread badge.
 local function overflowCue(ctx, m, horizontal: boolean, leading: boolean, count: number,
-    nearestUnread, unreadNames: { string }, edgeWorkspace, onStep)
+    nearestUnread, unreadNames: { string }, onStep)
     local cross = inner(m)
     local hasUnread = nearestUnread ~= nil
     local key = if leading then "ws-overflow-lead" else "ws-overflow-trail"
@@ -306,7 +306,7 @@ local function overflowCue(ctx, m, horizontal: boolean, leading: boolean, count:
     if #unreadNames > 0 then
         local listed = if #unreadNames <= 2 then table.concat(unreadNames, ", ")
             else string.format("%s, %s +%d", unreadNames[1], unreadNames[2], #unreadNames - 2)
-        help ..= " · Unread in " .. listed .. " (right-click to jump)"
+        help ..= " · Unread in " .. listed
     end
 
     local dotProps: { [any]: any } = {
@@ -322,7 +322,6 @@ local function overflowCue(ctx, m, horizontal: boolean, leading: boolean, count:
         dotProps.dx = math.min(9.5, math.round(cross * 0.26))
     end
 
-    local rightTarget = nearestUnread or edgeWorkspace
     local btnSpan = math.max(16, cross - 6)
     local btnProps: { [any]: any } = {
         key = key .. "-btn",
@@ -332,7 +331,6 @@ local function overflowCue(ctx, m, horizontal: boolean, leading: boolean, count:
         hover = glass.HOVER,
         help = help,
         onClick = onStep,
-        onRightClick = if rightTarget then ("switch-workspace " .. rightTarget.id) else nil,
         ui.symbol{
             key = key .. "-glyph",
             name = symbolName,
@@ -442,13 +440,13 @@ local function wrapSelection(ctx, cells, nodes, m, horizontal: boolean)
         if win.hiddenBefore > 0 then
             local count, nearestUnread, unreadNames = offscreenSummary(ctx, cells, win.first - 1, 1, -1)
             viewport[#viewport + 1] = overflowCue(ctx, m, horizontal, true, count, nearestUnread, unreadNames,
-                cells[1] and cells[1].workspace, function(nextCtx) stepViewport(nextCtx, -1) end)
+                function(nextCtx) stepViewport(nextCtx, -1) end)
         end
         viewport[#viewport + 1] = body
         if win.hiddenAfter > 0 then
             local count, nearestUnread, unreadNames = offscreenSummary(ctx, cells, win.last + 1, #cells, 1)
             viewport[#viewport + 1] = overflowCue(ctx, m, horizontal, false, count, nearestUnread, unreadNames,
-                cells[#cells] and cells[#cells].workspace, function(nextCtx) stepViewport(nextCtx, 1) end)
+                function(nextCtx) stepViewport(nextCtx, 1) end)
         end
         return panel({ animate = glass.SPRING, line(viewport) }, ctx, horizontal)
     end

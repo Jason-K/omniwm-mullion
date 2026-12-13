@@ -5,6 +5,7 @@
 -- Audio devices shared by the controls and AirPods pills.
 
 local audio = require("../audio")
+local soundSettings = require("./sound-settings")
 local power = require("./power")
 local scrollHud = require("./scroll-hud")
 
@@ -14,19 +15,14 @@ local devices = {}
 local VOLUME_STEP = 2
 
 -- Adds the volume button behaviour to a pill's props: scroll changes the
--- volume, middle click mutes or unmutes, click opens the sound panel.
+-- volume, click opens the sound panel (its mute button mutes).
 -- inPlace: the click opens the panel as the pill's own popout, next to the
 -- button (the widget's popout shows it when ctx.state.panel is "volume");
 -- otherwise "shell toggle volume" opens the volume widget's.
 -- hudKey: optional ctx.state key for transient scroll-HUD feedback (scroll-hud.luau).
 function devices.volumeControls(props: { [any]: any }, inPlace: boolean?, hudKey: string?): { [any]: any }
-    props.onClick = function(next, event)
-        if event.button == "middle" then
-            if inPlace then
-                next.state.panel = nil
-            end
-            omniwm.run("volume mute")
-        elseif inPlace then
+    props.onClick = function(next)
+        if inPlace then
             next.state.panel = "volume"
         else
             omniwm.run("shell toggle volume")
@@ -43,15 +39,8 @@ function devices.volumeControls(props: { [any]: any }, inPlace: boolean?, hudKey
 end
 
 -- Opens System Settings > Sound at its Output or Input tab.
-local SOUND_SETTINGS = "x-apple.systempreferences:com.apple.Sound-Settings.extension?"
-
-function devices.openSoundSettings()
-    omniwm.open(SOUND_SETTINGS .. "output")
-end
-
-function devices.openInputSettings()
-    omniwm.open(SOUND_SETTINGS .. "input")
-end
+devices.openSoundSettings = soundSettings.output
+devices.openInputSettings = soundSettings.input
 
 -- SF Symbols for headphone outputs, by output kind (lib/audio.luau's).
 devices.HEADPHONES = audio.HEADPHONES

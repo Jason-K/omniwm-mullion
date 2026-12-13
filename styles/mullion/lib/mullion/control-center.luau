@@ -424,7 +424,7 @@ local function togglesRow(L, ctx, outerW: number)
         return ui.row{ w = outerW, gap = GAP,
             circleToggle(L, {
                 size = PILL_H, active = isDark, symbol = "circle.lefthalf.filled",
-                onClick = "appearance toggle", onRightClick = "appearance settings",
+                onClick = "appearance toggle",
                 help = "Dark Mode", pulse = darkPulse,
             }),
             circleToggle(L, {
@@ -452,7 +452,7 @@ local function togglesRow(L, ctx, outerW: number)
             w = halfW, h = PILL_H, active = isDark, symbol = "circle.lefthalf.filled",
             title = "Dark Mode",
             subtitle = if isDark then "On" else "Off",
-            onClick = "appearance toggle", onRightClick = "appearance settings",
+            onClick = "appearance toggle",
             pulse = darkPulse,
         }),
         capsuleTile(L, {
