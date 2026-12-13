@@ -3,9 +3,9 @@
 -- Copyright (C) 2026 olujicz
 --
 -- Modified by olujicz: 2026-12-12.
--- OmniWM's Default notifications widget, unchanged; Mullion ships it only
--- to give it its own option (settings.luau): whether the bell stays on the
--- bar while the macOS menu bar shows it (lib/mullion/menubar.luau).
+-- OmniWM's Default notifications widget, unchanged. Mullion's
+-- lib/notification-style.luau shows the bell as the helper's Notifications
+-- tile choice says (lib/mullion/menubar.luau).
 
 local presentation = require("../lib/notification-style")
 local relativeTime = require("../lib/notification-time")

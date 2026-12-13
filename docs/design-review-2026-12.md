@@ -59,8 +59,10 @@ Two bugs were fixed first:
   options are gone, and the CPU, temperature, disk and memory alerts share
   one switch with fixed thresholds. The vertical bar's battery is a ring
   around its symbol with no numeral; the keyboard layout is always a grey
-  keycap; the camera always shows while in use. The "always show" options
-  stay: they are the only switch people can reach (see Open).
+  keycap; the camera always shows while in use.
+- Pins cut: the widgets' "Always show" options are gone. OmniWM 0.9.5
+  applies saved options to a bar-lane component (OmniWM #1483), so the
+  helper's auto/always/never choice per tile is the one switch.
 
 ## Removed so far
 
@@ -76,6 +78,10 @@ For the next release's notes: what a user upgrading from 0.2.0 loses.
 - `live`: the CPU, temperature and disk thresholds (`cpuAlert`,
   `temperatureAlert`, `diskAlert`) and `memoryAlert`, replaced by one
   **systemAlerts** switch with fixed thresholds.
+- **Always show on the bar** (`alwaysShow`) in `notifications`,
+  `control-center`, `omniwm`, `tray` and `power`, and **Always show
+  Bluetooth** (`alwaysShowBluetooth`) in `controls`. Set the tile to
+  **Always** in the helper's options instead.
 
 Remove these keys from `shell.luau`; OmniWM passes unknown widget keys
 through without an error, so stale ones do nothing.
@@ -95,11 +101,6 @@ through without an error, so stale ones do nothing.
 
 ## Open
 
-- **Two switches for one tile.** OmniWM 0.9.5 applies saved options to a
-  bar-lane component (OmniWM #1483), so the helper's auto/always/never per
-  tile now works from `shell.luau` and Settings. The widgets' "Always show"
-  options were the workaround and now repeat it. Fix: drop the pins and
-  keep the helper's choice as the one switch.
 - **Control Center can open on the last detail.** It resets to the
   Overview when its bar icon is pressed after the sheet has been gone for
   1.5 s or more (`controlCenter.reset`, `lib/mullion/control-center.luau`).

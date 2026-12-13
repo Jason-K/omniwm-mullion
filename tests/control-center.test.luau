@@ -94,9 +94,8 @@ do
     check("reset: never shown clears", fresh.state.overviewDetail, nil)
 end
 
--- No tab to start on: the widget's settings have no tab option.
-local settings = require("../styles/mullion/widgets/control-center/settings")
-check("no tab option", (settings.options :: any).tab, nil)
+-- No tab to start on, and no options: the widget ships no settings.luau.
+check("no settings file", (pcall(require, "../styles/mullion/widgets/control-center/settings")), false)
 
 local on = value("on", { enabled = true })
 local off = value("off", { enabled = false })

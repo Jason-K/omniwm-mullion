@@ -10,7 +10,7 @@
 -- dwindle, while Settings > Workspace Bar > Show Layout is on); the logo
 -- turns into a lock while Secure Input pauses Option shortcuts. Local change:
 -- no window-mode chip here, the live activity pill shows it.
--- Settings (settings.luau): alwaysShow, iconColor.
+-- Settings (settings.luau): iconColor.
 
 local layoutMark = require("../lib/layout-mark")
 local look = require("../lib/look")

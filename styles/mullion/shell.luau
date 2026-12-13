@@ -7,10 +7,9 @@ return {
     theme = "native",
     widgets = {
         workspaces = { occupiedBackground = true, showColumnGroups = false, compact = false },
-        -- The controls pill's settings (main keyboard layout, battery
-        -- percentage) are declared in widgets/controls/settings.luau, the
-        -- alerts' and meetings' in widgets/live/settings.luau, and edited in
-        -- Settings, like those of power, tray and the column map.
+        -- The alerts' and meetings' settings are declared in
+        -- widgets/live/settings.luau and edited in Settings, like those of
+        -- power, tray and the column map.
     },
     -- Every entry is its own widget: remove, add or reorder them in Settings >
     -- Styles & Widgets > Bar, or right-click one on the bar. Also there to
@@ -18,8 +17,7 @@ return {
     -- OmniWM's own widgets (Calendar, World Clock, Active Window…), all on
     -- the same glass tile (lib/look.luau). Tiles that repeat a menu bar item
     -- (OmniWM, tray, Wi-Fi, Bluetooth, Control Center, notifications, power)
-    -- show only while the menu bar doesn't, unless the widget's "Always
-    -- show" option is on; see "helper" below.
+    -- show as the helper's choice for each says; see "helper" below.
     leading = {
         -- OmniWM menu, with the layout mark while Show Layout is on.
         "omniwm",

@@ -15,10 +15,6 @@
 -- seconds counts as off, in case the helper died without saying so (it
 -- republishes once a minute). That age is judged when the tile draws, so a
 -- hidden tile whose own data stays still can wait for its next redraw.
---
--- A widget's own option can keep its tile on the bar whatever the menu bar
--- shows (PINNED): Settings lists a widget's options from its settings.luau,
--- not the helper's, so this is the switch people find.
 
 local vars = require("./vars")
 
@@ -55,23 +51,6 @@ local function concealed(ctx, key: string): boolean
     return false
 end
 
--- The widget option, in the drawing widget's settings.luau, that keeps the
--- tile for a key on the bar. The System capsule (controls) draws Bluetooth
--- beside other tiles, so its pin has its own name. Wi-Fi has none: the Live
--- Activity (widgets/live) skips its Wi-Fi alert while the capsule shows
--- Wi-Fi, and a widget reads only its own options, so both go by the helper's
--- choice alone, which every widget reads.
-local PINNED: { [string]: string } = table.freeze({
-    notifications = "alwaysShow", controlCenter = "alwaysShow", omniwm = "alwaysShow",
-    tray = "alwaysShow", power = "alwaysShow", bluetooth = "alwaysShowBluetooth",
-}) :: any
-
-local function pinned(ctx, key: string): boolean
-    local option = PINNED[key]
-    local data: any = ctx.data
-    return option ~= nil and type(data.settings) == "table" and data.settings[option] == true
-end
-
 local STALE = 150
 
 local function reading(ctx)
@@ -81,9 +60,6 @@ end
 
 -- Whether the tile for `key` (a helper option name) shows on this bar.
 function menubar.shows(ctx, key: string): boolean
-    if pinned(ctx, key) then
-        return true
-    end
     local menu = reading(ctx)
     if not menu or menu.off == true then
         return true
@@ -104,6 +80,5 @@ function menubar.shows(ctx, key: string): boolean
 end
 
 menubar.DEFAULTS = DEFAULTS
-menubar.PINNED = PINNED
 
 return table.freeze(menubar)

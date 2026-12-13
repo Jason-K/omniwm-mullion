@@ -173,38 +173,20 @@ check("malformed reading: shows", shows("{oops", "wifi"), true)
 check("concealed by Hidden Bar", shows(wifiShown, "wifi", { enabled = true, items = { { name = "Wi-Fi" } } }), true)
 check("Hidden Bar off", shows(wifiShown, "wifi", { enabled = false, items = { { name = "Wi-Fi" } } }), false)
 
--- A widget's own "Always show" option keeps its tile whatever the menu bar shows.
+-- The helper's choice is the only switch: a widget option can't keep a tile.
 do
-    local function pinned(reading, key: string, settings): boolean
+    local function withSettings(reading, key: string, settings): boolean
         local ctx = context({ ["mullion.menubar"] = reading })
         ctx.data.settings = settings
         return menubar.shows(ctx, key)
     end
     local bluetoothShown = value("bluetooth shown", { at = NOW, items = { wifi = true, bluetooth = true }, modes = {} })
-    check("pinned over menu bar", pinned(bluetoothShown, "bluetooth", { alwaysShowBluetooth = true }), true)
-    check("clock has no pin", pinned(modes, "clock", { alwaysShow = true }), false)
-    check("pin off: auto", pinned(bluetoothShown, "bluetooth", { alwaysShowBluetooth = false }), false)
-    check("other tile's pin ignored", pinned(bluetoothShown, "bluetooth", { alwaysShow = true }), false)
-    check("non-boolean pin ignored", pinned(bluetoothShown, "bluetooth", { alwaysShowBluetooth = "yes" }), false)
-    -- Wi-Fi has no widget pin, so the capsule and the Live Activity agree.
-    check("Wi-Fi has no pin", pinned(wifiShown, "wifi", { alwaysShowWifi = true }), false)
+    check("old Bluetooth pin ignored", withSettings(bluetoothShown, "bluetooth", { alwaysShowBluetooth = true }), false)
     local powerNever = value("power never", { at = NOW, items = {}, modes = { power = "never" } })
-    check("pinned power over never", pinned(powerNever, "power", { alwaysShow = true }), true)
-end
-
--- Each pin option is declared in the widget that draws the tile.
-do
-    local owners = {
-        notifications = "notifications", controlCenter = "control-center", omniwm = "omniwm",
-        tray = "tray", power = "power", bluetooth = "controls",
-    }
-    for key, option in menubar.PINNED do
-        local owner = owners[key]
-        local ok, settings = pcall(require, "../styles/mullion/widgets/" .. (owner or "?") .. "/settings")
-        local declared = ok and settings.options[option]
-        check("pin declared for " .. key, declared and declared.type, "boolean")
-        check("pin off by default for " .. key, declared and declared.default, false)
-    end
+    check("old power pin ignored", withSettings(powerNever, "power", { alwaysShow = true }), false)
+    local ccAlways = value("cc always", { at = NOW, items = { controlCenter = true }, modes = { controlCenter = "always" } })
+    check("helper's always shows", withSettings(ccAlways, "controlCenter", {}), true)
+    check("no pins exported", (menubar :: any).PINNED, nil)
 end
 
 -- The Live Activity's Wi-Fi alert skips itself while the System capsule

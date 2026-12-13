@@ -4,17 +4,10 @@
 -- Copyright (C) 2026 olujicz
 --
 -- Modified by olujicz: 2026-12-12.
--- OmniWM's notifications options, plus one: alwaysShow keeps the tile on the bar
--- even while the macOS menu bar shows its item; off, it shows only while
--- the menu bar doesn't (lib/mullion/menubar.luau).
+-- OmniWM's notifications options, unchanged.
 
 return {
     options = {
-        alwaysShow = {
-            type = "boolean",
-            title = "Always show on the bar",
-            default = false,
-        },
         native = {
             type = "boolean",
             title = "Click opens Notification Center",

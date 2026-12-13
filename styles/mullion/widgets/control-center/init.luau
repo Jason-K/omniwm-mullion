@@ -7,8 +7,8 @@
 -- macOS: the Overview, from which Sound, Now Playing, Displays, Wi-Fi and
 -- Bluetooth open in place with a Back button (ctx.state.overviewDetail,
 -- lib/mullion/control-center.luau). Displays lists every display's
--- brightness. Its own option (settings.luau): whether the tile stays on the
--- bar while the macOS menu bar shows it (lib/mullion/menubar.luau).
+-- brightness. The helper's Control Center tile choice decides whether it
+-- shows (lib/mullion/menubar.luau).
 
 local look = require("../lib/look")
 local audio = require("../lib/audio")

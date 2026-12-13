@@ -211,7 +211,7 @@ end
 
 local function addLiveStatus(ctx: Context, items, size: number, glyph: number)
     -- Skip the Wi-Fi outage alert when the System capsule already shows Wi-Fi.
-    -- Wi-Fi has no widget pin, only the helper's choice, which both read.
+    -- Both go by the helper's Wi-Fi tile choice.
     if setting(ctx, "wifiAlert", true) and not menubar.shows(ctx, "wifi") then
         local power = ctx.select("wifi", "power")
         if power ~= nil and (not power or not ctx.select("wifi", "connected")) then
