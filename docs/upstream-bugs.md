@@ -60,5 +60,5 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
 - **What happens:** the paused app stays `playing = true`. At 100% volume it should drop out of the mixer, and Mullion would dim its icon and name; it stays listed at full strength instead.
 - **Expected:** `playing` turns false while the app is paused.
 - **Likely cause:** `AppAudioProcess.all()` (`AppVolumeMixer.swift`) reads `playing` from `kAudioProcessPropertyIsRunningOutput`. Players that keep their audio output open while paused stay "running". Now Playing already knows the app is paused (`ctx.data.media.playing`), so OmniWM could take that for the app whose bundle matches `media.bundle`.
-- **Workaround:** none in Mullion yet. The Sound panel could read `ctx.data.media` for that one app itself.
-- **Effect on Mullion:** a paused app's row in the Sound panel neither leaves the list nor dims.
+- **Workaround:** `audio.model` (`lib/audio.luau`) treats the app Now Playing reports as paused (`media.bundle`) as not playing. Other paused apps, which Now Playing does not show, still count as playing.
+- **Effect on Mullion:** without the workaround, a paused app's row in the Sound panel neither leaves the list nor dims.

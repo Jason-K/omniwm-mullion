@@ -31,6 +31,8 @@
 --   crossfades to a live percentage while the app's slider is dragged;
 -- * scrolling counts steps with util.scrollSteps (lib/mullion/util.luau), so
 --   a mouse wheel notch is one step however small macOS makes its delta;
+-- * an app Now Playing reports as paused is not playing, though its audio
+--   output is still open (docs/upstream-bugs.md);
 -- * the panel ends with "Sound Settings…", as the macOS Sound menu does.
 
 local look = require("./look")
@@ -138,10 +140,18 @@ function audio.model(ctx)
     local apps = ctx.data.audioApps
     m.permission = if apps and apps.access == "denied" then "volume permission" else nil
     m.apps = {}
-    for _, entry in if apps then apps.apps else {} do
-        if entry.playing or entry.muted or entry.volume < 100 then
+    local list = if apps then apps.apps else {}
+    -- Local change: OmniWM counts an app as playing while its audio output
+    -- is open, which some players keep open while paused
+    -- (docs/upstream-bugs.md). Now Playing knows better for its own app.
+    -- Media changes only on play, pause or a new track, so this is cheap.
+    local media = if #list > 0 then ctx.data.media else nil
+    local pausedApp = if media and media.playing == false then media.bundle else nil
+    for _, entry in list do
+        local playing = entry.playing and entry.id ~= pausedApp
+        if playing or entry.muted or entry.volume < 100 then
             local id = entry.id
-            m.apps[#m.apps + 1] = { id = id, name = entry.name, playing = entry.playing, muted = entry.muted,
+            m.apps[#m.apps + 1] = { id = id, name = entry.name, playing = playing, muted = entry.muted,
                 level = entry.volume / 100, percent = ctx.format.percent(math.round(entry.volume) / 100),
                 symbol = if entry.muted then "speaker.slash.fill" else "speaker.wave.2.fill",
                 mute = "volume app " .. id .. " mute", command = "volume app " .. id }
