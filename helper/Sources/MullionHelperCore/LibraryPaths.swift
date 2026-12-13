@@ -1,17 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 olujicz
 
-/// What lstat says about one path: owner, group and st_mode.
+/// What lstat says about one path: owner, group and st_mode, and who its
+/// access control list (ACL) lets change it besides.
 public struct FileStat: Equatable, Sendable {
   public var owner: UInt32
   public var group: UInt32
   public var mode: UInt16
+  /// Each ACL entry that allows writing, deleting, or changing the
+  /// path's attributes, owner or permissions.
+  public var aclWriters: [ACLWriter]
 
-  public init(owner: UInt32, group: UInt32, mode: UInt16) {
+  public init(owner: UInt32, group: UInt32, mode: UInt16, aclWriters: [ACLWriter] = []) {
     self.owner = owner
     self.group = group
     self.mode = mode
+    self.aclWriters = aclWriters
   }
+}
+
+/// Whom an ACL entry grants a change to.
+public enum ACLWriter: Equatable, Sendable {
+  case user(UInt32)
+  case group(UInt32)
+  /// An entry that could not be read, or whose qualifier is neither.
+  case unknown
 }
 
 /// Where to look for libimobiledevice-1.0.dylib and libplist-2.0.dylib, and
@@ -35,22 +48,39 @@ public enum LibraryPaths {
 
   /// Whether a library file, by its stat (owner and st_mode; the group
   /// does not matter), may be loaded by a process whose user is `user`: a
-  /// regular file that root or the user owns and that neither the group
-  /// nor others can write.
+  /// regular file that root or the user owns, that neither the group nor
+  /// others can write, and whose ACL lets no one else change it.
   public static func isTrusted(_ file: FileStat, user: UInt32) -> Bool {
     file.mode & typeMask == regularFile
       && file.mode & (groupWrite | otherWrite) == 0
       && (file.owner == 0 || file.owner == user)
+      && file.aclWriters.allSatisfy { isTrustedWriter($0, user: user, groups: []) }
+  }
+
+  /// Whether an ACL entry's grantee may change the path: root, the user,
+  /// or one of `groups` (for a folder, wheel and admin, as its mode bits).
+  private static func isTrustedWriter(_ writer: ACLWriter, user: UInt32, groups: Set<UInt32>)
+    -> Bool
+  {
+    switch writer {
+    case .user(let id): id == 0 || id == user
+    case .group(let id): groups.contains(id)
+    case .unknown: false
+    }
   }
 
   /// Whether a folder on a library's path may be trusted: a directory
-  /// that root or the user owns, not writable by others, and writable by
-  /// its group only when that group is wheel or admin.
+  /// that root or the user owns, not writable by others, writable by its
+  /// group only when that group is wheel or admin, and whose ACL lets no
+  /// one else change it.
   public static func isTrustedDirectory(_ folder: FileStat, user: UInt32) -> Bool {
     folder.mode & typeMask == directory
       && folder.mode & otherWrite == 0
       && (folder.mode & groupWrite == 0 || rootEquivalentGroups.contains(folder.group))
       && (folder.owner == 0 || folder.owner == user)
+      && folder.aclWriters.allSatisfy {
+        isTrustedWriter($0, user: user, groups: rootEquivalentGroups)
+      }
   }
 
   /// The folders above an absolute path, nearest first, ending with "/".
@@ -160,11 +190,14 @@ public enum LibraryPaths {
   }
 
   /// Whether a loaded image (as dyld names it) is part of the system:
-  /// under /usr/lib or /System, which System Integrity Protection guards.
-  /// Their files may live only in the shared cache, so they are not
-  /// looked up; every other image is.
+  /// under /usr/lib or /System, on the sealed system volume. Their files
+  /// may live only in the shared cache, so they are not looked up; every
+  /// other image is. /System/Volumes holds the writable volumes (Data
+  /// among them), so an image there is looked up like any other.
   public static func isSystemImage(_ name: String) -> Bool {
-    guard name.hasPrefix("/usr/lib/") || name.hasPrefix("/System/") else { return false }
+    guard name.hasPrefix("/usr/lib/") || name.hasPrefix("/System/"),
+      !name.hasPrefix("/System/Volumes/")
+    else { return false }
     return !name.split(separator: "/").contains(where: { $0 == "." || $0 == ".." })
   }
 }

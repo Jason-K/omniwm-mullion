@@ -190,4 +190,23 @@ private let linked: [String: FileStat] = homebrew.merging([
   #expect(!LibraryPaths.isSystemImage("/usr/libexec/x"))
   #expect(!LibraryPaths.isSystemImage("/usr/lib/../../opt/homebrew/lib/x.dylib"))
   #expect(!LibraryPaths.isSystemImage("/opt/homebrew/lib/libimobiledevice-1.0.dylib"))
+  #expect(!LibraryPaths.isSystemImage("/System/Volumes/Data/opt/homebrew/lib/libplist-2.0.dylib"))
+  #expect(!LibraryPaths.isSystemImage("/System/Volumes/Preboot/x.dylib"))
+}
+
+@Test func refusesACLWriters() {
+  let file = { (writers: [ACLWriter]) in
+    FileStat(owner: 0, group: 0, mode: 0o100644, aclWriters: writers)
+  }
+  #expect(LibraryPaths.isTrusted(file([.user(0), .user(501)]), user: 501))
+  #expect(!LibraryPaths.isTrusted(file([.user(502)]), user: 501))
+  #expect(!LibraryPaths.isTrusted(file([.group(80)]), user: 501))
+  #expect(!LibraryPaths.isTrusted(file([.unknown]), user: 501))
+  let folder = { (writers: [ACLWriter]) in
+    FileStat(owner: 0, group: 80, mode: 0o040775, aclWriters: writers)
+  }
+  #expect(LibraryPaths.isTrustedDirectory(folder([.group(80), .user(501)]), user: 501))
+  #expect(!LibraryPaths.isTrustedDirectory(folder([.group(20)]), user: 501))
+  #expect(!LibraryPaths.isTrustedDirectory(folder([.user(502)]), user: 501))
+  #expect(!LibraryPaths.isTrustedDirectory(folder([.unknown]), user: 501))
 }
