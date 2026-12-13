@@ -64,7 +64,7 @@ local function addConnectivityAndInput(ctx: Context, items: { any }, size: numbe
         local state = wifi.state(ctx)
         if state then
             items[#items + 1] = slot(size, look.wifiIcon(ctx, state),
-                opens({ key = "wifi", help = state.help }, "wifi", "wifi settings"), ctx)
+                opens({ key = "wifi", help = state.help }, "wifi"), ctx)
         end
     end
 
@@ -72,7 +72,7 @@ local function addConnectivityAndInput(ctx: Context, items: { any }, size: numbe
         local state = bluetooth.state(ctx)
         if state then
             items[#items + 1] = slot(size, look.bluetoothIcon(ctx, state),
-                opens({ key = "bluetooth", help = state.help }, "bluetooth", "bluetooth settings"), ctx)
+                opens({ key = "bluetooth", help = state.help }, "bluetooth"), ctx)
         end
     end
 
