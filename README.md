@@ -22,6 +22,7 @@ Setup for each: [docs/optional-dependencies.md](docs/optional-dependencies.md).
 
 ## Documentation
 
+- [Changelog](CHANGELOG.md)
 - [Optional dependencies](docs/optional-dependencies.md)
 - [Options](docs/options.md)
 - [Batteries](docs/batteries.md)
@@ -77,11 +78,11 @@ Both only carry forward an approval you already gave from this install folder: t
 
 `version` in `styles/mullion/style.luau` follows [semantic versioning](https://semver.org); raising it offers gallery users an update. Pushing to `main` does not need a new version: changes collect there and go out together, only once they are worth an update:
 
-- **Minor** (0.2.0): a batch of new features or visible changes.
+- **Minor** (0.3.0): a batch of new features or visible changes. Before 1.0.0 a minor may also remove settings or widgets; the changelog lists what went.
 - **Patch** (0.1.1): only a fix that cannot wait for the next batch.
-- **Major** (1.0.0): once settings or widget names change in a way that breaks an existing setup.
+- **Major** (1.0.0 and later): from 1.0.0 on, any change that breaks an existing setup.
 
-Tag each release `v<version>` on the commit that raises it.
+Tag each release `v<version>` on the commit that raises it, and add its notes to [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 

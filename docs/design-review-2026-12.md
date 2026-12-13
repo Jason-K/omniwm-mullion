@@ -125,7 +125,7 @@ Two bugs were fixed first:
 
 ## Removed so far
 
-For the next release's notes: what a user upgrading from 0.2.0 loses.
+What a user upgrading from 0.2.0 loses; released in 0.3.0 (`CHANGELOG.md`).
 
 - The `brightness` widget (brightness is in Control Center's Displays).
 - Control Center's Calendar, Weather and System tabs and its initial-tab
@@ -158,7 +158,7 @@ through without an error, so stale ones do nothing.
 
 ## Next
 
-1. **Finish:** one version bump.
+1. **Finish:** list 0.3.0 in Community.
 
 ## Open
 
