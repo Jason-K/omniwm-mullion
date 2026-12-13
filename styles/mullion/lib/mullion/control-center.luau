@@ -40,6 +40,40 @@ function controlCenter.detail(state): string?
     return nil
 end
 
+-- Control Center opens on the Overview, not on the detail it was closed on
+-- (OmniWM keeps the widget's state). OmniWM tells a widget neither that its
+-- popover is open nor that it closed, and the bar button's click must stay
+-- ui.popout (OmniWM opens the popover only for that exact value). So while
+-- the sheet shows it renders at least every ALIVE seconds (keepAlive), and
+-- a press on the bar button resets the detail only when the sheet has not
+-- rendered for longer than that: the popover is closed and this press
+-- opens it. A press that closes it leaves the detail alone, so the sheet
+-- does not flash back to the Overview on its way out.
+local ALIVE = 1
+local function keepAlive(ctx)
+    local state = ctx.state
+    state.ccAliveAt = os.clock()
+    if state.ccBeat == nil and omniwm ~= nil and omniwm.after ~= nil then
+        state.ccBeat = omniwm.after(ALIVE, function()
+            state.ccBeat = nil
+            state.ccBeatAt = os.clock()
+        end)
+    end
+end
+
+function controlCenter.reset(owner, event, now: number?)
+    if event.phase ~= "down" then
+        return
+    end
+    local state = owner.state
+    local alive = state.ccAliveAt
+    if type(alive) == "number" and (now or os.clock()) - alive <= ALIVE * 1.5 then
+        return -- the popover is open: this press closes it
+    end
+    state.overviewDetail = nil
+    state.ccTitleHover = nil
+end
+
 local function opener(detail: string)
     return function(next)
         next.state.overviewDetail = detail
@@ -465,58 +499,76 @@ end
 -- title that opens `detail`, 4 pt and the 24 pt slider row, held fixed for
 -- overviewHeight.
 local SLIDER_PILL_H = 12 + TITLE_H + 4 + controls.SLIDER_H + 12
-local function sliderPill(L, ctx, outerW: number, title: string, detail: string, row, onScroll)
+local function sliderPill(L, ctx, outerW: number, title: string, detail: string, row)
     return ui.column(floatingModule({
         w = outerW, h = SLIDER_PILL_H, radius = 24, pad = 12, gap = 4, center = false,
-        onScroll = onScroll,
         openingTitle(L, ctx, title, outerW - 24, detail),
         row,
     }))
 end
 
--- The main display's brightness, when it can be set. Leading and trailing
--- slots match soundPill's mute button (22 pt) and trailing value slot (28 pt)
--- so the Display and Sound slider tracks line up vertically.
+-- A slider pill's row when there is nothing to set: the title still opens
+-- the detail (output devices, Night Shift, Displays Settings).
+local function unavailableRow(L, inner: number)
+    return ui.row{ w = inner, h = controls.SLIDER_H,
+        L.text{ text = "Unavailable", size = 13, color = "secondaryForeground", maxWidth = inner } }
+end
+
+-- The main display's brightness, or "Unavailable" when none can be set.
+-- Leading and trailing slots match soundPill's mute button (22 pt) and
+-- trailing value slot (28 pt) so the Display and Sound slider tracks line
+-- up vertically.
 local function displayPill(L, ctx, outerW: number)
+    local inner = outerW - 24
     local disp = primaryDisplay(ctx)
     if not disp then
-        return nil
+        return sliderPill(L, ctx, outerW, "Display", "displays", unavailableRow(L, inner))
     end
-    local inner = outerW - 24
     local level = drag.level(ctx.state, "ccBrightnessDrag", math.clamp(disp.value / 100, 0, 1))
     local dragging = drag.active(ctx.state, "ccBrightnessDrag")
-    -- Scrolling over the pill steps the brightness by 5%, as the bar's
+    -- Per display, so a step never builds on another display's level.
+    local hudKey = "ccBrightnessHud-" .. disp.id
+    -- Scrolling over the slider row steps the brightness by 5%, as the bar's
     -- brightness tile did; a step within a second builds on the last one,
-    -- which OmniWM may not have reported yet (scroll-hud.luau).
+    -- which OmniWM may not have reported yet (scroll-hud.luau). It starts
+    -- from what the slider shows, so a drag in between is not undone.
     local function scroll(owner, event)
-        local steps = util.scrollSteps(owner, "ccBrightnessScroll", event, SCROLL_POINTS)
+        local steps = util.scrollSteps(owner, "ccBrightnessScroll-" .. disp.id, event, SCROLL_POINTS)
         if steps ~= 0 then
-            local value = scrollHud.step(owner.state, "ccBrightnessHud", math.round(disp.value),
+            local shown = drag.level(owner.state, "ccBrightnessDrag", math.clamp(disp.value / 100, 0, 1))
+            local value = scrollHud.step(owner.state, hudKey, math.round(shown * 100),
                 steps * BRIGHTNESS_STEP, nil, BRIGHTNESS_HOLD)
             omniwm.run(string.format("%s set %d", disp.command, value))
         end
     end
-    return sliderPill(L, ctx, outerW, "Display", "displays", ui.row{ w = inner, gap = 8,
+    local state = ctx.state
+    local setPercent = drag.setPercent(disp.command)
+    -- A drag ends any scroll run, so the next scroll starts from the drag.
+    local function apply(value: number)
+        state[hudKey .. "Target"] = nil
+        setPercent(value)
+    end
+    return sliderPill(L, ctx, outerW, "Display", "displays", ui.row{ w = inner, gap = 8, onScroll = scroll,
         ui.stack{ w = 22, h = 22, L.glyph{ name = "sun.min", size = 14, color = "secondaryForeground" } },
         controls.slider(ctx, {
             key = "cc-display-brightness-" .. disp.id, w = inner - 66, h = controls.SLIDER_H,
             color = "accent",
             value = level,
             dragging = dragging,
-            onChange = drag.handler("ccBrightnessDrag", drag.setPercent(disp.command)),
+            onChange = drag.handler("ccBrightnessDrag", apply),
         }),
         controls.trailingValue(L, ctx, { key = "cc-display", symbol = "sun.max", size = 16,
-            level = level, dragging = dragging }) }, scroll)
+            level = level, dragging = dragging }) })
 end
 
--- The output volume, with a mute button.
+-- The output volume, with a mute button, or "Unavailable".
 local function soundPill(L, ctx, outerW: number)
     local vol = ctx.data.volume
+    local inner = outerW - 24
     if vol == nil then
-        return nil
+        return sliderPill(L, ctx, outerW, "Sound", "sound", unavailableRow(L, inner))
     end
     local muted = ctx.data.muted == true
-    local inner = outerW - 24
     return sliderPill(L, ctx, outerW, "Sound", "sound", controls.volumeRow(L, ctx, { key = "cc-sound",
         w = inner, sliderW = inner - 66, muteH = 22, muted = muted, mute = "volume mute",
         level = math.clamp(vol / 100, 0, 1) }))
@@ -524,43 +576,30 @@ end
 
 -- The Overview's modules, top to bottom: Now Playing is the music widget's
 -- own (media-panel.luau), without lyrics, between hairlines, under a title
--- that opens it with lyrics.
+-- that opens it with lyrics; then the toggles and the Display and Sound
+-- pills, whose titles open their details.
 local function overviewModules(L, ctx, outerW: number, nowPlaying)
-    local items = { heroRow(L, ctx, outerW), glass.divider(ctx, outerW) }
-    if nowPlaying then
-        items[#items + 1] = openingTitle(L, ctx, "Now Playing", outerW, "media")
-    end
-    for _, row in media.rows(L, ctx, nowPlaying, outerW, { lyrics = false }) do
+    local items = { heroRow(L, ctx, outerW), glass.divider(ctx, outerW),
+        openingTitle(L, ctx, "Now Playing", outerW, "media") }
+    for _, row in ipairs(media.rows(L, ctx, nowPlaying, outerW, { lyrics = false, title = false })) do
         items[#items + 1] = row
     end
     items[#items + 1] = glass.divider(ctx, outerW)
     items[#items + 1] = togglesRow(L, ctx, outerW)
-    local display = displayPill(L, ctx, outerW)
-    if display then
-        items[#items + 1] = display
-    end
-    local sound = soundPill(L, ctx, outerW)
-    if sound then
-        items[#items + 1] = sound
-    end
+    items[#items + 1] = displayPill(L, ctx, outerW)
+    items[#items + 1] = soundPill(L, ctx, outerW)
     return items
 end
 
 -- The Overview's height with music playing, which every detail keeps
 -- (controlCenter.panel), so the popover, centred on its bar button, does not
 -- move when a detail opens. It changes only with the Mac: a battery puts
--- the toggles on one row; the Display and Sound pills show when they can.
+-- the toggles on one row.
 local function overviewHeight(ctx): number
     local hairline = glass.hairlineFor(ctx)
     local toggles = if ctx.data.battery ~= nil then PILL_H else PILL_H * 2 + GAP
-    local height = PILL_H + 2 * GAP + hairline + TITLE_H + GAP + media.ART + 2 * GAP + hairline + GAP + toggles
-    if primaryDisplay(ctx) then
-        height += GAP + SLIDER_PILL_H
-    end
-    if ctx.data.volume ~= nil then
-        height += GAP + SLIDER_PILL_H
-    end
-    return height
+    return PILL_H + 2 * GAP + hairline + TITLE_H + GAP + media.ART + 2 * GAP + hairline + GAP + toggles
+        + 2 * (GAP + SLIDER_PILL_H)
 end
 
 -- Native macOS 27 Golden Gate Control Center: one smoky Liquid Glass sheet
@@ -572,6 +611,7 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
     local outerW: number = props.w or 308
     local innerW = outerW - 2 * glass.PANEL_PAD
     local detail: string? = props.detail
+    keepAlive(ctx)
     local bodyH = overviewHeight(ctx)
     local function sheet(rows)
         local body: { [any]: any } = { key = "cc-body-" .. (detail or "overview"), w = innerW, h = bodyH,
@@ -595,7 +635,7 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
     local header = networkPanels.backHeader(L, "cc-" .. detail .. "-back", back, DETAILS[detail], innerW)
     if detail == "media" then
         local rows = { header }
-        for _, row in ipairs(media.rows(L, ctx, props.media, innerW)) do
+        for _, row in ipairs(media.rows(L, ctx, props.media, innerW, { title = false })) do
             rows[#rows + 1] = row
         end
         return sheet(rows)

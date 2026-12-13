@@ -306,8 +306,10 @@ end
 --
 -- These are its rows, `contentW` wide, for a look.panel: the music widget's
 -- popover and Control Center's Overview and Media tab share them, so all
--- three look the same. opts.lyrics = false leaves out the lyrics.
-function media.rows(L, ctx, fresh, contentW: number, opts: { lyrics: boolean? }?)
+-- three look the same. opts.lyrics = false leaves out the lyrics, and
+-- opts.title = false the "Media" title over "Nothing is playing" (Control
+-- Center has its own).
+function media.rows(L, ctx, fresh, contentW: number, opts: { lyrics: boolean?, title: boolean? }?)
     local state = ctx.state
     -- Held the same way as the bar's Live Activity tile.
     local m = hold.media(ctx, "panelHold", fresh)
@@ -315,10 +317,14 @@ function media.rows(L, ctx, fresh, contentW: number, opts: { lyrics: boolean? }?
         state.panelHasLyrics = nil
         state.panelTrack = nil
         state.panelTrackAt = nil
+        local idle = L.text{ text = "Nothing is playing", size = 13, color = "secondaryForeground" }
+        if opts and opts.title == false then
+            return { w = glass.panelOuter(contentW), gap = 10, idle }
+        end
         return { w = glass.panelOuter(contentW), gap = 10,
             L.panelTitle("Media", contentW),
             glass.divider(ctx, contentW),
-            L.text{ text = "Nothing is playing", size = 13, color = "secondaryForeground" } }
+            idle }
     end
     m.playSymbol = if m.playing then "pause.fill" else "play.fill"
 

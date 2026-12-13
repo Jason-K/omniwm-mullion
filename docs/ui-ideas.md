@@ -128,7 +128,7 @@ Review of all UI-ideas commits merged to `main` (`1bb35a5`..`6984a2b`).
 - [x] **Smooth Weather range bar gradient** (`styles/mullion/lib/mullion/weather-panel.luau`)
   - Increased `RANGE_SLICES` from `5` to `12` for a smooth Apple Weather spectrum gradient.
 - [x] **Control Center `overviewDetail` persistence** (`styles/mullion/lib/mullion/control-center.luau`)
-  - Kept consistent with OmniWM's own `ctx.state.tab` persistence (clicking the Overview tab or the `<` Back button clears `overviewDetail`).
+  - Control Center has no tabs now (December 2026 review): the bar button's click and Back (the button or the header) clear `overviewDetail`, so it always opens on the Overview.
 
 ### Live Screenshot Verification Audit (2026-12-12)
 

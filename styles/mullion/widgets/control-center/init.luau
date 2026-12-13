@@ -13,9 +13,6 @@
 local look = require("../lib/look")
 local audio = require("../lib/audio")
 local media = require("../lib/media")
-local wifi = require("../lib/wifi")
-local bluetooth = require("../lib/bluetooth")
-local battery = require("../lib/battery")
 local controlCenter = require("../lib/mullion/control-center")
 
 local CONTENT = look.panelWidth("control-center")
@@ -92,63 +89,6 @@ local function displays(ctx)
                 look.glyph{ name = "chevron.right", w = 10, h = 10, color = "secondaryForeground" } } } }
 end
 
-local function connection(name: string, text: string, glyph, command: string)
-    local width = (CONTENT - 12) / 2
-    return look.group{ w = width, gap = 6, hover = look.hover, onClick = command,
-        ui.row{ gap = 6,
-            glyph,
-            look.text{ text = name, size = 13, weight = "semibold" } },
-        look.text{ text = text, size = 11, color = "secondaryForeground", maxWidth = width - 24 } }
-end
-
-local function overview(ctx)
-    local network = wifi.model(ctx)
-    local radio = bluetooth.state(ctx)
-    local wired = network ~= nil and network.wired
-    local wireless = if not network then "Unavailable"
-        elseif wired then "Connected"
-        else network.power and network.ssid or network.connectionStatus
-    local devices = if not radio then "Unavailable"
-        elseif not radio.granted then "Allow Access"
-        elseif not radio.power then "Off"
-        elseif radio.connected > 0 then tostring(radio.connected) .. " · " .. "Connected"
-        else "On"
-    local rows = { w = CONTENT, gap = 12, center = false,
-        ui.row{ gap = 12,
-            connection(if wired then "Ethernet" else "Wi-Fi", wireless,
-                look.glyph{ name = if wired then "network" elseif network and network.power then "wifi" else "wifi.slash",
-                    w = 16, h = 16,
-                    color = if wired or network and network.connected then "accent" else "secondaryForeground" },
-                wifi.settings),
-            connection("Bluetooth", devices,
-                bluetooth.rune(16, if radio and radio.power then "accent" else "secondaryForeground"),
-                if radio and not radio.granted then "bluetooth authorize" else "bluetooth settings") },
-        audio.level(ctx, CONTENT),
-        media.content(ctx, true, CONTENT) }
-    local dark = ctx.data.appearance == "dark"
-    rows[#rows + 1] = ui.row{ w = CONTENT, gap = 6,
-        look.group{ w = CONTENT - 42, hover = look.hover, onClick = "appearance toggle",
-            ui.row{ w = INNER - 42, gap = 8,
-                look.glyph{ name = if dark then "moon.fill" else "sun.max.fill", w = 22, h = 16,
-                    color = if dark then "accent" else "secondaryForeground" },
-                look.text{ text = "Dark Mode", size = 13, grow = 1 },
-                look.text{ text = if dark then "On" else "Off", size = 13,
-                    color = "secondaryForeground" } } },
-        look.button("chevron.right", "appearance settings",
-            { w = 36, h = 36, help = "Appearance Settings…" }) }
-    local charge = battery.model(ctx)
-    if charge then
-        rows[#rows + 1] = card{ hover = look.hover, onClick = charge.settings,
-            ui.row{ w = INNER, gap = 8,
-                look.glyph{ name = charge.symbol, w = 22, h = 16 },
-                look.text{ text = "Battery", size = 13, grow = 1 },
-                look.text{ text = charge.percent, size = 13 },
-                look.glyph{ name = "chevron.right", w = 10, h = 10, color = "secondaryForeground" } },
-            look.text{ text = charge.status, size = 11, color = "secondaryForeground" } }
-    end
-    return ui.column(rows)
-end
-
 -- The body under the heading: Overview, or the detail opened from it.
 -- Wi-Fi, Bluetooth and Now Playing are drawn by the glass sheet itself
 -- (lib/mullion/control-center.luau) from its own models.
@@ -161,7 +101,7 @@ local DETAILS = {
 
 function render(ctx: Context)
     local state = { symbol = "switch.2" }
-    local behaviour = { onClick = ui.popout, help = "Control Center" }
+    local behaviour = { onClick = ui.popout, onPress = controlCenter.reset, help = "Control Center" }
     local button = look.controlCenterBar and look.controlCenterBar(ctx, state)
     if not button then
         local props = table.clone(behaviour)
@@ -176,7 +116,9 @@ end
 
 function popout(ctx: Context)
     local detail = controlCenter.detail(ctx.state)
-    local body = if detail and DETAILS[detail] then DETAILS[detail](ctx) else overview(ctx)
+    -- Only Sound and Displays draw a body here; the glass sheet draws the
+    -- Overview and the other details from its own models.
+    local body = if detail and DETAILS[detail] then DETAILS[detail](ctx) else ui.box{ w = 0, h = 0 }
     local props = { w = CONTENT + 28, look.heading("Control Center"), body }
     -- The detail open, if any, for Control Center's sheet (look.controlCenterPanel).
     props.detail = detail

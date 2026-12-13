@@ -50,6 +50,11 @@ Two bugs were fixed first:
   the text.
 - `cc462fb`: a detail's whole header goes back, title included, not just
   the 22 pt Back button.
+- Review fixes: Sound and Display always show, with "Unavailable" when
+  there is nothing to set, so their details stay reachable; Control Center
+  opens on the Overview again after it closed on a detail; scrolling the
+  brightness starts from what the slider shows and only over the slider; the
+  Now Playing title always shows, over "Nothing is playing" when idle.
 
 ## Next
 
@@ -70,9 +75,9 @@ Two bugs were fixed first:
 
 ## Open
 
-- **No display controls on some Macs.** The Display pill, the way into
-  Displays, shows only when OmniWM can set a display's brightness. There
-  should always be a way in, and it is not yet known why OmniWM finds no
-  settable display on the owner's Mac.
+- **No display brightness on some Macs.** The Display pill now always
+  shows and opens Displays, but says "Unavailable" when OmniWM can set no
+  display's brightness. Why OmniWM finds none on the owner's Mac is not yet
+  known.
 - **Dimmerly.** If OmniWM cannot set those displays, a small command-line
   tool for Dimmerly could do it for the Displays card.

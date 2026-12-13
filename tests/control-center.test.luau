@@ -77,6 +77,23 @@ for _, stale in { "system", "calendar", "weather", "audio", "overview", 3 } do
 end
 check("no detail", controlCenter.detail({}), nil)
 
+-- Pressing the bar button while the popover is closed (the sheet has not
+-- rendered for over 1.5 s) resets Control Center to the Overview; a press
+-- while it is open (it closes the popover) and the release change nothing.
+do
+    local owner = { state = { overviewDetail = "sound", ccTitleHover = "sound", ccAliveAt = 100 } }
+    controlCenter.reset(owner, { phase = "down" }, 101)
+    check("reset: open keeps", owner.state.overviewDetail, "sound")
+    controlCenter.reset(owner, { phase = "up" }, 200)
+    check("reset: up keeps", owner.state.overviewDetail, "sound")
+    controlCenter.reset(owner, { phase = "down" }, 102)
+    check("reset: closed clears", owner.state.overviewDetail, nil)
+    check("reset: hover cleared", owner.state.ccTitleHover, nil)
+    local fresh = { state = { overviewDetail = "displays" } }
+    controlCenter.reset(fresh, { phase = "down" }, 5)
+    check("reset: never shown clears", fresh.state.overviewDetail, nil)
+end
+
 -- No tab to start on: the widget's settings have no tab option.
 local settings = require("../styles/mullion/widgets/control-center/settings")
 check("no tab option", (settings.options :: any).tab, nil)
