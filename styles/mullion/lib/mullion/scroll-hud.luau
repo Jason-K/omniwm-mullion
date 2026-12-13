@@ -2,10 +2,11 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- Copyright (C) 2026 olujicz
 --
--- Transient scroll-HUD state for bar controls (Volume and Brightness): holds
--- an active window for ~1.2 s after a scroll step, storing an optional
--- optimistic level so the in-place circular gauge responds on the very first
--- tick and then returns cleanly to rest when the timer wakes the widget.
+-- Transient scroll-HUD state for scrolled controls (the bar's volume tile,
+-- Control Center's Display slider): holds an active window for ~1.2 s after
+-- a scroll step, storing an optional optimistic level so the volume tile's
+-- numeric readout or the slider responds on the very first tick and then
+-- returns cleanly to rest when the timer wakes the widget.
 
 local hud = {}
 

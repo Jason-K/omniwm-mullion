@@ -2,13 +2,11 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- Copyright (C) 2026 olujicz
 --
--- watchOS-style circular complications for Mullion's 36 pt vertical bar tiles
--- (HIG › Complications › Visual design, HIG › Gauges):
--- * closed: 360° ring for percentages of a whole (Mac battery, Bluetooth
---   headphone battery);
--- * open: 276° open-bottom ring (84° gap at 6 o'clock for a small SF Symbol,
---   numeric value centered in the bowl) for charging battery, peripheral
---   batteries, Live Activity system alerts and meeting countdowns.
+-- watchOS-style circular complications for Mullion's vertical bar tiles
+-- (HIG › Complications › Visual design, HIG › Gauges). A ring shows how
+-- much is left or done, never a numeral (tests/rings.test.zsh):
+-- * closed: 360° ring around a glyph (battery charge, meeting countdown);
+-- * perimeter: thin 360° ring hugging Now Playing artwork (track progress).
 
 local glass = require("./glass")
 
@@ -16,13 +14,9 @@ local gauges = {}
 
 -- 24×24 viewBox geometry: radius 9.6 leaves 2.4 units (~3 pt on a 30 pt ring)
 -- of outer margin so rounded stroke caps never clip while giving a ~21.5 pt
--- inner well for numerals or glyphs. Perimeter rings (Now Playing artwork) hug
+-- inner well for glyphs. Perimeter rings (Now Playing artwork) hug
 -- the outer edge at radius 11.2 with a thinner 1.5–1.6 pt stroke.
 local CX, CY, R, PERIM_R = 12, 12, 9.6, 11.2
--- Open gauge sweeps 276° clockwise from 222° (bottom-left) to 138° (bottom-
--- right), leaving an 84° opening at 6 o'clock for the bottom symbol.
-local OPEN_START_DEG = 222
-local OPEN_SPAN_DEG = 276
 
 local function fullCircle(radius: number): string
     return string.format("M%.2f %.2f A%.2f %.2f 0 1 1 %.2f %.2f A%.2f %.2f 0 1 1 %.2f %.2f",
@@ -46,21 +40,12 @@ local function arcPath(startDeg: number, spanDeg: number, radius: number): strin
     return string.format("M%.2f %.2f A%.2f %.2f 0 %d 1 %.2f %.2f", sx, sy, radius, radius, largeArc, ex, ey)
 end
 
-local OPEN_TRACK = arcPath(OPEN_START_DEG, OPEN_SPAN_DEG, R)
-
 gauges.CLOSED_TRACK = CLOSED_TRACK
-gauges.OPEN_TRACK = OPEN_TRACK
 gauges.PERIMETER_TRACK = PERIMETER_TRACK
 
--- Ring diameter inside a tile of inner width `tileSize` (30 pt on the 48 pt
--- bar's 36 pt tiles, matching watchOS circular complications with numerals).
-function gauges.ringSize(tileSize: number): number
-    return math.clamp(math.round(tileSize * 0.84), 22, 34)
-end
-
--- Slightly trimmer ring diameter for icon-only closed rings inside the System
--- capsule (26 pt on the 48 pt bar's 36 pt tiles), matching the US keycap width
--- and optical weight of neighboring Bluetooth and Volume glyphs.
+-- Ring diameter for closed rings around a glyph (26 pt on the 48 pt bar's
+-- 36 pt tiles), matching the US keycap width and optical weight of
+-- neighboring Bluetooth and Volume glyphs.
 function gauges.compactRingSize(tileSize: number): number
     return math.clamp(math.round(tileSize * 0.72), 20, 30)
 end
@@ -94,11 +79,6 @@ function gauges.perimeterArc(fraction: number): string?
     return fillArc(fraction, 0, 360, PERIM_R, PERIMETER_TRACK)
 end
 
--- Foreground arc for an open 276° gauge (0..1); nil when effectively empty.
-function gauges.openArc(fraction: number): string?
-    return fillArc(fraction, OPEN_START_DEG, OPEN_SPAN_DEG, R, OPEN_TRACK)
-end
-
 -- Playback progress fraction (0..1) from a media snapshot without reading
 -- ctx.data.seconds; returns nil for live streams or snapshots without timing.
 function gauges.mediaFraction(playing: any, now: number?): number?
@@ -119,53 +99,13 @@ function gauges.mediaFraction(playing: any, now: number?): number?
 end
 
 -- Draining fraction (0..1) for a meeting countdown: drains from 1 at
--- `windowMinutes` before start down to 0 at start; returns 1 once the meeting
--- has started (`remainingSeconds <= 0`) so "now" shows a full alert ring.
+-- `windowMinutes` before start down to 0 at start, and stays empty once the
+-- meeting has started (the tile's colour and tooltip say it is live).
 function gauges.meetingFraction(remainingSeconds: number, windowMinutes: number): number
-    if windowMinutes <= 0 or remainingSeconds <= 0 then
-        return 1
+    if windowMinutes <= 0 then
+        return 0
     end
     return math.clamp(remainingSeconds / (windowMinutes * 60), 0, 1)
-end
-
--- Normalised fraction (0..1) for a CPU temperature reading in °C across a
--- realistic operating span (default 40°C idle floor to 105°C thermal ceiling).
-function gauges.thermalFraction(celsius: number, floor: number?, ceiling: number?): number
-    local lo = floor or 40
-    local hi = ceiling or 105
-    if hi <= lo then
-        return 1
-    end
-    return math.clamp((celsius - lo) / (hi - lo), 0, 1)
-end
-
--- Crisp SF Rounded numeral sized to sit cleanly inside a ring of diameter `ringSize`.
-function gauges.valueLabel(text: string, ringSize: number, color: string?): Element
-    local chars = utf8.len(text) or #text
-    local ratio = if chars <= 2 then 0.34 elseif chars == 3 then 0.28 else 0.24
-    local fontSize = math.max(7.5, math.round(ringSize * ratio * 2) / 2)
-    local stroke = gauges.strokeWidth(ringSize)
-    return ui.text{
-        text = text,
-        size = fontSize,
-        weight = "bold",
-        style = "rounded",
-        color = color or glass.IDLE_SYMBOL,
-        maxWidth = math.max(12, ringSize - stroke * 2 - 3),
-        decorative = true,
-    }
-end
-
--- Small SF Symbol sized to nest in the 84° bottom opening of an open gauge.
-function gauges.badgeSymbol(name: string, ringSize: number, color: string?): Element
-    local symbolSize = math.max(6.5, math.round(ringSize * 0.29 * 2) / 2)
-    return ui.symbol{
-        name = name,
-        size = symbolSize,
-        weight = "semibold",
-        color = color or glass.IDLE_SYMBOL,
-        decorative = true,
-    }
 end
 
 export type GaugeOpts = {
@@ -174,7 +114,6 @@ export type GaugeOpts = {
     fraction: number,
     color: string,
     center: Element?,
-    badge: Element?,
 }
 
 local function keyed(prefix: string?, suffix: string): string?
@@ -221,7 +160,7 @@ function gauges.ringStack(ctx: Context?, opts: GaugeOpts, track: string, arc: st
     return stack
 end
 
--- Closed 360° circular gauge with optional centered element (numeral or icon).
+-- Closed 360° circular gauge with an optional centered glyph.
 function gauges.closed(ctx: Context?, opts: GaugeOpts): Element
     local stack = gauges.ringStack(ctx, opts, CLOSED_TRACK, gauges.closedArc(opts.fraction),
         gauges.strokeWidth(opts.size), "-ring", "")
@@ -229,57 +168,6 @@ function gauges.closed(ctx: Context?, opts: GaugeOpts): Element
         stack[#stack + 1] = opts.center
     end
     return ui.stack(stack)
-end
-
--- Open 276° watchOS Infograph circular gauge with centered content and an
--- optional small symbol nested in the 84° bottom opening.
-function gauges.open(ctx: Context?, opts: GaugeOpts): Element
-    local ringSize = opts.size
-    local keyPrefix = opts.key
-    local stack = gauges.ringStack(ctx, opts, OPEN_TRACK, gauges.openArc(opts.fraction),
-        gauges.strokeWidth(ringSize), "-ring", "")
-    if opts.center then
-        -- Lift the centered numeral slightly into the upper bowl when a bottom
-        -- symbol occupies the gap.
-        local lift = if opts.badge then -math.max(1, math.round(ringSize * 0.05)) else 0
-        stack[#stack + 1] = ui.stack{
-            key = keyed(keyPrefix, "-center"),
-            w = ringSize,
-            h = ringSize,
-            dy = lift,
-            decorative = true,
-            opts.center,
-        }
-    end
-    if opts.badge then
-        local badgeH = math.max(9, math.round(ringSize * 0.34))
-        stack[#stack + 1] = ui.stack{
-            key = keyed(keyPrefix, "-badge"),
-            align = "bottom",
-            w = ringSize,
-            h = badgeH,
-            dy = math.max(0.5, math.round(ringSize * 0.03 * 2) / 2),
-            decorative = true,
-            opts.badge,
-        }
-    end
-    return ui.stack(stack)
-end
-
--- A ring `size` across filled to `value` percent, with the value as the
--- numeral at its centre, all in `color`: closed, or open with `badge` (such
--- as a gauges.badgeSymbol) in its bottom opening.
-function gauges.valueRing(ctx: Context?, key: string, size: number, value: number, color: string,
-    badge: Element?): Element
-    local opts: GaugeOpts = {
-        key = key,
-        size = size,
-        fraction = value / 100,
-        color = color,
-        center = gauges.valueLabel(tostring(math.round(value)), size, color),
-        badge = badge,
-    }
-    return if badge then gauges.open(ctx, opts) else gauges.closed(ctx, opts)
 end
 
 -- Thin 360° perimeter progress ring (e.g. around Now Playing album artwork),

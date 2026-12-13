@@ -6,7 +6,6 @@
 
 local audio = require("../audio")
 local soundSettings = require("./sound-settings")
-local power = require("./power")
 local scrollHud = require("./scroll-hud")
 
 local devices = {}
@@ -44,28 +43,5 @@ devices.openInputSettings = soundSettings.input
 
 -- SF Symbols for headphone outputs, by output kind (lib/audio.luau's).
 devices.HEADPHONES = audio.HEADPHONES
-
--- Battery level of the headphones behind an audio output: the lower bud for
--- AirPods, otherwise the single reading. Matched by name, so a second pair
--- of connected headphones never lends its battery; when no name matches, a
--- lone pair of connected headphones is taken as the output. nil when unknown.
-function devices.battery(ctx: Context, output: any): number?
-    local bt = ctx.data.bluetooth
-    local match, only, count = nil, nil, 0
-    for _, device in (bt and bt.devices) or {} do
-        if device.connected and device.kind == "headphones" then
-            count += 1
-            only = device
-            if output and device.name == output.name then
-                match = device
-            end
-        end
-    end
-    local device = match or (if count == 1 then only else nil)
-    if not device then
-        return nil
-    end
-    return power.budLevel(device)
-end
 
 return table.freeze(devices)

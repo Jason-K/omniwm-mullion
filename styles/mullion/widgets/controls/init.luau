@@ -134,14 +134,11 @@ end
 
 -- Batteries: the Mac's own, or the lowest connected device on a Mac without
 -- one; low keyboards and mice add an alert tile.
-local function addBatteries(ctx: Context, items: { any }, size: number, glyph: number, output: any, muted: boolean)
+local function addBatteries(ctx: Context, items: { any }, size: number, glyph: number)
     local vertical = look.isVertical(ctx)
     local mac = battery.state(ctx)
     local others = power.devices(ctx)
     local shownDevice = nil
-    local headphonesShown = output and output.transport == "bluetooth"
-        and not muted
-        and devices.battery(ctx, output) ~= nil and output.name or nil
     if mac then
         if vertical then
             items[#items + 1] = batteryGaugeTile(ctx, size, {
@@ -179,7 +176,7 @@ local function addBatteries(ctx: Context, items: { any }, size: number, glyph: n
     -- named alike get a tile each.
     local named = {}
     for _, device in others do
-        if device ~= shownDevice and device.level <= power.LOW and device.name ~= headphonesShown then
+        if device ~= shownDevice and device.level <= power.LOW then
             local id = (device :: any).id
             if type(id) ~= "string" then
                 named[device.name] = (named[device.name] or 0) + 1
@@ -203,99 +200,44 @@ local function addBatteries(ctx: Context, items: { any }, size: number, glyph: n
     end
 end
 
--- Volume: scroll changes it (briefly showing an in-place circular level HUD
--- for ~1.2 s so continuous scroll steps read clearly without opening the
--- popover), click opens the sound panel, right-click the Sound menu. Keeps
--- one stable container kind under key = "volume" so muting Bluetooth
--- headphones never tears down the tile, wraps Bluetooth headphones in a closed
--- watchOS battery ring on the vertical bar, and uses the layered vector
--- speaker for non-Bluetooth outputs so waves ripple smoothly across levels.
+-- Volume: scroll changes it (briefly showing the level as a number in the
+-- tile for ~1.2 s so continuous scroll steps read clearly without opening
+-- the popover), click opens the sound panel, right-click the Sound menu.
+-- Shows the volume only: Bluetooth headphones show their own symbol, and
+-- their charge is in Batteries (and a low-battery tile). Every state is one
+-- slot under key = "volume", so the tile is never rebuilt; other outputs use
+-- the layered vector speaker so waves ripple smoothly across levels.
 local function addVolume(ctx: Context, items: { any }, size: number, glyph: number, output: any, volume: any)
-    local vertical = look.isVertical(ctx)
     local volumeProps = menuOnRightClick(
         devices.volumeControls({ key = "volume", help = "Volume" }, true, "volumeHud"), "outputs")
+    if look.isVertical(ctx) then
+        volumeProps.h = size
+    end
     local volumeGlyph = glyph * look.volumeGlyph
     local isBluetooth = output ~= nil and output.transport == "bluetooth"
-    local hudActive = scrollHud.active(ctx.state, "volumeHud")
-    if hudActive and not volume.muted then
+    local icon
+    if scrollHud.active(ctx.state, "volumeHud") and not volume.muted then
         local rounded = math.round(scrollHud.shown(ctx.state, "volumeHud", volume.volume))
         volumeProps.help = string.format("Volume %d%%", rounded)
-        if not vertical and isBluetooth then
-            -- Horizontal Bluetooth tiles are always captioned rows, so the
-            -- HUD must be one too: switching to a ring slot would change the
-            -- container kind under key = "volume" and rebuild the tile.
-            local icon = look.speakerIcon(rounded, false, glyph, look.controlTint, "secondaryForeground")
-            items[#items + 1] = captioned(ctx, size, glyph, "speaker.wave.2.fill",
-                ctx.format.percent(rounded / 100), nil, volumeProps, icon)
-            return
-        end
-        local ringSize = gauges.ringSize(size)
-        local ringColor = if rounded == 0 then "secondaryForeground" else look.controlTint
-        if vertical then
-            volumeProps.h = size
-        end
-        local ring = gauges.valueRing(ctx, "volume-hud", ringSize, rounded, ringColor)
-        items[#items + 1] = slot(size, ring, volumeProps, ctx)
-        return
-    end
-    if isBluetooth then
-        local symbol = (devices.HEADPHONES :: any)[output.kind] or "headphones"
-        local level = devices.battery(ctx, output)
-        local percent = if level then ctx.format.percent(level / 100) else nil
-        volumeProps.help = if percent then (output.name .. " " .. percent) else output.name
-        if vertical then
-            volumeProps.h = size
-            local icon
-            if volume.muted then
-                icon = look.speakerIcon(0, true, volumeGlyph, look.controlTint, "secondaryForeground")
-            elseif level ~= nil then
-                local ringSize = gauges.compactRingSize(size)
-                local ringColor = power.tint(level) or look.controlTint
-                icon = gauges.closed(ctx, {
-                    key = "bt-volume",
-                    size = ringSize,
-                    fraction = level / 100,
-                    color = ringColor,
-                    center = look.barGlyph(ctx, {
-                        key = "bt-volume-glyph",
-                        name = symbol,
-                        size = math.max(11, math.round(ringSize * 0.46)),
-                        color = ringColor,
-                        pulse = look.mutePulse(false, "bt-volume"),
-                    }),
-                })
-            else
-                icon = look.barGlyph(ctx, {
-                    key = "bt-volume-glyph",
-                    name = symbol,
-                    size = volumeGlyph,
-                    color = look.controlTint,
-                    pulse = look.mutePulse(false, "bt-volume"),
-                })
-            end
-            items[#items + 1] = slot(size, icon, volumeProps, ctx)
-            return
-        end
-        local shownCaption = if percent and not volume.muted then percent else nil
-        local icon = if volume.muted
-            then look.speakerIcon(0, true, volumeGlyph, look.controlTint, "secondaryForeground")
-            else look.barGlyph(ctx, { key = "bt-volume-glyph", name = symbol,
-                size = if shownCaption then glyph else volumeGlyph,
-                color = (if level then power.tint(level) else nil) or look.controlTint,
-                pulse = look.mutePulse(false, "bt-volume") })
-        items[#items + 1] = captioned(ctx, size, glyph, symbol, shownCaption,
-            if level then power.tint(level) else nil, volumeProps, icon)
+        -- Sized so "100" fits the tile (kit floor 10 pt), and as wide at
+        -- every level, so the number never shifts or truncates.
+        icon = ui.text{ key = "volume-hud", text = tostring(rounded), reserve = "100",
+            size = math.max(10, math.min(math.round(size * 0.36), math.floor((size - 2) / 1.8))),
+            weight = "semibold", style = "rounded", decorative = true,
+            color = if rounded == 0 then "secondaryForeground" else look.controlTint }
+    elseif volume.muted then
+        volumeProps.help = if isBluetooth then (output.name .. " · Muted") else "Muted"
+        icon = look.speakerIcon(0, true, volumeGlyph, look.controlTint, "secondaryForeground")
+    elseif isBluetooth then
+        volumeProps.help = output.name .. (if volume.percent then (" · Volume " .. volume.percent) else "")
+        icon = look.barGlyph(ctx, { key = "bt-volume-glyph",
+            name = (devices.HEADPHONES :: any)[output.kind] or "headphones",
+            size = volumeGlyph, color = look.controlTint, pulse = look.mutePulse(false, "bt-volume") })
     else
-        if vertical then
-            volumeProps.h = size
-        end
-        volumeProps.help = if volume.muted then "Muted"
-            elseif volume.percent then ("Volume " .. volume.percent)
-            else "Volume"
-        items[#items + 1] = slot(size,
-            look.speakerIcon(volume.volume, volume.muted, volumeGlyph, look.controlTint, "secondaryForeground"),
-            volumeProps, ctx)
+        volumeProps.help = if volume.percent then ("Volume " .. volume.percent) else "Volume"
+        icon = look.speakerIcon(volume.volume, false, volumeGlyph, look.controlTint, "secondaryForeground")
     end
+    items[#items + 1] = slot(size, icon, volumeProps, ctx)
 end
 
 function render(ctx: Context)
@@ -308,7 +250,7 @@ function render(ctx: Context)
 
     local output = util.defaultOutput(ctx)
     local volume = audio.state(ctx)
-    addBatteries(ctx, items, size, glyph, output, volume.muted)
+    addBatteries(ctx, items, size, glyph)
     addVolume(ctx, items, size, glyph, output, volume)
 
     util.insertDivider(ctx, items, topCount, size, "controls-divider")

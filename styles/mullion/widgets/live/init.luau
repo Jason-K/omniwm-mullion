@@ -14,7 +14,6 @@
 local look = require("../lib/look")
 local media = require("../lib/media")
 local gauges = require("../lib/mullion/gauges")
-local glass = require("../lib/mullion/glass")
 local hold = require("../lib/mullion/media-hold")
 local meetings = require("../lib/mullion/meetings")
 local menubar = require("../lib/mullion/menubar")
@@ -86,18 +85,19 @@ local function nextMeeting(ctx: Context): any
     return nil
 end
 
-local function alertGaugeTile(ctx: Context, size: number, key: string, fraction: number, valueText: string, symbol: string,
-    color: string, props: { [any]: any })
-    local ringSize = gauges.ringSize(size)
-    props.key = key
+-- The meeting countdown on the vertical bar: a closed ring draining to the
+-- start around the event's symbol, no numeral (the tooltip says how long).
+local function meetingGaugeTile(ctx: Context, size: number, fraction: number, symbol: string, color: string,
+    props: { [any]: any })
+    local ringSize = gauges.compactRingSize(size)
+    props.key = "meeting"
     props.h = size
-    local ring = gauges.open(ctx, {
-        key = key,
+    local ring = gauges.closed(ctx, {
+        key = "meeting",
         size = ringSize,
         fraction = fraction,
         color = color,
-        center = gauges.valueLabel(valueText, ringSize, color),
-        badge = gauges.badgeSymbol(symbol, ringSize, color),
+        center = look.barGlyph(ctx, { name = symbol, size = math.max(10, math.round(ringSize * 0.44)), color = color }),
     })
     return slot(size, ring, props, ctx)
 end
@@ -110,16 +110,17 @@ local function alertProps(color: string, props: { [any]: any }): { [any]: any }
     return props
 end
 
--- A system alert that opens System Stats: a ring filled to `fraction` with
--- `valueText` in it on the vertical bar, else the symbol over `text`.
+-- A system alert that opens System Stats: the symbol in the alert colour,
+-- over `text` on a horizontal bar. A level, not a ring: how hot or full
+-- is not how much is left.
 local function statsAlert(ctx: Context, items, size: number, glyph: number, key: string, symbol: string, color: string,
-    fraction: number, valueText: string, text: string, help: string)
+    text: string, help: string)
+    local props = alertProps(color, { key = key, onClick = "toggle-system-stats", help = help })
     if look.isVertical(ctx) then
-        items[#items + 1] = alertGaugeTile(ctx, size, key, fraction, valueText, symbol, color,
-            alertProps(color, { onClick = "toggle-system-stats", help = help }))
+        props.h = size
+        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = symbol, size = glyph, color = color }), props, ctx)
     else
-        items[#items + 1] = captioned(ctx, size, glyph, symbol, text, color,
-            alertProps(color, { key = key, onClick = "toggle-system-stats", help = help }))
+        items[#items + 1] = captioned(ctx, size, glyph, symbol, text, color, props)
     end
 end
 
@@ -143,10 +144,7 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
             local percent = alert.unit == "%"
             local text = if percent then ctx.format.percent(value / 100)
                 else ctx.format.number(math.round(value), 0) .. alert.unit
-            local fraction = if alert.key == "thermal" then gauges.thermalFraction(value) else value / 100
-            local valueText = if percent then tostring(math.round(value)) else text
-            statsAlert(ctx, items, size, glyph, alert.key, alert.symbol, color, fraction, valueText, text,
-                alert.label .. " " .. text)
+            statsAlert(ctx, items, size, glyph, alert.key, alert.symbol, color, text, alert.label .. " " .. text)
         end
     end
 
@@ -186,14 +184,14 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
                 else nil
             local hover = if liveCall then "success/0.24" elseif hot then "warning/0.22" else nil
             local pressFill = if liveCall then "success/0.30" elseif hot then "warning/0.28" else nil
-            items[#items + 1] = alertGaugeTile(ctx, size, "meeting", gauges.meetingFraction(remaining, soon), text,
+            items[#items + 1] = meetingGaugeTile(ctx, size, gauges.meetingFraction(remaining, soon),
                 if callUrl then "video.fill" else "calendar", ringColor, {
                     fill = fill,
                     hover = hover,
                     pressFill = pressFill,
                     onClick = onClick,
                     onRightClick = onRightClick,
-                    help = help,
+                    help = (if minutes <= 0 then "Now" else "In " .. text) .. " · " .. help,
                 })
         else
             local props = { key = "meeting", onClick = onClick, onRightClick = onRightClick,
@@ -293,7 +291,6 @@ local function addMedia(ctx: Context, items, size: number)
             pulse = hold.breath("art-breath:", playing.artwork, 0.04) }
     end
     local artFrame = ui.stack(artStack)
-    local badgeSize = if size < 30 then math.max(8, math.round(size * 0.34)) else math.max(10, math.round(size * 0.36))
     local orb: { [any]: any } = { w = size, h = size, artFrame }
     if fraction ~= nil then
         local ringColor = if playing.playing then "foreground/0.86" else "secondaryForeground/0.55"
@@ -304,20 +301,13 @@ local function addMedia(ctx: Context, items, size: number)
             color = ringColor,
         })
     end
-    local inset = if fraction ~= nil then 0 else -1
-    orb[#orb + 1] = ui.stack{ key = "media-badge", align = "bottomTrailing", dx = inset, dy = inset,
-        w = badgeSize, h = badgeSize, radius = badgeSize / 2, fill = "background/0.88",
-        shadow = glass.BADGE_SHADOW, shadowRadius = glass.BADGE_SHADOW_RADIUS,
-        ui.symbol{ key = "media-badge-glyph", name = if playing.playing then "play.fill" else "pause.fill",
-            size = badgeSize / 2, dx = if playing.playing then 0.5 else 0, color = "foreground",
-            pulse = look.bounce(if playing.playing then "play" else "pause") } }
-    local artWithBadge = ui.stack(orb)
+    local artOrb = ui.stack(orb)
     if not look.isVertical(ctx) then
         local titleSize = math.max(11, look.barTextSize(ctx) - 1)
         local row: { [any]: any } = { key = "media", h = size, gap = 6,
             radius = size / 2, hover = look.controlHover,
             onClick = ui.popout, popout = true, help = playing.help,
-            artWithBadge }
+            artOrb }
         if playing.title ~= nil and playing.title ~= "" then
             row[#row + 1] = look.text{ text = playing.title, size = titleSize, weight = "medium",
                 color = if playing.playing then "foreground/0.92" else "secondaryForeground",
@@ -330,7 +320,7 @@ local function addMedia(ctx: Context, items, size: number)
     items[#items + 1] = ui.stack(look.presence(look.pressable({ key = "media", w = size, h = size,
         radius = size / 2, hover = look.controlHover,
         onClick = ui.popout, popout = true, help = playing.help,
-        artWithBadge })))
+        artOrb })))
 end
 
 function render(ctx: Context)

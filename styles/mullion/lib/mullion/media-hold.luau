@@ -10,8 +10,8 @@
 -- * art: holds the previous cover for the same app while new artwork
 --   downloads, so the cover crossfades A -> B without flashing the app icon;
 -- * pause: holds playing=true briefly when the player flips to paused (often
---   right before it updates the title on a switch), so the play/pause badge
---   does not flicker or bounce twice. A pause by hand (hold.pauseByHand) shows
+--   right before it updates the title on a switch), so the artwork's
+--   dimming and the progress ring do not flicker. A pause by hand (hold.pauseByHand) shows
 --   at once.
 --
 -- Each hold is a deadline on os.clock(), compared while rendering. A paused

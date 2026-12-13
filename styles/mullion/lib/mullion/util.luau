@@ -76,11 +76,11 @@ function util.slot(size: number, child: Element, props: any?, ctx: any)
     return pills.tile(size, child, glass.presence(props or {}), ctx)
 end
 
--- A symbol (or an icon element) with a caption in a bar pill
--- (look.captionedTile), gliding in and out like util.slot.
+-- A symbol with a caption in a bar pill (look.captionedTile), gliding in and
+-- out like util.slot.
 function util.captioned(ctx: any, size: number, glyph: number, symbol: string, text: string?, color: string?,
-    props: any, icon: any?)
-    return pills.captionedTile(ctx, size, glyph, symbol, text, color, glass.presence(props), icon)
+    props: any)
+    return pills.captionedTile(ctx, size, glyph, symbol, text, color, glass.presence(props))
 end
 
 -- An inset hairline between a pill's sections: put after the first `count`

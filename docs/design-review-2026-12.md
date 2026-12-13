@@ -73,6 +73,16 @@ Two bugs were fixed first:
   OmniWM's own: the context menus on workspace and window tiles, the
   notifications list while its option sends the click to Notification
   Center, and menu bar apps' native menus.
+- Rings: a ring shows how much is left or done, with no numeral: battery,
+  the meeting countdown (a closed ring around its symbol that empties as
+  the start nears and stays empty once it starts, the minutes in the
+  tooltip) and track progress around Now Playing
+  (`tests/rings.test.zsh`). The CPU, temperature and disk alerts are their
+  symbol in the alert colour, like memory; weather is its symbol over the
+  temperature; scrolling the volume shows the level as a number in the
+  tile. The volume tile shows the volume only: Bluetooth headphones keep
+  their symbol, and their charge is in Batteries, with a low-battery alert
+  of its own. Now Playing has no play/pause badge; paused artwork dims.
 
 ## Removed so far
 
@@ -92,6 +102,9 @@ For the next release's notes: what a user upgrading from 0.2.0 loses.
   `control-center`, `omniwm`, `tray` and `power`, and **Always show
   Bluetooth** (`alwaysShowBluetooth`) in `controls`. Set the tile to
   **Always** in the helper's options instead.
+- Rings: the numerals in the volume scroll HUD, the CPU, temperature, disk
+  and meeting rings and the weather ring; the headphones' battery ring and
+  percentage on the volume tile; the play/pause badge on Now Playing.
 - Gestures: middle-click on the volume tile to mute, right-click on Now
   Playing to play or pause, a click on the keyboard layout keycap to switch
   to the next layout (it opens the Input Source menu now), right-click on
@@ -103,13 +116,10 @@ through without an error, so stale ones do nothing.
 
 ## Next
 
-1. **Rings:** only battery, the meeting countdown and track progress keep
-   one, without numerals. CPU, temperature and disk alerts become chips;
-   weather and the volume tile lose theirs.
-2. **Amber means "needs attention"**, not a mode such as Night Shift.
-3. **Readable and reachable:** the 10 pt floor, 20 pt overflow arrows and
+1. **Amber means "needs attention"**, not a mode such as Night Shift.
+2. **Readable and reachable:** the 10 pt floor, 20 pt overflow arrows and
    clock digits that swap in place.
-4. **Finish:** accessibility check, a shorter README, new Dark and Light
+3. **Finish:** accessibility check, a shorter README, new Dark and Light
    previews, one version bump.
 
 ## Open
@@ -120,11 +130,8 @@ through without an error, so stale ones do nothing.
   Opening it with a keyboard shortcut, or reopening it within 1.5 s, can
   show the detail it closed on. OmniWM tells a widget nothing when its
   popover opens or closes, so there is no better signal yet.
-- **Rings and amber, partly done.** The settings cut already removed the
-  numerals from the vertical battery and headphone rings and the amber
-  keyboard-layout pill. `gauges.valueRing` is still used by the volume
-  scroll HUD and the Live Activity's CPU, temperature and disk alerts; step
-  2 of Next removes those.
+- **Amber, partly done.** The settings cut already made the keyboard-layout
+  keycap neutral; Night Shift and the OmniWM-locked icon are next.
 - **No display brightness on some Macs.** The Display pill now always
   shows and opens Displays, but says "Unavailable" when OmniWM can set no
   display's brightness. Why OmniWM finds none on the owner's Mac is not yet

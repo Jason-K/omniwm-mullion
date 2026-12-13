@@ -7,10 +7,8 @@
 -- helpers (glyph, barGlyph, px), which lib/look.luau hands over with bind()
 -- once skin() has built them.
 
-local gauges = require("./gauges")
 local glass = require("./glass")
 local menubar = require("./menubar")
-local weatherPanel = require("./weather-panel")
 local wifiLevels = require("./wifi-summary")
 
 local HOVER = glass.HOVER
@@ -87,52 +85,33 @@ function pills.tile(size: number, child, props, ctx)
     return ui.stack(props)
 end
 
--- Symbol with a small caption (alerts, batteries, headphones). On a vertical
--- bar the caption sits under the symbol; on a horizontal bar it sits beside it
--- in a pill row. text nil: the symbol alone, larger (look.captionlessGlyph),
+-- Symbol with a small caption (alerts, batteries). On a vertical bar the
+-- caption sits under the symbol; on a horizontal bar it sits beside it in a
+-- pill row. text nil: the symbol alone, larger (look.captionlessGlyph),
 -- centred in a plain tile.
--- icon: an element drawn instead of the symbol (symbol is then unused). The
--- tile then stays one container kind with or without its caption, so a caption
--- coming and going (muting headphones) never rebuilds it; its parts are keyed
--- from props.key and the caption glides in and out.
-function pills.captionedTile(ctx, size: number, glyph: number, symbol: string, text: string?, color: string?, props,
-    icon: any?)
-    if not text and not icon then
+function pills.captionedTile(ctx, size: number, glyph: number, symbol: string, text: string?, color: string?, props)
+    if not text then
         return pills.tile(size, L.barGlyph(ctx, { name = symbol, size = glyph * L.captionlessGlyph,
             color = color or IDLE_SYMBOL }), props, ctx)
     end
     props = props or {}
-    local vertical = glass.isVertical(ctx)
     if props.onClick or props.onRightClick or props.onScroll then
         props.hover = props.hover or HOVER
         pressable(props)
     end
-    local key = if icon then props.key else nil
-    local function part(name: string): string?
-        return if key then key .. "-" .. name else nil
-    end
 
-    if not vertical then
+    if not glass.isVertical(ctx) then
         props.h = size
         props.center = true
         props.radius = size / 2
-        local iconNode = if icon then ui.stack{ key = part("icon"), w = if text then nil else size, h = size, icon }
-            else L.barGlyph(ctx, { name = symbol, size = glyph, color = color or IDLE_SYMBOL })
-        if not text then
-            props.w = size
-            props.gap = 0
-            props[1] = iconNode
-            return ui.row(props)
-        end
         local gap = 4
         local side = math.max(3, math.round(size * 0.24) - gap)
         props.gap = gap
-        local caption = { key = part("caption"), text = text, size = math.max(11, glass.barTextSize(ctx) - 1),
+        props[1] = ui.box{ w = side, h = 1 }
+        props[2] = L.barGlyph(ctx, { name = symbol, size = glyph, color = color or IDLE_SYMBOL })
+        props[3] = ui.text{ text = text, size = math.max(11, glass.barTextSize(ctx) - 1),
             weight = "semibold", color = color or "secondaryForeground" }
-        props[1] = ui.box{ key = part("pad-start"), w = side, h = 1, decorative = if key then true else nil }
-        props[2] = iconNode
-        props[3] = ui.text(if key then presence(caption) else caption)
-        props[4] = ui.box{ key = part("pad-end"), w = side, h = 1, decorative = if key then true else nil }
+        props[4] = ui.box{ w = side, h = 1 }
         return ui.row(props)
     end
 
@@ -140,18 +119,11 @@ function pills.captionedTile(ctx, size: number, glyph: number, symbol: string, t
     props.gap = 1
     props.center = true
     props.radius = size / 2
-    if not text then
-        props.h = tileHeight(size)
-        props.radius = math.min(size, props.h) / 2
-        props[1] = icon
-        return ui.column(props)
-    end
-    local caption = { key = part("caption"), text = text, size = glass.captionSize(size), weight = "semibold",
+    props[1] = ui.box{ w = 1, h = 2 }
+    props[2] = L.barGlyph(ctx, { name = symbol, size = glyph, color = color or IDLE_SYMBOL })
+    props[3] = ui.text{ text = text, size = glass.captionSize(size), weight = "semibold",
         color = color or "secondaryForeground", maxWidth = size - 2 }
-    props[1] = ui.box{ key = part("pad-top"), w = 1, h = 2, decorative = if key then true else nil }
-    props[2] = icon or L.barGlyph(ctx, { name = symbol, size = glyph, color = color or IDLE_SYMBOL })
-    props[3] = ui.text(if key then presence(caption) else caption)
-    props[4] = ui.box{ key = part("pad-bottom"), w = 1, h = 2, decorative = if key then true else nil }
+    props[4] = ui.box{ w = 1, h = 2 }
     return ui.column(props)
 end
 
@@ -235,11 +207,8 @@ function pills.controlCenterBar(ctx, state)
     return menuBarTile(ctx, "controlCenter", L.barGlyph(ctx, { name = state.symbol, size = glyph, color = IDLE_SYMBOL }))
 end
 
--- Weather tile on vertical and horizontal bars: on vertical bars, renders a
--- compact 36x36 watchOS-style open temperature arc (low -> high, tinted by
--- temperature band) with the current temperature centered and condition symbol
--- tucked into the bottom gap; falls back to symbol + temp if daily range is
--- unavailable.
+-- Weather tile: the condition symbol and the temperature, beside each
+-- other on a horizontal bar, the temperature under it on a vertical one.
 function pills.weatherBar(ctx, state)
     local vertical = glass.isVertical(ctx)
     local w = pillWidth(ctx)
@@ -250,27 +219,6 @@ function pills.weatherBar(ctx, state)
             gap = 5,
             L.barGlyph(ctx, { name = state.symbol, size = glyph, color = IDLE_SYMBOL }),
             ui.text{ text = state.temp, size = glass.barTextSize(ctx), weight = "semibold", color = "foreground/0.9" },
-        })
-    end
-    local tempVal = ctx.select("weather", "temp")
-    local lowVal = ctx.select("weather", "low")
-    local highVal = ctx.select("weather", "high")
-    local unitVal = ctx.select("weather", "unit")
-    if type(tempVal) == "number" and type(lowVal) == "number" and type(highVal) == "number" and highVal > lowVal then
-        local ringSize = gauges.ringSize(w)
-        local fraction = math.clamp((tempVal - lowVal) / (highVal - lowVal), 0, 1)
-        local arcColor = weatherPanel.tempColor(weatherPanel.toCelsius(tempVal, if type(unitVal) == "string" then unitVal else nil))
-        return pills.barButton(ctx, {
-            hover = HOVER,
-            h = w,
-            gauges.open(ctx, {
-                key = "weather",
-                size = ringSize,
-                fraction = fraction,
-                color = arcColor,
-                center = gauges.valueLabel(state.temp, ringSize, IDLE_SYMBOL),
-                badge = gauges.badgeSymbol(state.symbol, ringSize, IDLE_SYMBOL),
-            }),
         })
     end
     return pills.barButton(ctx, {

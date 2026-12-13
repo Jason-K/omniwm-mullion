@@ -23,12 +23,8 @@ local env = setmetatable({
 }, { __index = _G })
 
 setfenv(gauges.closed, env)
-setfenv(gauges.open, env)
 setfenv(gauges.perimeterRing, env)
 setfenv(gauges.ringStack, env)
-setfenv(gauges.valueRing, env)
-setfenv(gauges.valueLabel, env)
-setfenv(gauges.badgeSymbol, env)
 
 local failures = 0
 local function check(name: string, got, want)
@@ -45,13 +41,8 @@ local function checkTrue(name: string, cond: boolean)
     end
 end
 
--- ---- ringSize & strokeWidth ----
+-- ---- compactRingSize & strokeWidth ----
 
-check("ringSize 36 (48 pt bar)", gauges.ringSize(36), 30)
-check("ringSize 32 (44 pt bar)", gauges.ringSize(32), 27)
-check("ringSize 28 (40 pt bar)", gauges.ringSize(28), 24)
-check("ringSize clamped low", gauges.ringSize(16), 22)
-check("ringSize clamped high", gauges.ringSize(60), 34)
 check("compactRingSize 36 (48 pt bar)", gauges.compactRingSize(36), 26)
 check("compactRingSize 32 (44 pt bar)", gauges.compactRingSize(32), 23)
 check("compactRingSize clamped low", gauges.compactRingSize(16), 20)
@@ -78,35 +69,15 @@ do
     checkTrue("closedArc 0.75 large arc to left", tq ~= nil and string.find(tq, " 0 1 1 2%.40 12%.00$") ~= nil)
 end
 
--- ---- openArc ----
-
-check("openArc 0 is nil", gauges.openArc(0), nil)
-check("openArc 1 is open track", gauges.openArc(1), gauges.OPEN_TRACK)
-check("openArc >1 clamped", gauges.openArc(2), gauges.OPEN_TRACK)
-
-do
-    -- Half of a 276° open arc is 138° (small arc) and ends right at 12 o'clock (12.00, 2.40).
-    local mid = gauges.openArc(0.5)
-    checkTrue("openArc 0.5 hits 12 o'clock", mid ~= nil and string.find(mid, " 0 0 1 12%.00 2%.40$") ~= nil)
-    -- 80% of 276° is 220.8° (> 180°), so large-arc flag must be 1.
-    local high = gauges.openArc(0.8)
-    checkTrue("openArc 0.8 sets large-arc flag", high ~= nil and string.find(high, " 0 1 1 ") ~= nil)
-end
-
--- ---- meetingFraction & thermalFraction ----
+-- ---- meetingFraction ----
 
 check("meeting full window", gauges.meetingFraction(900, 15), 1)
 check("meeting halfway", gauges.meetingFraction(450, 15), 0.5)
 check("meeting over window clamped", gauges.meetingFraction(1200, 15), 1)
-check("meeting live (<= 0) full ring", gauges.meetingFraction(0, 15), 1)
-check("meeting running late full ring", gauges.meetingFraction(-120, 15), 1)
-check("meeting window 0 safe", gauges.meetingFraction(300, 0), 1)
-
-check("thermal at floor", gauges.thermalFraction(40), 0)
-check("thermal below floor", gauges.thermalFraction(20), 0)
-check("thermal at ceiling", gauges.thermalFraction(105), 1)
-check("thermal above ceiling", gauges.thermalFraction(120), 1)
-check("thermal midpoint", gauges.thermalFraction(72.5), 0.5)
+check("meeting at start empty ring", gauges.meetingFraction(0, 15), 0)
+check("meeting running late empty ring", gauges.meetingFraction(-120, 15), 0)
+check("meeting one second left nearly empty", gauges.meetingFraction(1, 15) < 0.01, true)
+check("meeting window 0 safe", gauges.meetingFraction(300, 0), 0)
 
 -- ---- perimeterArc & mediaFraction ----
 
@@ -144,26 +115,12 @@ do
         size = 30,
         fraction = 0.75,
         color = "accent",
-        center = gauges.valueLabel("75", 30, "accent"),
+        center = env.ui.symbol({ name = "bolt.fill" }),
     })
     check("filled closed has track + fill + center", #filledClosed, 3)
     check("light empty track", filledClosed[1].border, "foreground/0.24")
     check("filled closed arc color", filledClosed[2].border, "accent")
-    check("valueLabel 2-char size", filledClosed[3].size, 10)
-    check("valueLabel 3-char smaller", gauges.valueLabel("100", 30).size < 10, true)
-
-    local openNode = gauges.open(darkCtx, {
-        key = "cpu",
-        size = 30,
-        fraction = 0.85,
-        color = "warning",
-        center = gauges.valueLabel("85", 30, "warning"),
-        badge = gauges.badgeSymbol("cpu", 30, "warning"),
-    })
-    check("open has track + fill + center + badge", #openNode, 4)
-    check("open center lifted", openNode[3].dy < 0, true)
-    check("open badge bottom aligned", openNode[4].align, "bottom")
-    check("open badge symbol", openNode[4][1].name, "cpu")
+    check("filled closed centre glyph", filledClosed[3].name, "bolt.fill")
 
     local perimEmpty = gauges.perimeterRing(darkCtx, { key = "media", size = 36, fraction = 0, color = "foreground/0.86" })
     check("empty perimeterRing has track only", #perimEmpty, 1)
@@ -178,23 +135,19 @@ do
     check("closed ring key", filledClosed.key, "bat-ring")
     check("closed track key", filledClosed[1].key, "bat-track")
     check("closed fill key", filledClosed[2].key, "bat-fill")
-    check("open center key", openNode[3].key, "cpu-center")
     check("perimeter key", perimHalf.key, "media-perim")
     check("perimeter track key", perimHalf[1].key, "media-perim-track")
     check("perimeter fill key", perimHalf[2].key, "media-perim-fill")
     check("unkeyed ring", gauges.closed(darkCtx, { size = 30, fraction = 0.5, color = "accent" }).key, nil)
 
-    -- valueRing: closed with the rounded value at the centre; open with a badge.
-    local plain = gauges.valueRing(darkCtx, "vol", 30, 42.6, "accent")
-    check("valueRing closed", #plain, 3)
-    check("valueRing centre text", plain[3].text, "43")
-    check("valueRing centre colour", plain[3].color, "accent")
-    check("valueRing fraction", plain[2].d, gauges.closedArc(0.426))
-    local badged = gauges.valueRing(darkCtx, "bat", 30, 80, "success", gauges.badgeSymbol("bolt.fill", 30, "success"))
-    check("valueRing open with badge", #badged, 4)
-    check("valueRing open arc", badged[2].d, gauges.openArc(0.8))
-    check("valueRing badge", badged[4][1].name, "bolt.fill")
 end
+
+-- ---- no numerals or open rings ----
+
+for _, name in { "valueRing", "valueLabel", "badgeSymbol", "open", "openArc", "ringSize", "thermalFraction" } do
+    check("no gauges." .. name, (gauges :: any)[name], nil)
+end
+check("no open track", (gauges :: any).OPEN_TRACK, nil)
 
 if failures > 0 then
     error(string.format("%d gauges test(s) failed", failures))
