@@ -2,17 +2,6 @@
 
 Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues for [OmniNull/OmniWM](https://github.com/OmniNull/OmniWM/issues). Once one is filed, link it here and in [Known issues](known-issues.md).
 
-## Microphone privacy state stays on after Chrome ends a call
-
-- **Seen with:** OmniWM 0.9.0 (build 1e6894dba), Chrome, Google Meet.
-- **What happens:** after a Meet call ends, even once the tab is closed, `ctx.data.privacy.microphone` stays true. Nothing is recording: macOS shows no orange dot, and Core Audio reports no process using an input.
-- **Expected:** the value turns false when the last input user goes away.
-- **Likely cause:** `PrivacyMonitor` updates the value only when Core Audio notifies a change. It seems to miss the notice when Chrome ends its audio process while it is still recording. Re-reading the state on a timer, or when a process that was recording exits, would catch it.
-- **Workaround:** restart OmniWM.
-- **Effect on Mullion:** the microphone capsule stays orange after the call.
-- **Reported:** [#1485](https://github.com/OmniNull/OmniWM/issues/1485) on 2026-12-11, with the fix in pull request [#1486](https://github.com/OmniNull/OmniWM/pull/1486). It rereads the processes still marked as recording whenever the process list changes.
-- **Fixed:** merged on 2026-12-11; shipped in canary 20261212-0414 (build 705d78d75). Remove this entry once a stable release includes it.
-
 ## A style's component goes missing after its folder is replaced
 
 - **Seen with:** OmniWM 0.9.0, a style installed in `~/.config/omniwm/shell/<style>/` with bar components (`widgets/<name>/component.luau`).
@@ -56,12 +45,3 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
 - **Likely cause:** `notification()` appends each button as its own row of the card. The sender is skipped only when it equals the title or subtitle exactly (the `seen` table), so a sender that differs by invisible characters, such as direction marks, shows again.
 - **Workaround:** none in Mullion; the widget is OmniWM's own.
 - **Effect on Mullion:** the notifications panel uses this widget, so its cards show both problems.
-
-## A component in a bar lane can't have its options set
-
-- **Seen with:** OmniWM canary 20261212-0414, a component package listed in a bar lane (`trailing = { "helper" }`) with options in `component.manifest.luau`.
-- **What happens:** the instance always runs on the manifest's defaults. `profiles.<p>.widgets.<name>` reaches the package as widget settings, never as `ctx.instance.options` or `OMNIWM_PROVIDER_OPTIONS`, and the Settings app offers no schema for a package without `init.luau`.
-- **Expected:** a lane component's options can be set, in `shell.luau` or in Settings > Styles & Widgets, as an island component's can.
-- **Likely cause:** `ShellWidgetSourceLoader.swift:46-47` builds the lane instance with an empty options map, and `ShellComponentCatalog.validate` fills in the defaults; `ShellConfigurationCatalog.swift:43-50` loads schemas only for `widgets/<w>/init.luau`.
-- **Workaround:** none for the component itself. Mullion keeps its "Always show" pins as ordinary widget options.
-- **Effect on Mullion:** the helper's auto/always/never choice per tile, its quiet calendars and its noise-control switch stay at their defaults.

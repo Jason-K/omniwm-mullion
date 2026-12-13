@@ -95,13 +95,11 @@ through without an error, so stale ones do nothing.
 
 ## Open
 
-- **The helper's tile choices can't be set.** OmniWM runs a component
-  placed in a bar lane on its manifest's defaults: `shell.luau` and the
-  Settings app cannot change them. So the helper's auto/always/never per
-  tile is fixed at its defaults, and the README's advice to set a tile to
-  Always or Never in the helper's options does not work. The widgets'
-  "Always show" options are the working switch. Fix: move the choices to
-  widget options, or ask OmniWM to accept options for lane components.
+- **Two switches for one tile.** OmniWM 0.9.5 applies saved options to a
+  bar-lane component (OmniWM #1483), so the helper's auto/always/never per
+  tile now works from `shell.luau` and Settings. The widgets' "Always show"
+  options were the workaround and now repeat it. Fix: drop the pins and
+  keep the helper's choice as the one switch.
 - **Control Center can open on the last detail.** It resets to the
   Overview when its bar icon is pressed after the sheet has been gone for
   1.5 s or more (`controlCenter.reset`, `lib/mullion/control-center.luau`).

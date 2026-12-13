@@ -22,13 +22,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The OmniWM builds Mullion is checked against: their omniwm.d.luau
-        # and default style. Only the newest canary tested: Mullion uses
-        # shell API from after the 0.9.0 release, which no longer
-        # type-checks against it.
+        # The OmniWM build Mullion is checked against: its omniwm.d.luau and
+        # default style. Mullion needs 0.9.5 or later (minOmniWM), so only
+        # the newest release or canary tested.
         omniwm:
-          - name: canary 20261211-0448
-            commit: e264a70377b1756b79226b26cfbae5053d31c0f4
+          - name: v0.9.5
+            commit: ecc0cf6defba0c9b7140f6967ea82deefc6a2e9c
     env:
       # Install only the versions and checksums recorded in mise.lock.
       MISE_LOCKED: "1"

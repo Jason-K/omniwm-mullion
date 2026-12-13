@@ -2,7 +2,7 @@
 
 By default, AirPods noise control is an orb on the bar, above the controls capsule. It can sit in the sound panel instead, the way the macOS Sound menu shows it: click the AirPods row while they are the output, and **Listening Mode** and **Conversation Awareness** open under it.
 
-It needs [pods-control](optional-dependencies.md#airpods-noise-control-pods-control) and an OmniWM build after 0.9.0.
+It needs [pods-control](optional-dependencies.md#airpods-noise-control-pods-control).
 
 ## Set it up
 

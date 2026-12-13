@@ -74,7 +74,7 @@ omniwmctl shell trigger controls join       # join the meeting running now or st
 omniwmctl shell trigger controls mic-mute   # mute or unmute the microphone
 ```
 
-`join` opens the same call link as the calendar's **Join** button, so it needs the Mullion helper. From OmniWM builds after 0.9.0, a style installed from GitHub opens links by itself only after you allow it, so the first `join` asks first. Each runs once, however many displays show the bar.
+`join` opens the same call link as the calendar's **Join** button, so it needs the Mullion helper. A style installed from GitHub or Community opens links by itself only after you allow it (**Settings > Network & Permissions > Opening Links**), so the first `join` asks first. Each runs once, however many displays show the bar.
 
 ### Workspace labels
 

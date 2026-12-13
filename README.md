@@ -4,7 +4,7 @@ An [OmniWM](https://github.com/OmniNull/OmniWM) shell style: a vertical Liquid G
 
 ## Install
 
-In OmniWM, open **Settings > Styles & Widgets > Get Styles > Add from GitHub…**, paste this repository's URL, install **Mullion** and choose **Use Style**.
+Mullion needs OmniWM 0.9.5 or later. In OmniWM, open **Community** (from the status menu, the command palette or **Settings > Styles & Widgets**), choose **Add from GitHub…**, paste this repository's URL, install **Mullion** and choose **Use Style**.
 
 ## Optional dependencies
 
@@ -50,7 +50,7 @@ make install    # check and test, back up the installed copy, then update ~/.con
 make uninstall  # switch to the default style if this one is in use, then move it to ~/.config/omniwm/shell/.backups/make-mullion-<date>
 ```
 
-CI runs the same checks against OmniWM's own sources at the commit listed under `matrix.omniwm` in `.github/workflows/check.yml`: the newest canary tested, so move it when you install a newer canary. The 0.9.0 release is no longer checked, because Mullion uses shell API added after it.
+CI runs the same checks against OmniWM's own sources at the commit listed under `matrix.omniwm` in `.github/workflows/check.yml`: the OmniWM release or canary Mullion was last tested with, so move it when you install a newer one. Mullion needs 0.9.5 or later (`minOmniWM` in `styles/mullion/style.luau`): it uses shell API added after 0.9.0, and Community installs packages with programs only from 0.9.5.
 
 OmniWM runs the helper's `provider.zsh` only while it approves the script's exact contents (by its SHA-256, under `shellPermissions` in `~/.config/omniwm/settings.luau`). When an install changes the script, the helper stops until you approve it again in **Settings**, and `make install` says so. To carry your approval forward instead, run:
 
