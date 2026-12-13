@@ -5,7 +5,8 @@
 -- Column map: the active workspace's scrolling strip in miniature, on a
 -- glass tile. Each Niri column is a bar, left to right and wrapping every
 -- few columns; windows stacked in a column split it, a tabbed column stays
--- whole. The focused column is accent-tinted. Click a column to focus it.
+-- whole. The focused column is accent-tinted; in a stacked one, only the
+-- focused window's pane is. Click a column to focus it.
 -- Hidden on Dwindle workspaces and below the minimum number of columns.
 -- Settings (settings.luau): minColumns, perRow.
 --
@@ -104,8 +105,22 @@ local function cell(column: Column, w: number, cellHeight: number?)
     else
         local h = (bodyHeight - (segments - 1)) / segments
         local segRadius = math.min(radius, h / 2)
-        for _ = 1, segments do
-            props[#props + 1] = ui.box{ w = w, h = h, radius = segRadius, fill = fill }
+        -- In the focused stacked column only the focused window's pane is
+        -- accent; its siblings stay a softer accent. Past the segment cap,
+        -- the last segment stands for the windows below it.
+        local focusedSegment = 0
+        if focused and segments > 1 then
+            for index, item in column.items do
+                if item.focused then
+                    focusedSegment = math.min(index, segments)
+                    break
+                end
+            end
+        end
+        for segment = 1, segments do
+            local segmentFill = if focusedSegment == 0 then fill
+                elseif segment == focusedSegment then "accent" else "accent/0.35"
+            props[#props + 1] = ui.box{ w = w, h = h, radius = segRadius, fill = segmentFill }
         end
     end
     return ui.column(props)

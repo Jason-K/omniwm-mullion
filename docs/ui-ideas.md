@@ -177,9 +177,11 @@ Checked against the code on `main` and, for Control Center, the live panel. The 
 - **6. Keep the highlight, drop the scroll.** The column map tints a whole focused column; tinting only the focused window in a stacked column keeps accent meaning focus. Scrolling the map to change columns adds a gesture to a widget that is off by default, and a click on a column already does it.
 - **9. Smaller: only the Light Mode track.** Seen live (2026-12-13), the Batteries panel's rings already match the bar's in shape: round caps, the symbol inside. They are green at a normal charge, as in Apple's Batteries widget, where the bar's tile is neutral. That difference stays: green in a battery list means charged, not an alert. What `stats.gauge` lacks is `glass.emptyTrack`, so its empty track is a fixed `foreground/0.16`; check it in Light Mode and switch only if it fades. Checked live (2026-12-13, Watch and iPhone rows): it does not fade. The track reads about 205 on a 237 panel in Light Mode and 71 on 42 in Dark Mode, so `stats.gauge` stays and this half is closed too. Drop the Bluetooth half: the Bluetooth panel's small battery pill matches the macOS Bluetooth menu, and a ring in every device row would add rings the review cut back.
 
+Done (2026-12-13), in the smaller shape above. 4: sung lines dim to `secondaryForeground/0.45`. 5: the AirPods row's subtitle is the mode in use while its modes are closed; a paused app's name dims with its icon; an app's name crossfades to a live percentage while its slider is dragged. 6: in the focused stacked column only the focused window's pane is `accent`, its siblings `accent/0.35`. Round 2 is closed.
+
 ### Popovers & Controls
 
-- [ ] **1. Control Center Overview: inline Battery drill-down & Now Playing mini-progress** (`styles/mullion/lib/mullion/control-center.luau`)
+- [x] **1. (Dropped) Control Center Overview: inline Battery drill-down & Now Playing mini-progress** (`styles/mullion/lib/mullion/control-center.luau`)
   - Drill inline from the Overview Battery capsule into Mullion's Batteries view (with `< Back`, keeping Settings on right-click) to match Wi-Fi and Bluetooth.
   - Add a slim 2.5 pt track-progress hairline inside the Overview Now Playing squircle (when duration is known) and make clicking the title/subtitle jump to the Media tab (or open the player).
 
@@ -191,17 +193,17 @@ Checked against the code on `main` and, for Control Center, the live panel. The 
   - When `upcomingCard` is currently running (`"Now"`), show remaining time (`"Now · 18m left"`) and a slim elapsed-progress bar along the bottom of the card.
   - Surface a compact `video.fill` Join quick-action on an `agendaRow` that resolves `event.join`, from 30 minutes before it starts (same rule as the card).
 
-- [ ] **4. Now Playing popover: Apple Music lyrics hierarchy & clickable title** (`styles/mullion/lib/mullion/media-panel.luau`)
+- [x] **4. Now Playing popover: Apple Music lyrics hierarchy & clickable title** (`styles/mullion/lib/mullion/media-panel.luau`)
   - Step the active synced lyric line to `13 pt` semibold `foreground`, recede already-sung past lines (`secondaryForeground/0.45`), and keep upcoming lines at `secondaryForeground/0.78`.
   - Make the title/subtitle block clickable to open the playing app.
 
-- [ ] **5. Sound popover: collapsed AirPods mode subtitle & sharper app mixer** (`styles/mullion/lib/audio.luau`, `noise-control.luau`)
+- [x] **5. Sound popover: collapsed AirPods mode subtitle & sharper app mixer** (`styles/mullion/lib/audio.luau`, `noise-control.luau`)
   - Show the active listening mode (`"Noise Cancellation"`, `"Transparency"`, etc.) as the AirPods row's `subtitle` while the drawer is collapsed.
   - Dim paused app names in the Applications mixer alongside their icons and show live `%` while dragging an app slider.
 
 ### Bar & Workspace Craft
 
-- [ ] **6. Niri Column Map: focused-window segment highlight & scroll-to-cycle** (`styles/mullion/widgets/columns/init.luau`)
+- [x] **6. Niri Column Map: focused-window segment highlight & scroll-to-cycle** (`styles/mullion/widgets/columns/init.luau`)
   - Accent only the focused window pane inside a stacked column (`"accent"`) and soften sibling panes (`"accent/0.35"`).
   - Add `onScroll` on the Column Map tile to cycle column focus without targeting 4–6 pt vertical bars.
 
@@ -214,5 +216,5 @@ Checked against the code on `main` and, for Control Center, the live panel. The 
   - Show a quiet `10 pt` tabular peak scale caption on the Network sparkline (`"1.4 MB/s"`) so low-traffic ripples aren't visually indistinguishable from peak spikes.
   - Tint the Memory progress bar from macOS `memory.pressure` (`warning` → amber, `critical` → red) instead of only raw `>= 90%`, matching the Live Activity memory alert orb.
 
-- [ ] **9. Unify Batteries & Bluetooth device rings on `gauges.closed`** (`styles/mullion/lib/mullion/batteries-panel.luau`, `network-panels.luau`)
+- [x] **9. (Closed) Unify Batteries & Bluetooth device rings on `gauges.closed`** (`styles/mullion/lib/mullion/batteries-panel.luau`, `network-panels.luau`)
   - Switch `batteries-panel.luau` from OmniWM's default `stats.gauge` to Mullion's `gauges.closed` (rounded caps + Light-Mode-aware `glass.emptyTrack`) and match Bluetooth popover's battery indicator to the same circular gauge language.

@@ -66,6 +66,22 @@ function noise.chevron(ctx)
             look.glyph{ name = "chevron.right", w = 12, h = 12, color = "secondaryForeground" } } }
 end
 
+-- The AirPods row's subtitle: the listening mode in use while the band is
+-- closed, as the macOS Sound menu shows it; nil while open or unknown.
+function noise.subtitle(ctx): string?
+    local reading = noise.reading(ctx)
+    if not reading or noise.isOpen(ctx) then
+        return nil
+    end
+    local mode = shown(ctx, reading, "mode")
+    for _, entry in reading.modes do
+        if entry.id == mode then
+            return entry.name
+        end
+    end
+    return nil
+end
+
 -- The AirPods row's click while they are the output: opens or closes the band.
 function noise.toggle(next)
     next.state.listeningOpen = not (next.state.listeningOpen == true)

@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 -- Copyright (C) 2026 olujicz
 --
--- Modified by olujicz: 2026-12-07 to 2026-12-11.
+-- Modified by olujicz: 2026-12-07 to 2026-12-13.
 -- OmniWM's Default lib/audio.luau with local changes:
 -- * the headphone kinds' symbols are their own table, audio.HEADPHONES,
 --   which Mullion's controls pill reads too;
@@ -26,6 +26,9 @@
 -- * AirPods listening modes and Conversation Awareness open under the
 --   AirPods output row when it is clicked while in use, as in the Sound menu, once the
 --   mullion-airpods Flex commands load (lib/mullion/noise-control.luau);
+--   while they are closed, the mode in use is the row's subtitle;
+-- * a paused app's name dims with its icon in the mixer, and the name
+--   crossfades to a live percentage while the app's slider is dragged;
 -- * scrolling counts steps with util.scrollSteps (lib/mullion/util.luau), so
 --   a mouse wheel notch is one step however small macOS makes its delta;
 -- * the panel ends with "Sound Settings…", as the macOS Sound menu does.
@@ -39,6 +42,8 @@ local util = require("./mullion/util")
 
 local audio = {}
 local PRECISE_POINTS_PER_STEP = 12
+-- A paused app's icon and name in the mixer.
+local PAUSED = 0.6
 local TRANSPORT = {
     builtin = "laptopcomputer", usb = "cable.connector", bluetooth = "headphones", hdmi = "display",
     displayport = "display", airplay = "airplayaudio", thunderbolt = "bolt.horizontal",
@@ -240,6 +245,7 @@ function audio.content(ctx, requested: number?, m)
             outputs[#outputs + 1] = look.listRow{ key = "output:" .. output.select, w = width,
                 badge = look.badge(output.symbol, output.default, output.select),
                 title = output.name, selected = output.default,
+                subtitle = if listening then noise.subtitle(ctx) else nil,
                 onClick = if listening then noise.toggle else output.select,
                 trailing = if listening then { noise.chevron(ctx) } else nil,
                 reserve = if listening then 32 else nil }
@@ -268,14 +274,24 @@ function audio.content(ctx, requested: number?, m)
             look.sectionLabel("Applications", width) }
         for _, app in m.apps do
             local key = "volumeDrag:" .. app.id
+            local level = drag.level(ctx.state, key, app.level)
+            local dragging = drag.active(ctx.state, key)
+            local rest = if app.playing then 1 else PAUSED
+            -- A paused app's name dims with its icon. While its slider is
+            -- dragged, the name crossfades in place to the live percentage,
+            -- as the Sound slider's max glyph does.
             mixer[#mixer + 1] = ui.row{ key = "app:" .. app.id, w = width, h = 26, pad = 0, gap = 8,
-                ui.icon{ app = app.id, w = 18, h = 18, opacity = if app.playing then 1 else 0.6,
-                    animate = look.gentle },
-                look.text{ text = app.name, size = 12, w = 78, maxWidth = 78 },
+                ui.icon{ app = app.id, w = 18, h = 18, opacity = rest, animate = look.gentle },
+                ui.stack{ key = "app-label:" .. app.id, w = 78, h = 18,
+                    look.text{ text = app.name, size = 12, w = 78, maxWidth = 78,
+                        opacity = if dragging then 0 else rest, animate = look.gentle },
+                    look.text{ text = ctx.format.percent(level), size = 11, weight = "semibold",
+                        style = "mono", w = 78, color = "foreground", decorative = true,
+                        opacity = if dragging then 1 else 0, animate = look.gentle } },
                 look.slider(ctx, { key = "app-slider:" .. app.id, w = math.max(60, width - 142), h = 22,
                     trackH = 4, thumbW = 16, thumbH = 12,
-                    value = drag.level(ctx.state, key, app.level), muted = app.muted,
-                    dragging = drag.active(ctx.state, key),
+                    value = level, muted = app.muted,
+                    dragging = dragging,
                     onChange = drag.handler(key, drag.setPercent(app.command), true) }),
                 look.muteButton(app.muted, app.mute, { key = "app-mute:" .. app.id, w = 22, h = 22 }, app.symbol) }
         end

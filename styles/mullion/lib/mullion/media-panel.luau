@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 -- Copyright (C) 2026 olujicz
 --
--- Modified by olujicz: 2026-12-08 to 2026-12-11. The track clock and the
+-- Modified by olujicz: 2026-12-08 to 2026-12-13. The track clock and the
 -- lyrics list follow OmniWM's Default lib/media.luau; the rest is new.
 --
 -- Native macOS 27 Now Playing popover.
@@ -30,6 +30,8 @@ local EQ_BARS = table.freeze({
 local EQ_BANDS = table.freeze({ 1, 27, 48 })
 local LYRIC_APPEAR = table.freeze({ opacity = 0, animate = glass.GENTLE })
 local LYRIC_EXIT = table.freeze({ opacity = 0, animate = TEXT_FADE })
+-- Lyric lines already sung, a step quieter than the ones to come.
+local SUNG_COLOR = "secondaryForeground/0.45"
 
 -- A track time as Music shows it: M:SS under an hour, else H:MM:SS.
 function media.formatClock(seconds: number): string
@@ -272,7 +274,19 @@ local function lyricsSection(L, lyric, contentW: number, trackKey: string)
     if lyric.visible then
         local list: { [any]: any } = { key = "panel-lyrics-body", w = contentW, h = LYRICS_BODY_H, gap = 3,
             center = false, scroll = true }
+        -- Lines before the current one are already sung and recede further,
+        -- as in Music; with no current line yet, none are.
+        local sung = false
         for _, line in lyric.visible do
+            if line.current then
+                sung = true
+                break
+            end
+        end
+        for _, line in lyric.visible do
+            if line.current then
+                sung = false
+            end
             list[#list + 1] = ui.row(glass.pressable({ key = trackKey .. ":" .. line.seek,
                 w = contentW, pad = 5, radius = 10,
                 hover = if line.current then "foreground/0.12" else glass.HOVER,
@@ -284,7 +298,8 @@ local function lyricsSection(L, lyric, contentW: number, trackKey: string)
                 onClick = line.seek,
                 L.text{ text = line.text, size = 12, maxWidth = contentW - 10, lines = 2,
                     weight = if line.current then "semibold" else "regular",
-                    color = if line.current then "foreground" else "secondaryForeground/0.75",
+                    color = if line.current then "foreground"
+                        elseif sung then SUNG_COLOR else "secondaryForeground/0.75",
                     animate = glass.GENTLE } }, 0.98))
         end
         body = ui.column(list)
