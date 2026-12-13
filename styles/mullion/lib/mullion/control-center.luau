@@ -435,25 +435,41 @@ local function togglesRow(L, ctx, outerW: number)
 end
 
 -- A module's title that opens its detail: the title and a chevron, 16 pt
--- high, the whole row a plain click.
+-- high, the whole row a plain click. No hover fill, which would hug the
+-- text: on hover the chevron brightens and steps 2 pt right, the way a
+-- disclosure answers on macOS. The hover is kept in ctx.state.ccTitleHover,
+-- since a hover fill cannot recolour a child.
 local TITLE_H = 16
-local function openingTitle(L, title: string, width: number, detail: string)
-    return ui.row{ w = width, h = TITLE_H, gap = 4, hover = glass.HOVER, radius = 6,
-        onClick = opener(detail), help = "Show " .. title,
+local function openingTitle(L, ctx, title: string, width: number, detail: string)
+    local hovered = ctx.state.ccTitleHover == detail
+    return ui.row{ w = width, h = TITLE_H, gap = 4, help = "Show " .. title,
+        onHover = function(owner, event)
+            if event.phase == "began" then
+                owner.state.ccTitleHover = detail
+            elseif event.phase == "ended" and owner.state.ccTitleHover == detail then
+                owner.state.ccTitleHover = nil
+            end
+        end,
+        onClick = function(owner)
+            owner.state.ccTitleHover = nil
+            owner.state.overviewDetail = detail
+        end,
         L.panelTitle(title, width - 14),
         ui.box{ grow = 1 },
-        L.glyph{ name = "chevron.right", w = 10, h = 10, color = "secondaryForeground" } }
+        L.glyph{ key = "cc-open-" .. detail, name = "chevron.right", w = 10, h = 10,
+            color = if hovered then "foreground" else "secondaryForeground",
+            dx = if hovered then 2 else 0, animate = glass.GENTLE } }
 end
 
 -- A floating pill with a title over a slider row: 12 pt padding, a 16 pt
 -- title that opens `detail`, 4 pt and the 24 pt slider row, held fixed for
 -- overviewHeight.
 local SLIDER_PILL_H = 12 + TITLE_H + 4 + controls.SLIDER_H + 12
-local function sliderPill(L, outerW: number, title: string, detail: string, row, onScroll)
+local function sliderPill(L, ctx, outerW: number, title: string, detail: string, row, onScroll)
     return ui.column(floatingModule({
         w = outerW, h = SLIDER_PILL_H, radius = 24, pad = 12, gap = 4, center = false,
         onScroll = onScroll,
-        openingTitle(L, title, outerW - 24, detail),
+        openingTitle(L, ctx, title, outerW - 24, detail),
         row,
     }))
 end
@@ -480,7 +496,7 @@ local function displayPill(L, ctx, outerW: number)
             omniwm.run(string.format("%s set %d", disp.command, value))
         end
     end
-    return sliderPill(L, outerW, "Display", "displays", ui.row{ w = inner, gap = 8,
+    return sliderPill(L, ctx, outerW, "Display", "displays", ui.row{ w = inner, gap = 8,
         ui.stack{ w = 22, h = 22, L.glyph{ name = "sun.min", size = 14, color = "secondaryForeground" } },
         controls.slider(ctx, {
             key = "cc-display-brightness-" .. disp.id, w = inner - 66, h = controls.SLIDER_H,
@@ -501,7 +517,7 @@ local function soundPill(L, ctx, outerW: number)
     end
     local muted = ctx.data.muted == true
     local inner = outerW - 24
-    return sliderPill(L, outerW, "Sound", "sound", controls.volumeRow(L, ctx, { key = "cc-sound",
+    return sliderPill(L, ctx, outerW, "Sound", "sound", controls.volumeRow(L, ctx, { key = "cc-sound",
         w = inner, sliderW = inner - 66, muteH = 22, muted = muted, mute = "volume mute",
         level = math.clamp(vol / 100, 0, 1) }))
 end
@@ -512,7 +528,7 @@ end
 local function overviewModules(L, ctx, outerW: number, nowPlaying)
     local items = { heroRow(L, ctx, outerW), glass.divider(ctx, outerW) }
     if nowPlaying then
-        items[#items + 1] = openingTitle(L, "Now Playing", outerW, "media")
+        items[#items + 1] = openingTitle(L, ctx, "Now Playing", outerW, "media")
     end
     for _, row in media.rows(L, ctx, nowPlaying, outerW, { lyrics = false }) do
         items[#items + 1] = row
