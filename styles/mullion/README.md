@@ -38,6 +38,7 @@ To add in **Add Widget…**, on the same glass tile:
 
 - **Weather** (`weather`): the conditions and temperature once a city is set in its options. Click for the forecast.
 - **Column map** (`columns`): the active workspace's columns in miniature, the focused one in the accent colour; click a column to focus it. Options: from how many columns it shows, and columns per row. While it is on the bar, the workspaces show each window of a stacked Niri column, not one icon per app. OmniWM lists column members apart for it.
+- **Menu bar apps**: any running app's menu bar item as a tile (OmniWM 0.9.5). Click opens its menu (or the app's own, with **On click: Native**); right-click always opens the app's own.
 - OmniWM's own widgets, such as Calendar, World Clock and Active Window.
 
 ### Menu bar tiles

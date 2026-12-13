@@ -240,6 +240,23 @@ end
 -- capsule, the same cross-axis footprint as the shared pills, so any widget
 -- added in Settings > Styles & Widgets > Bar fits in. The widget sets its
 -- click and tooltip on the returned capsule.
+-- A lone app icon or menu bar snapshot (OmniWM's Menu Bar Apps widget, in
+-- Themed or Mirror) comes sized for the Default skin: shrink it into
+-- Mullion's app icon box, shape kept. Across a vertical bar it stays in the
+-- box; along a horizontal bar a wide snapshot keeps its length and returns
+-- true, so the capsule grows around it.
+local function fitLoneImage(ctx, props, vertical: boolean): boolean
+    local child = props[1]
+    if #props ~= 1 or type(child) ~= "table" or (child.image == nil and child.app == nil)
+        or type(child.w) ~= "number" or type(child.h) ~= "number" or child.w <= 0 or child.h <= 0 then
+        return false
+    end
+    local box = L.px(ctx, "icon")
+    local k = math.min(1, box / child.h, if vertical then box / child.w else 1)
+    child.w, child.h = child.w * k, child.h * k
+    return not vertical and child.w > box
+end
+
 function pills.barButton(ctx, props)
     if props.symbol then
         table.insert(props, 1, L.barGlyph(ctx, { name = props.symbol, size = L.px(ctx, "symbol"),
@@ -254,6 +271,7 @@ function pills.barButton(ctx, props)
     end
     local size = pillWidth(ctx)
     local vertical = glass.isVertical(ctx)
+    fit = fitLoneImage(ctx, props, vertical) or fit
     if props.hover then
         props.hoverAnimate = props.hoverAnimate or "smooth"
     end

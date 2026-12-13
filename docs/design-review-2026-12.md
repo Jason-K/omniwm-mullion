@@ -112,6 +112,10 @@ Two bugs were fixed first:
   Reduce Transparency makes every `material` opaque, and Mullion's glass is
   all `material`. Increase Contrast cannot reach a style yet; asked for in
   `docs/upstream-bugs.md`.
+- **Menu bar apps:** OmniWM 0.9.5's Menu Bar Apps widget uses Mullion's
+  tile. Its app icon or menu bar snapshot shrinks to the size of a
+  workspace app icon, shape kept; a wide snapshot widens a horizontal
+  tile and shrinks to fit a vertical one (`tests/status-item.test.luau`).
 
 ## Removed so far
 
