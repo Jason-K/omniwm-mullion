@@ -55,12 +55,21 @@ $*
 }" >|$OMNIWM_SETTINGS
 }
 approve() { sh $ROOT/tools/approve.sh ${1:-approve} $DEST $BACKUPS </dev/null }
+# settings.luau as it is now, through cat, so a missing file fails a check
+# instead of reading as empty on both sides of it.
+contents() {
+    if [[ -f $OMNIWM_SETTINGS ]]; then
+        cat -- $OMNIWM_SETTINGS
+    else
+        print -r -- "(no $OMNIWM_SETTINGS)"
+    fi
+}
 
 # Carried forward: only this entry's SHA-256 changes, the diff is shown.
 settings "$(entry helper $DEST/widgets/helper $OLD false)
 $(entry helper /elsewhere/widgets/helper $OTHER false)"
 chmod 600 $OMNIWM_SETTINGS
-original=$(<$OMNIWM_SETTINGS)
+original=$(contents)
 out=$(approve)
 check "approved" "$?" "0"
 check "diff shown" "$(grep -c '^+echo new' <<<$out)" "1"
@@ -71,42 +80,48 @@ check "other entry kept" "$(grep -c "sha256 = \"$OTHER\"" $OMNIWM_SETTINGS)" "1"
 check "entry shape kept" "$(grep -c 'provider.zsh' $OMNIWM_SETTINGS)" "2"
 check "mode kept" "$(stat -f %Lp $OMNIWM_SETTINGS)" "600"
 check "no temporary left" "$(ls -A $WORK | grep -c '^\.settings')" "0"
-before=$(<$OMNIWM_SETTINGS)
+before=$(contents)
+check "settings read" "$(( ${#before} > 0 ))" "1"
 out=$(approve)
 check "already approved: quiet" "$out" ""
-check "already approved: unchanged" "$(<$OMNIWM_SETTINGS)" "$before"
+check "already approved: unchanged" "$(contents)" "$before"
 
 # check only tells, and writes nothing.
 settings "$(entry helper $DEST/widgets/helper $OLD false)"
-before=$(<$OMNIWM_SETTINGS)
+before=$(contents)
+check "settings read" "$(( ${#before} > 0 ))" "1"
 out=$(approve check)
 check "check tells" "$(grep -c 'APPROVE=1' <<<$out)" "1"
-check "check writes nothing" "$(<$OMNIWM_SETTINGS)" "$before"
+check "check writes nothing" "$(contents)" "$before"
 
 # Never approved from this folder: nothing written.
 settings "$(entry helper /elsewhere/widgets/helper $OLD false)"
-before=$(<$OMNIWM_SETTINGS)
+before=$(contents)
+check "settings read" "$(( ${#before} > 0 ))" "1"
 approve >/dev/null
-check "other folder: unchanged" "$(<$OMNIWM_SETTINGS)" "$before"
+check "other folder: unchanged" "$(contents)" "$before"
 settings "$(entry signpost $DEST/widgets/helper $OLD false)"
-before=$(<$OMNIWM_SETTINGS)
+before=$(contents)
+check "settings read" "$(( ${#before} > 0 ))" "1"
 approve >/dev/null
-check "other program: unchanged" "$(<$OMNIWM_SETTINGS)" "$before"
+check "other program: unchanged" "$(contents)" "$before"
 
 # Denied: left denied.
 settings "$(entry helper $DEST/widgets/helper $OLD true)"
-before=$(<$OMNIWM_SETTINGS)
+before=$(contents)
+check "settings read" "$(( ${#before} > 0 ))" "1"
 out=$(approve)
-check "denied: unchanged" "$(<$OMNIWM_SETTINGS)" "$before"
+check "denied: unchanged" "$(contents)" "$before"
 check "denied: said" "$(grep -c denied <<<$out)" "1"
 
 # Two matching entries: refused.
 settings "$(entry helper $DEST/widgets/helper $OLD false)
 $(entry helper $DEST/widgets/helper $OTHER false)"
-before=$(<$OMNIWM_SETTINGS)
+before=$(contents)
+check "settings read" "$(( ${#before} > 0 ))" "1"
 approve >/dev/null 2>&1
 check "ambiguous: fails" "$?" "1"
-check "ambiguous: unchanged" "$(<$OMNIWM_SETTINGS)" "$before"
+check "ambiguous: unchanged" "$(contents)" "$before"
 
 # No backup holds the approved copy: approved, without a diff.
 settings "$(entry helper $DEST/widgets/helper $OTHER false)"
