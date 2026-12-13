@@ -53,3 +53,12 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
 - **Expected:** the setting in `ctx.data` (for example `ctx.data.accessibility.increaseContrast`), redrawing widgets when it changes, as OmniWM already does for Reduce Motion and Reduce Transparency on its own side.
 - **Workaround:** none.
 - **Effect on Mullion:** the 12% separators (`glass.SEPARATOR`), inset hairlines and grey secondary symbols keep their low contrast for people who asked for more.
+
+## A paused app still counts as playing in the volume mixer
+
+- **Seen with:** OmniWM 0.9.5 (build ecc0cf6de), Spotifast paused from its own controls, in Mullion's Sound panel (`ctx.data.audioApps`).
+- **What happens:** the paused app stays `playing = true`. At 100% volume it should drop out of the mixer, and Mullion would dim its icon and name; it stays listed at full strength instead.
+- **Expected:** `playing` turns false while the app is paused.
+- **Likely cause:** `AppAudioProcess.all()` (`AppVolumeMixer.swift`) reads `playing` from `kAudioProcessPropertyIsRunningOutput`. Players that keep their audio output open while paused stay "running". Now Playing already knows the app is paused (`ctx.data.media.playing`), so OmniWM could take that for the app whose bundle matches `media.bundle`.
+- **Workaround:** none in Mullion yet. The Sound panel could read `ctx.data.media` for that one app itself.
+- **Effect on Mullion:** a paused app's row in the Sound panel neither leaves the list nor dims.
