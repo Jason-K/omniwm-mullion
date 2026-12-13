@@ -102,7 +102,17 @@ through without an error, so stale ones do nothing.
   Always or Never in the helper's options does not work. The widgets'
   "Always show" options are the working switch. Fix: move the choices to
   widget options, or ask OmniWM to accept options for lane components.
-
+- **Control Center can open on the last detail.** It resets to the
+  Overview when its bar icon is pressed after the sheet has been gone for
+  1.5 s or more (`controlCenter.reset`, `lib/mullion/control-center.luau`).
+  Opening it with a keyboard shortcut, or reopening it within 1.5 s, can
+  show the detail it closed on. OmniWM tells a widget nothing when its
+  popover opens or closes, so there is no better signal yet.
+- **Rings and amber, partly done.** The settings cut already removed the
+  numerals from the vertical battery and headphone rings and the amber
+  keyboard-layout pill. `gauges.valueRing` is still used by the volume
+  scroll HUD and the Live Activity's CPU, temperature and disk alerts; step
+  2 of Next removes those.
 - **No display brightness on some Macs.** The Display pill now always
   shows and opens Displays, but says "Unavailable" when OmniWM can set no
   display's brightness. Why OmniWM finds none on the owner's Mac is not yet
