@@ -2,8 +2,9 @@
 -- Copyright (C) 2026 olujicz
 --
 -- Native macOS 27 Golden Gate Control Center: one smoky Liquid Glass sheet,
--- like every other Mullion popover, holding the Overview's modules, and
--- toggles and sliders in the other tabs.
+-- like every other Mullion popover, holding the Overview's modules. A
+-- module opens its detail in place (Wi-Fi, Bluetooth, Now Playing, Sound,
+-- Displays), with a Back button; there are no tabs.
 
 local glass = require("./glass")
 local controls = require("./controls-ui")
@@ -13,9 +14,37 @@ local networkPanels = require("./network-panels")
 local pills = require("./pills")
 local power = require("./power")
 local vars = require("./vars")
+local scrollHud = require("./scroll-hud")
+local util = require("./util")
 
 local controlCenter = {}
-local TAB_SLIDE = table.freeze({ response = 0.26, bounce = 0.12 })
+
+-- The details a module opens (ctx.state.overviewDetail). Wi-Fi, Bluetooth
+-- and Now Playing are drawn here from their models; Sound and Displays are
+-- the widget's body (widgets/control-center/init.luau).
+local DETAILS = table.freeze({
+    wifi = "Wi-Fi",
+    bluetooth = "Bluetooth",
+    media = "Now Playing",
+    sound = "Sound",
+    displays = "Displays",
+})
+
+-- The detail open, or nil for the Overview: anything else stored is dropped.
+function controlCenter.detail(state): string?
+    local detail = state.overviewDetail
+    if type(detail) == "string" and DETAILS[detail] then
+        return detail
+    end
+    state.overviewDetail = nil
+    return nil
+end
+
+local function opener(detail: string)
+    return function(next)
+        next.state.overviewDetail = detail
+    end
+end
 
 -- Lightweight Wi-Fi model for Control Center's inline detail view (avoids a
 -- circular require back through default/lib/wifi -> lib/look).
@@ -104,7 +133,7 @@ local BRIGHTNESS_PREFIX = "display-brightness-"
 -- The texts of its Night Shift card, which the upgrade below finds it by.
 local ON_LABEL, OFF_LABEL, NIGHT_LABEL = "On", "Off", "Night Shift"
 
--- Upgrades Control Center's sub-tab content tree in place with macOS 27 Golden
+-- Upgrades the Displays detail's content tree in place with macOS 27 Golden
 -- Gate interactive toggle switches (Night Shift) and brightness sliders.
 -- dragId, the display whose slider is being dragged, is looked up once by
 -- the caller, not at each node of the tree.
@@ -113,7 +142,7 @@ local function upgradeControlCenterNode(ctx, node, depth: number, dragId: string
         return
     end
 
-    -- Interactive Night Shift card in the Displays sub-tab: replace plain
+    -- Interactive Night Shift card in the Displays detail: replace plain
     -- "On"/"Off" text with a real macOS 27 Liquid Glass toggle switch + badge.
     if node.onClick == "night-shift on" or node.onClick == "night-shift off" then
         local row = node[1]
@@ -153,31 +182,6 @@ local function upgradeControlCenterNode(ctx, node, depth: number, dragId: string
                     value = child.value, color = "accent", dragging = dragId ~= nil and child.key == BRIGHTNESS_PREFIX .. dragId,
                     help = child.help, onChange = child.onChange,
                 })
-            elseif child.key == nil and type(child.value) == "number" and type(child.w) == "number"
-                and child.h == 12 and type(child.onChange) == "function" then
-                -- Upgrade OmniWM's default Media tab scrub bar to Mullion's
-                -- Liquid Glass scrub bar with drag-lens tracking.
-                local forward = child.onChange
-                node[index] = controls.scrubBar(ctx, {
-                    key = "cc-media-scrub", w = child.w, h = 20, trackH = 4,
-                    value = drag.level(ctx.state, "ccMediaDrag", child.value),
-                    dragging = drag.active(ctx.state, "ccMediaDrag"),
-                    onChange = drag.handler("ccMediaDrag", function(level: number)
-                        forward(ctx, { phase = "ended", value = level })
-                    end),
-                })
-            elseif type(child.value) == "number" and child.h == 4 and child.fill == "foreground/0.08"
-                and child.onChange == nil then
-                -- Upgrade System tab gauges to macOS 27 Small over-glass
-                -- progress bars so the empty track stays crisp in Light Mode.
-                child.h = 6
-                child.radius = 3
-                child.fill = glass.emptyTrack(ctx)
-            elseif child.h == 4 and child.radius == 2 and child.fill == "foreground/0.12"
-                and child.onChange == nil and type(child[1]) == "table" then
-                -- Upgrade compact Weather tab range tracks so the empty track
-                -- stays legible in Light Mode.
-                child.fill = glass.emptyTrack(ctx)
             else
                 upgradeControlCenterNode(ctx, child, depth - 1, dragId)
             end
@@ -273,6 +277,10 @@ local function primaryDisplay(ctx)
 end
 
 local GAP, PILL_H = 10, 56
+-- Trackpad points per brightness step (a mouse wheel notch is one step),
+-- the step in percent, and how long a step builds on the last one.
+local SCROLL_POINTS, BRIGHTNESS_STEP = 12, 5
+local BRIGHTNESS_HOLD: scrollHud.StepOptions = { hold = 1 }
 
 -- Wi-Fi and Bluetooth capsules side by side.
 local function heroRow(L, ctx, outerW: number)
@@ -316,7 +324,7 @@ local function heroRow(L, ctx, outerW: number)
         capsuleTile(L, {
             w = halfW, h = PILL_H, active = wifiActive, symbol = wifiSymbol,
             title = wifiTitle, subtitle = wifiSub,
-            onClick = function(next) next.state.overviewDetail = "wifi" end,
+            onClick = opener("wifi"),
             onRightClick = "wifi settings",
             help = "Show Wi-Fi details (right-click for Settings)",
         }),
@@ -324,7 +332,7 @@ local function heroRow(L, ctx, outerW: number)
             w = halfW, h = PILL_H, active = btActive, rune = true,
             title = "Bluetooth", subtitle = btSub,
             onClick = if bt and not btGranted then "bluetooth authorize"
-                else function(next) next.state.overviewDetail = "bluetooth" end,
+                else opener("bluetooth"),
             onRightClick = "bluetooth settings",
             help = if bt and not btGranted then "Allow Bluetooth Access"
                 else "Show Bluetooth details (right-click for Settings)",
@@ -426,13 +434,26 @@ local function togglesRow(L, ctx, outerW: number)
         }) }
 end
 
+-- A module's title that opens its detail: the title and a chevron, 16 pt
+-- high, the whole row a plain click.
+local TITLE_H = 16
+local function openingTitle(L, title: string, width: number, detail: string)
+    return ui.row{ w = width, h = TITLE_H, gap = 4, hover = glass.HOVER, radius = 6,
+        onClick = opener(detail), help = "Show " .. title,
+        L.panelTitle(title, width - 14),
+        ui.box{ grow = 1 },
+        L.glyph{ name = "chevron.right", w = 10, h = 10, color = "secondaryForeground" } }
+end
+
 -- A floating pill with a title over a slider row: 12 pt padding, a 16 pt
--- title, 4 pt and the 24 pt slider row, held fixed for overviewHeight.
-local SLIDER_PILL_H = 12 + 16 + 4 + controls.SLIDER_H + 12
-local function sliderPill(L, outerW: number, title: string, row)
+-- title that opens `detail`, 4 pt and the 24 pt slider row, held fixed for
+-- overviewHeight.
+local SLIDER_PILL_H = 12 + TITLE_H + 4 + controls.SLIDER_H + 12
+local function sliderPill(L, outerW: number, title: string, detail: string, row, onScroll)
     return ui.column(floatingModule({
         w = outerW, h = SLIDER_PILL_H, radius = 24, pad = 12, gap = 4, center = false,
-        L.panelTitle(title, outerW - 24),
+        onScroll = onScroll,
+        openingTitle(L, title, outerW - 24, detail),
         row,
     }))
 end
@@ -448,7 +469,18 @@ local function displayPill(L, ctx, outerW: number)
     local inner = outerW - 24
     local level = drag.level(ctx.state, "ccBrightnessDrag", math.clamp(disp.value / 100, 0, 1))
     local dragging = drag.active(ctx.state, "ccBrightnessDrag")
-    return sliderPill(L, outerW, "Display", ui.row{ w = inner, gap = 8,
+    -- Scrolling over the pill steps the brightness by 5%, as the bar's
+    -- brightness tile did; a step within a second builds on the last one,
+    -- which OmniWM may not have reported yet (scroll-hud.luau).
+    local function scroll(owner, event)
+        local steps = util.scrollSteps(owner, "ccBrightnessScroll", event, SCROLL_POINTS)
+        if steps ~= 0 then
+            local value = scrollHud.step(owner.state, "ccBrightnessHud", math.round(disp.value),
+                steps * BRIGHTNESS_STEP, nil, BRIGHTNESS_HOLD)
+            omniwm.run(string.format("%s set %d", disp.command, value))
+        end
+    end
+    return sliderPill(L, outerW, "Display", "displays", ui.row{ w = inner, gap = 8,
         ui.stack{ w = 22, h = 22, L.glyph{ name = "sun.min", size = 14, color = "secondaryForeground" } },
         controls.slider(ctx, {
             key = "cc-display-brightness-" .. disp.id, w = inner - 66, h = controls.SLIDER_H,
@@ -458,7 +490,7 @@ local function displayPill(L, ctx, outerW: number)
             onChange = drag.handler("ccBrightnessDrag", drag.setPercent(disp.command)),
         }),
         controls.trailingValue(L, ctx, { key = "cc-display", symbol = "sun.max", size = 16,
-            level = level, dragging = dragging }) })
+            level = level, dragging = dragging }) }, scroll)
 end
 
 -- The output volume, with a mute button.
@@ -469,15 +501,19 @@ local function soundPill(L, ctx, outerW: number)
     end
     local muted = ctx.data.muted == true
     local inner = outerW - 24
-    return sliderPill(L, outerW, "Sound", controls.volumeRow(L, ctx, { key = "cc-sound",
+    return sliderPill(L, outerW, "Sound", "sound", controls.volumeRow(L, ctx, { key = "cc-sound",
         w = inner, sliderW = inner - 66, muteH = 22, muted = muted, mute = "volume mute",
         level = math.clamp(vol / 100, 0, 1) }))
 end
 
--- The Overview tab's modules, top to bottom: Now Playing is the music
--- widget's own (media-panel.luau), without lyrics, between hairlines.
+-- The Overview's modules, top to bottom: Now Playing is the music widget's
+-- own (media-panel.luau), without lyrics, between hairlines, under a title
+-- that opens it with lyrics.
 local function overviewModules(L, ctx, outerW: number, nowPlaying)
     local items = { heroRow(L, ctx, outerW), glass.divider(ctx, outerW) }
+    if nowPlaying then
+        items[#items + 1] = openingTitle(L, "Now Playing", outerW, "media")
+    end
     for _, row in media.rows(L, ctx, nowPlaying, outerW, { lyrics = false }) do
         items[#items + 1] = row
     end
@@ -494,14 +530,14 @@ local function overviewModules(L, ctx, outerW: number, nowPlaying)
     return items
 end
 
--- The Overview's height with music playing, which every tab's sheet keeps
+-- The Overview's height with music playing, which every detail keeps
 -- (controlCenter.panel), so the popover, centred on its bar button, does not
--- move when the tab changes. It changes only with the Mac: a battery puts
+-- move when a detail opens. It changes only with the Mac: a battery puts
 -- the toggles on one row; the Display and Sound pills show when they can.
 local function overviewHeight(ctx): number
     local hairline = glass.hairlineFor(ctx)
     local toggles = if ctx.data.battery ~= nil then PILL_H else PILL_H * 2 + GAP
-    local height = PILL_H + 2 * GAP + hairline + media.ART + 2 * GAP + hairline + GAP + toggles
+    local height = PILL_H + 2 * GAP + hairline + TITLE_H + GAP + media.ART + 2 * GAP + hairline + GAP + toggles
     if primaryDisplay(ctx) then
         height += GAP + SLIDER_PILL_H
     end
@@ -512,133 +548,52 @@ local function overviewHeight(ctx): number
 end
 
 -- Native macOS 27 Golden Gate Control Center: one smoky Liquid Glass sheet
--- (look.panel, the same as Bluetooth, Wi-Fi and Sound) holding
--- * the tab switcher at the top;
--- * on Overview, module cards: capsule toggles (solid white when active),
---   the Now Playing squircle and the Display / Sound slider pills;
--- * on the other tabs (Audio, Displays, Media, Calendar, Weather, System),
---   that tab's content.
--- Every tab has the Overview's height, top-aligned, and scrolls if it is
--- taller, so switching tabs never moves the popover.
+-- (look.panel, the same as Bluetooth, Wi-Fi and Sound) holding the
+-- Overview's module cards, or the detail one of them opened (props.detail)
+-- under a Back button. Every view has the Overview's height, top-aligned,
+-- and scrolls if it is taller, so opening a detail never moves the popover.
 function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: number)
     local outerW: number = props.w or 308
     local innerW = outerW - 2 * glass.PANEL_PAD
-    local tabs = props[2]
-    local tabBar = tabs
-    if type(tabs) == "table" and #tabs >= 2 then
-        -- The macOS 27 UI Kit's over-glass segmented control (Large, 28 pt):
-        -- segments flush with the control, the selected one solid accent with
-        -- a white symbol (a lens that slides between segments), and 1 x 18 pt
-        -- dividers that fade out next to it. It spans the sheet's content
-        -- width, inset like every other row of the panel.
-        local count = #tabs
-        local tabWidth = (innerW - (count - 1)) / count
-        local chosen = {}
-        local activeIndex = 1
-        local row: { [any]: any } = { w = innerW, h = 28, gap = 0, pad = 0 }
-        for index, tab in ipairs(tabs) do
-            if type(tab) == "table" then
-                local active = tab.fill ~= nil
-                chosen[index] = active
-                if active then
-                    activeIndex = index
-                end
-                tab.w = tabWidth
-                tab.h = 28
-                tab.radius = 14
-                tab.fill = nil
-                tab.shadow = nil
-                tab.shadowRadius = nil
-                tab.shadowOffset = nil
-                tab.hover = if active then nil else glass.HOVER
-                tab.pressFill = if active then nil else glass.PRESS_FILL
-                tab.pressScale = if active then nil else glass.PRESS
-                local prevClick = tab.onClick
-                if type(prevClick) == "function" then
-                    tab.onClick = function(owner, event)
-                        owner.state.overviewDetail = nil
-                        prevClick(owner, event)
-                    end
-                end
-                local glyph = tab[1]
-                if type(glyph) == "table" then
-                    glyph.color = if active then "#FFFFFFFF" else glass.IDLE_SYMBOL
-                end
-                row[#row + 1] = tab
-            end
-        end
-        for index = count - 1, 1, -1 do
-            local divided = not chosen[index] and not chosen[index + 1]
-            table.insert(row, index + 1, ui.box{
-                key = "cc-tab-div-" .. tostring(index),
-                w = 1,
-                h = 18,
-                radius = 0.5,
-                fill = glass.SEPARATOR,
-                opacity = if divided then 1 else 0,
-                animate = glass.GENTLE,
-                decorative = true,
-            })
-        end
-        local lens = ui.box{
-            key = "cc-tab-lens",
-            align = "leading",
-            dx = (activeIndex - 1) * (tabWidth + 1),
-            w = tabWidth,
-            h = 28,
-            radius = 14,
-            fill = "accent",
-            animate = TAB_SLIDE,
-            trail = true,
-            decorative = true,
-        }
-        tabBar = ui.stack{
-            key = "cc-tab-bar",
-            w = innerW,
-            radius = 14,
-            fill = glass.CARD_FILL,
-            ui.stack{ w = innerW, h = 28, align = "leading", lens, ui.row(row) },
-        }
-    end
-
-    -- The tab the widget resolved (widgets/control-center: a stored "displays"
-    -- or unknown tab becomes a real one), so the sheet and the switcher agree.
-    local tabId = props.tab or ctx.state.tab or (ctx.data.settings or {}).tab or "overview"
+    local detail: string? = props.detail
     local bodyH = overviewHeight(ctx)
     local function sheet(rows)
-        local body: { [any]: any } = { key = "cc-body-" .. tabId, w = innerW, h = bodyH, gap = GAP,
-            center = false, scroll = true }
+        local body: { [any]: any } = { key = "cc-body-" .. (detail or "overview"), w = innerW, h = bodyH,
+            gap = GAP, center = false, scroll = true }
         for _, row in ipairs(rows) do
             body[#body + 1] = row
         end
-        local panel: { [any]: any } = { w = outerW, gap = GAP, open = panelOpen, close = panelClose }
-        if tabBar ~= nil then
-            panel[1] = tabBar
-        end
-        panel[#panel + 1] = ui.column(body)
-        return L.panel(ctx, panel)
+        return L.panel(ctx, { w = outerW, gap = GAP, open = panelOpen, close = panelClose, ui.column(body) })
     end
-    if tabId == "overview" then
-        local detail = ctx.state.overviewDetail
-        if detail == "wifi" or detail == "bluetooth" then
-            local back = function(owner)
-                owner.state.overviewDetail = nil
-            end
-            return sheet(if detail == "wifi"
-                then networkPanels.wifiRows(L, ctx, inlineWifiModel(ctx), innerW, back)
-                else networkPanels.bluetoothRows(L, ctx, inlineBluetoothModel(ctx), innerW, back))
-        end
+    if detail == nil then
         return sheet(overviewModules(L, ctx, innerW, props.media))
     end
-    if tabId == "media" then
-        return sheet(media.rows(L, ctx, props.media, innerW))
+    local function back(owner)
+        owner.state.overviewDetail = nil
     end
-
+    if detail == "wifi" then
+        return sheet(networkPanels.wifiRows(L, ctx, inlineWifiModel(ctx), innerW, back))
+    elseif detail == "bluetooth" then
+        return sheet(networkPanels.bluetoothRows(L, ctx, inlineBluetoothModel(ctx), innerW, back))
+    end
+    local header = networkPanels.backHeader(L, "cc-" .. detail .. "-back", back, DETAILS[detail], innerW)
+    if detail == "media" then
+        local rows = { header }
+        for _, row in ipairs(media.rows(L, ctx, props.media, innerW)) do
+            rows[#rows + 1] = row
+        end
+        return sheet(rows)
+    end
+    local content = props[2]
+    if detail == "sound" and type(content) == "table" and type(content[1]) == "table"
+        and content[1].key == "sound-header" then
+        -- audio.content's own "Sound" title becomes the Back header.
+        content[1][1] = header
+        return sheet({ content })
+    end
     -- Only the slider being dragged shows the lens, not every display's.
-    upgradeControlCenterNode(ctx, props[3], 6, (ctx.state.brightnessDrag or {}).id)
-    -- audio.content ("Sound") and calendar.content (month title) already start
-    -- with their own header row, so omit the duplicate tab heading above them.
-    return sheet(if tabId == "audio" or tabId == "calendar" then { props[3] } else { props[1], props[3] })
+    upgradeControlCenterNode(ctx, content, 6, (ctx.state.brightnessDrag or {}).id)
+    return sheet({ header, content })
 end
 
 return table.freeze(controlCenter)

@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- Copyright (C) 2026 olujicz
 --
--- Tests for the Dim Inactive Windows tile's state in
--- styles/mullion/lib/mullion/control-center.luau (controlCenter.dimming):
--- the helper's mullion.dimming reading, and a click that holds the tile
--- until the reading changes or DIM_HOLD (10 s) passes.
+-- Tests for styles/mullion/lib/mullion/control-center.luau: which detail
+-- the one-page sheet shows (controlCenter.detail), and the Dim Inactive
+-- Windows tile's state (controlCenter.dimming): the helper's
+-- mullion.dimming reading, and a click that holds the tile until the
+-- reading changes or DIM_HOLD (10 s) passes.
 -- Run: luau tests/control-center.test.luau
 --
 -- OmniShell's json and omniwm globals are stood in for as in
@@ -63,6 +64,22 @@ local function context(values)
             return found
         end }
 end
+
+-- The details a module opens; anything else, an old tab name included,
+-- is the Overview, and is dropped from the state.
+for _, name in { "wifi", "bluetooth", "media", "sound", "displays" } do
+    check("detail " .. name, controlCenter.detail({ overviewDetail = name }), name)
+end
+for _, stale in { "system", "calendar", "weather", "audio", "overview", 3 } do
+    local state = { overviewDetail = stale }
+    check("stale " .. tostring(stale), controlCenter.detail(state), nil)
+    check("stale dropped " .. tostring(stale), state.overviewDetail, nil)
+end
+check("no detail", controlCenter.detail({}), nil)
+
+-- No tab to start on: the widget's settings have no tab option.
+local settings = require("../styles/mullion/widgets/control-center/settings")
+check("no tab option", (settings.options :: any).tab, nil)
 
 local on = value("on", { enabled = true })
 local off = value("off", { enabled = false })

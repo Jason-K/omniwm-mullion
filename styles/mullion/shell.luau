@@ -10,11 +10,11 @@ return {
         -- The controls pill's settings (main keyboard layout, battery
         -- percentage) are declared in widgets/controls/settings.luau, the
         -- alerts' and meetings' in widgets/live/settings.luau, and edited in
-        -- Settings, like those of power, brightness, tray and the column map.
+        -- Settings, like those of power, tray and the column map.
     },
     -- Every entry is its own widget: remove, add or reorder them in Settings >
     -- Styles & Widgets > Bar, or right-click one on the bar. Also there to
-    -- add: Mullion's weather, brightness and column map (columns), and
+    -- add: Mullion's weather and column map (columns), and
     -- OmniWM's own widgets (Calendar, World Clock, Active Window…), all on
     -- the same glass tile (lib/look.luau). Tiles that repeat a menu bar item
     -- (OmniWM, tray, Wi-Fi, Bluetooth, Control Center, notifications, power)
@@ -82,7 +82,6 @@ return {
         "control-center",
         "wifi",
         "bluetooth",
-        "brightness",
         "weather",
         "tray",
         "columns",

@@ -2,40 +2,24 @@
 -- Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 -- Copyright (C) 2026 olujicz
 --
--- Modified by olujicz: 2026-12-12.
--- OmniWM's Default Control Center widget, with its own option
--- (settings.luau): whether the tile stays on the bar while the macOS menu
--- bar shows it (lib/mullion/menubar.luau). The Displays tab's brightness and
--- Night Shift join the System tab, so the tabs come out closer in height;
--- the popover keeps one height across tabs (lib/mullion/control-center.luau).
+-- Modified by olujicz: 2026-12-13.
+-- OmniWM's Default Control Center widget as one page without tabs, as on
+-- macOS: the Overview, from which Sound, Now Playing, Displays, Wi-Fi and
+-- Bluetooth open in place with a Back button (ctx.state.overviewDetail,
+-- lib/mullion/control-center.luau). Displays lists every display's
+-- brightness. Its own option (settings.luau): whether the tile stays on the
+-- bar while the macOS menu bar shows it (lib/mullion/menubar.luau).
 
 local look = require("../lib/look")
 local audio = require("../lib/audio")
 local media = require("../lib/media")
-local calendar = require("../lib/calendar")
-local weather = require("../lib/weather")
 local wifi = require("../lib/wifi")
 local bluetooth = require("../lib/bluetooth")
 local battery = require("../lib/battery")
-local stats = require("../lib/stats")
+local controlCenter = require("../lib/mullion/control-center")
 
 local CONTENT = look.panelWidth("control-center")
 local INNER = CONTENT - 24
-local TABS = {
-    { id = "overview", symbol = "square.grid.2x2", label = "Control Center" },
-    { id = "audio", symbol = "speaker.wave.2.fill", label = "Audio" },
-    { id = "media", symbol = "music.note", label = "Media" },
-    { id = "calendar", symbol = "calendar", label = "Calendar" },
-    { id = "weather", symbol = "cloud.sun.fill", label = "Weather" },
-    { id = "system", symbol = "gauge.with.needle", label = "System" },
-}
-local GAUGES = {
-    { key = "cpu", label = "CPU" },
-    { key = "gpu", label = "GPU" },
-    { key = "memory", label = "Memory" },
-    { key = "disk", label = "Disk" },
-}
-
 local function card(props)
     props.w = CONTENT
     return look.group(props)
@@ -86,7 +70,7 @@ local function brightnessCard(ctx, unavailable: string)
     return card{ look.heading("Brightness"), ui.column(rows) }
 end
 
-local function displaysTab(ctx)
+local function displays(ctx)
     local unavailable = "Unavailable"
     local nightShift = ctx.data.nightShift
     local available = nightShift and nightShift.available
@@ -106,49 +90,6 @@ local function displaysTab(ctx)
                 look.glyph{ name = "display", w = 22, h = 16 },
                 look.text{ text = "Displays Settings…", size = 13, grow = 1 },
                 look.glyph{ name = "chevron.right", w = 10, h = 10, color = "secondaryForeground" } } } }
-end
-
-local function gauge(label: string, row)
-    local width = (INNER - 36) / 4
-    return ui.column{ w = width, gap = 6,
-        look.text{ text = if row then row.text else "—", size = 17, weight = "medium" },
-        ui.progress{ value = (row and row.value or 0) / 100, w = width, h = 4, radius = 2, fill = "foreground/0.08",
-            color = if row and row.hot then "warning" else "accent" },
-        look.text{ text = label, size = 11, color = "secondaryForeground" } }
-end
-
-local function systemTab(ctx)
-    local rows = {}
-    for _, row in stats.model(ctx).rows do
-        rows[row.key] = row
-    end
-    local gauges = { w = INNER, gap = 12 }
-    for _, entry in GAUGES do
-        gauges[#gauges + 1] = gauge(entry.label, rows[entry.key])
-    end
-    local sections = { gap = 8, displaysTab(ctx), card{ ui.row(gauges) } }
-    local facts = { gap = 6 }
-    local system = ctx.data.system
-    if system then
-        facts[#facts + 1] = ui.row{ w = INNER, gap = 10,
-            look.glyph{ name = "applelogo", w = 18, h = 18 },
-            ui.column{ gap = 1, center = false,
-                look.text{ text = system.host.name, size = 13, weight = "semibold", maxWidth = INNER - 30 },
-                look.text{ text = system.host.chip .. " · " .. system.host.os, size = 11,
-                    color = "secondaryForeground", maxWidth = INNER - 30 } } }
-    end
-    if rows.down then
-        facts[#facts + 1] = ui.row{ w = INNER, gap = 6,
-            look.glyph{ name = "arrow.down", w = 12, h = 12, color = "secondaryForeground" },
-            look.text{ text = rows.down.text, style = "mono", size = 11, reserve = "000.0 MB/s" },
-            ui.box{ grow = 1 },
-            look.glyph{ name = "arrow.up", w = 12, h = 12, color = "secondaryForeground" },
-            look.text{ text = rows.up.text, style = "mono", size = 11, reserve = "000.0 MB/s" } }
-    end
-    if #facts > 0 then
-        sections[#sections + 1] = card(facts)
-    end
-    return ui.column(sections)
 end
 
 local function connection(name: string, text: string, glyph, command: string)
@@ -208,30 +149,15 @@ local function overview(ctx)
     return ui.column(rows)
 end
 
-local SECTIONS = {
-    overview = overview,
-    audio = function(ctx)
+-- The body under the heading: Overview, or the detail opened from it.
+-- Wi-Fi, Bluetooth and Now Playing are drawn by the glass sheet itself
+-- (lib/mullion/control-center.luau) from its own models.
+local DETAILS = {
+    sound = function(ctx)
         return audio.content(ctx, CONTENT)
     end,
-    media = function(ctx)
-        return media.content(ctx, false, CONTENT)
-    end,
-    calendar = function(ctx)
-        return calendar.content(ctx, CONTENT)
-    end,
-    weather = function(ctx)
-        return weather.content(ctx, true, CONTENT)
-    end,
-    system = systemTab,
+    displays = displays,
 }
-
-local function selected(ctx): string
-    local tab = ctx.state.tab or (ctx.data.settings or {}).tab
-    if tab == "displays" then
-        return "system" -- the Displays tab is part of System now
-    end
-    return if SECTIONS[tab] then tab else "overview"
-end
 
 function render(ctx: Context)
     local state = { symbol = "switch.2" }
@@ -249,22 +175,11 @@ function render(ctx: Context)
 end
 
 function popout(ctx: Context)
-    local current = selected(ctx)
-    local tabs = { w = CONTENT, gap = 4 }
-    local tabWidth = (CONTENT - tabs.gap * (#TABS - 1)) / #TABS
-    local title = "Control Center"
-    for _, tab in TABS do
-        local active = tab.id == current
-        if active then
-            title = tab.label
-        end
-        tabs[#tabs + 1] = look.button(tab.symbol, function(state)
-            state.state.tab = tab.id
-        end, { w = tabWidth, h = 30, help = tab.label, fill = if active then "foreground/0.10" else nil })
-    end
-    local props = { w = CONTENT + 28, look.heading(title), ui.row(tabs), SECTIONS[current](ctx) }
-    -- The tab drawn, for Control Center's sheet (look.controlCenterPanel).
-    props.tab = current
+    local detail = controlCenter.detail(ctx.state)
+    local body = if detail and DETAILS[detail] then DETAILS[detail](ctx) else overview(ctx)
+    local props = { w = CONTENT + 28, look.heading("Control Center"), body }
+    -- The detail open, if any, for Control Center's sheet (look.controlCenterPanel).
+    props.detail = detail
     -- The music widget's model, for Control Center's Now Playing (look.controlCenterPanel).
     props.media = media.model(ctx)
     return look.controlCenterPanel and look.controlCenterPanel(ctx, props) or look.panel(ctx, props)

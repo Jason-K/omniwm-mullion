@@ -28,7 +28,7 @@ On the bar from the start:
 
 - **Clock**: hours over minutes, with the weekday and day under them (option **Show date**). Click it for the month and your events.
 - **Notifications**: a bell with the count. Click it for the list, with reply, dismiss and Clear All.
-- **Wi-Fi** and **Bluetooth** (in the System capsule) and **Control Center**: click for their panels (networks, devices, sound, displays, Night Shift, Dark Mode). Right-click Wi-Fi or Bluetooth for its System Settings pane. To hide Wi-Fi or Bluetooth, set its tile to **Never** in the Mullion helper's options. Removing the `wifi` or `bluetooth` widget only removes the anchor its keyboard shortcut opens from.
+- **Wi-Fi** and **Bluetooth** (in the System capsule) and **Control Center**: click for their panels (networks, devices, sound, displays, Night Shift, Dark Mode). Control Center is one page: click a module's title for its detail (Sound, Now Playing with lyrics, Displays with every display's brightness), and scroll over the Display slider to change the brightness. Right-click Wi-Fi or Bluetooth for its System Settings pane. To hide Wi-Fi or Bluetooth, set its tile to **Never** in the Mullion helper's options. Removing the `wifi` or `bluetooth` widget only removes the anchor its keyboard shortcut opens from.
 - **OmniWM** button: the OmniWM menu, with the layout (Niri or Dwindle) under the logo while **Show Layout** is on. It turns into a lock while Secure Input pauses OmniWM's shortcuts; its **Icon color** option sets the logo's colour.
 - **Hidden menu bar items** (`tray`): opens OmniWM's Hidden Bar panel. It shows while the Hidden Bar is on (**Settings > Menu Bar**; needs macOS 27 and Full Disk Access). Option: **Show how many items are hidden**.
 - **Power**: Lock Screen, Sleep, Log Out, Restart and Shut Down; each can be hidden in its options.
@@ -37,7 +37,6 @@ On the bar from the start:
 To add in **Add Widget…**, on the same glass tile:
 
 - **Weather** (`weather`): the conditions and temperature once a city is set in its options. Click for the forecast.
-- **Brightness** (`brightness`): scroll to change it, click to turn Night Shift on or off, right-click for Displays settings. It shows only on Macs where OmniWM can set the brightness. Options: the percentage, and the step per scroll.
 - **Column map** (`columns`): the active workspace's columns in miniature, the focused one in the accent colour; click a column to focus it. Options: from how many columns it shows, and columns per row. While it is on the bar, the workspaces show each window of a stacked Niri column, not one icon per app. OmniWM lists column members apart for it.
 - OmniWM's own widgets, such as Calendar, World Clock and Active Window.
 

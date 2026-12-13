@@ -44,7 +44,7 @@ local function addActions(L: any, ctx: Context, rows: { [any]: any }, list: { an
 end
 
 -- A detail view's title in Control Center, after a Back button running
--- `backAction`.
+-- `backAction` (also Control Center's Sound, Displays and Now Playing).
 local function backHeader(L: any, key: string, backAction: (any) -> (), title: string, width: number,
     status: string?)
     return ui.row{ w = width, gap = 6,
@@ -162,5 +162,7 @@ end
 function panels.wifiPanel(L: any, ctx, m, width: number)
     return L.panel(ctx, panels.wifiRows(L, ctx, m, width))
 end
+
+panels.backHeader = backHeader
 
 return table.freeze(panels)
