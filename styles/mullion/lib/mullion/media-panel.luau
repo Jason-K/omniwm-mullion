@@ -11,6 +11,7 @@ local glass = require("./glass")
 local controls = require("./controls-ui")
 local drag = require("./slider-drag")
 local hold = require("./media-hold")
+local seek = require("./media-seek")
 
 local media = {}
 local ART = 104
@@ -32,6 +33,8 @@ local LYRIC_APPEAR = table.freeze({ opacity = 0, animate = glass.GENTLE })
 local LYRIC_EXIT = table.freeze({ opacity = 0, animate = TEXT_FADE })
 -- Lyric lines already sung, a step quieter than the ones to come.
 local SUNG_COLOR = "secondaryForeground/0.45"
+-- Lyric lines shown before and after the current one, as lib/media shows.
+local LYRIC_LINES = 2
 
 -- A track time as Music shows it: M:SS under an hour, else H:MM:SS.
 function media.formatClock(seconds: number): string
@@ -242,7 +245,7 @@ local function scrubRow(L, ctx, m, rightW: number)
     local position = if dragging then fraction * duration else (m.position or fraction * duration)
     -- Seeks on release only: a seek per step would stutter the audio.
     local onSeek = drag.handler("mediaDrag", function(level: number)
-        omniwm.run(string.format("media seek %.1f", level * duration))
+        seek.run(ctx.state, ctx.data.media, level * duration)
     end)
     local timeColor = if dragging then "foreground" else "secondaryForeground"
     local timeWeight = if dragging then "semibold" else "regular"
@@ -257,12 +260,24 @@ local function scrubRow(L, ctx, m, rightW: number)
                 style = "mono", color = timeColor, animate = glass.GENTLE } } }
 end
 
+-- A lyric line's click: its "media seek <seconds>" command, remembered
+-- (media-seek.luau) so the panel follows it.
+local function lyricSeek(ctx, command: any): any
+    local target = if type(command) == "string" then tonumber(string.match(command, "^media seek (%S+)$")) else nil
+    if target == nil then
+        return command
+    end
+    return function(next)
+        seek.run(next.state, ctx.data.media, target)
+    end
+end
+
 -- Synced lyrics, the current line highlighted; a line seeks to it.
 -- The lyrics body keeps a fixed scrollable height whenever lyrics are enabled
 -- so advancing lines, wrapping lines, loading states, and skipping between
 -- songs with or without lyrics never resize the popover or shift the controls
 -- above it.
-local function lyricsSection(L, lyric, contentW: number, trackKey: string)
+local function lyricsSection(L, ctx, lyric, contentW: number, trackKey: string)
     local disabled = lyric.access == "off" or lyric.access == "blocked"
     if disabled then
         return ui.column{ key = "panel-lyrics", w = contentW, gap = 3, center = false,
@@ -295,7 +310,7 @@ local function lyricsSection(L, lyric, contentW: number, trackKey: string)
                 animate = glass.GENTLE,
                 appear = LYRIC_APPEAR,
                 exit = LYRIC_EXIT,
-                onClick = line.seek,
+                onClick = lyricSeek(ctx, line.seek),
                 L.text{ text = line.text, size = 12, maxWidth = contentW - 10, lines = 2,
                     weight = if line.current then "semibold" else "regular",
                     color = if line.current then "foreground"
@@ -313,6 +328,52 @@ local function lyricsSection(L, lyric, contentW: number, trackKey: string)
         body }
 end
 
+-- The lyrics at `position`: lib/media's current line and the lines around
+-- it, from the lines and seek command it keeps.
+local function lyricsAt(lyric, position: number)
+    local lines = lyric.lines
+    local current = 1
+    for index, entry in lines do
+        if entry.time > position then
+            break
+        end
+        current = index
+    end
+    local result = table.clone(lyric)
+    result.current = current
+    result.visible = {}
+    for index = math.max(1, current - LYRIC_LINES), math.min(#lines, current + LYRIC_LINES) do
+        local entry = lines[index]
+        result.visible[#result.visible + 1] = { text = if entry.text ~= "" then entry.text else "…",
+            current = index == current, seek = lyric.seek(entry.time) }
+    end
+    return result
+end
+
+-- The model at a seek the player has not reported (media-seek.luau): its
+-- position, times and lyrics moved there. lib/media.model is not called
+-- again: lib/media requires look, which requires this file.
+local function seekModel(ctx, m)
+    if not m or not m.duration or m.duration <= 0 then
+        return m
+    end
+    local data = ctx.data.media
+    local moved = seek.apply(ctx.state, data, os.time())
+    if moved == data or type(moved.elapsed) ~= "number" then
+        return m
+    end
+    local position = math.clamp(moved.elapsed, 0, m.duration)
+    local result = table.clone(m)
+    result.position = position
+    result.fraction = position / m.duration
+    result.elapsedText = media.formatClock(position)
+    local lyric = m.lyrics
+    if lyric and lyric.lines and lyric.current and type(lyric.seek) == "function" then
+        result.lyrics = lyricsAt(lyric, position)
+    end
+    return result
+end
+
 -- Native macOS 27 Now Playing popover: single smoky Liquid Glass card with
 -- large square album artwork on the left, title/subtitle + waveform indicator,
 -- bare centered transport glyphs, and thumbless accent scrub bar with elapsed
@@ -326,6 +387,7 @@ end
 -- Center has its own).
 function media.rows(L, ctx, fresh, contentW: number, opts: { lyrics: boolean?, title: boolean? }?)
     local state = ctx.state
+    fresh = seekModel(ctx, fresh)
     -- Held the same way as the bar's Live Activity tile.
     local m = hold.media(ctx, "panelHold", fresh)
     if not m then
@@ -378,7 +440,7 @@ function media.rows(L, ctx, fresh, contentW: number, opts: { lyrics: boolean?, t
     end
     if lyric then
         panelRows[#panelRows + 1] = glass.divider(ctx, contentW)
-        panelRows[#panelRows + 1] = lyricsSection(L, lyric, contentW, trackKey)
+        panelRows[#panelRows + 1] = lyricsSection(L, ctx, lyric, contentW, trackKey)
     end
     return panelRows
 end

@@ -15,6 +15,7 @@ local look = require("../lib/look")
 local media = require("../lib/media")
 local gauges = require("../lib/mullion/gauges")
 local hold = require("../lib/mullion/media-hold")
+local mediaSeek = require("../lib/mullion/media-seek")
 local meetings = require("../lib/mullion/meetings")
 local menubar = require("../lib/mullion/menubar")
 local util = require("../lib/mullion/util")
@@ -242,7 +243,9 @@ end
 local function stabilizedMedia(ctx: Context)
     local raw: any = media.state(ctx)
     if raw then
-        local data = ctx.data.media
+        -- With a seek the player has not reported (lib/mullion/media-seek);
+        -- os.time() is the clock gauges.mediaFraction extrapolates with.
+        local data = mediaSeek.apply(ctx.state, ctx.data.media, os.time())
         raw.album = if data then data.album else ctx.select("media", "album")
         raw.bundle = if data then data.bundle else ctx.select("media", "bundle")
         raw.artwork = if data then data.artwork else nil
@@ -352,4 +355,16 @@ end
 
 function popout(ctx: Context)
     return look.mediaPanel(ctx, media.model(ctx :: any))
+end
+
+-- "shell trigger live seek <seconds>": a seek made from a Now Playing panel
+-- (lib/mullion/media-seek), so the ring follows it before the player
+-- reports it, which some never do.
+function trigger(ctx: Context, event: any)
+    if event.name == "seek" then
+        local target = tonumber(event.value)
+        if target then
+            mediaSeek.remember(ctx.state, ctx.data.media, target)
+        end
+    end
 end
