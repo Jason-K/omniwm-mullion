@@ -116,6 +116,10 @@ Two bugs were fixed first:
   tile. Its app icon or menu bar snapshot shrinks to the size of a
   workspace app icon, shape kept; a wide snapshot widens a horizontal
   tile and shrinks to fit a vertical one (`tests/status-item.test.luau`).
+- **Shorter README:** one table of clicks, scrolls and right-clicks for every
+  tile, and under 1,000 words (from about 2,400). Every widget option, the
+  helper's tile choices, the calendar's meeting alerts, workspace labels and
+  the bar on the right moved to `docs/options.md` (`tests/readme.test.zsh`).
 
 ## Removed so far
 
@@ -152,8 +156,7 @@ through without an error, so stale ones do nothing.
 
 ## Next
 
-1. **Finish:** a shorter README, new Dark and Light
-   previews, one version bump.
+1. **Finish:** new Dark and Light previews, one version bump.
 
 ## Open
 

@@ -1,0 +1,74 @@
+# Options
+
+Each Mullion widget's options, and how to set up workspace labels and the bar's edge. Select a widget under **Settings > Styles & Widgets > Bar** to change its options there (they wait for **Save**). Or set them in `~/.config/omniwm/shell/shell.luau` under `profiles.<profile>.widgets.<widget>`, with the keys below.
+
+## Clock (`clock`)
+
+- **Show date** (`date`, on): the weekday and day under the time.
+- **Show calendar icon** (`icon`, off).
+- **Upcoming events shown** (`agendaEvents`, 6): events listed by day in the calendar panel.
+- **Reminders shown (0: off)** (`reminders`, 2): Reminders that are overdue or due today, under the events. The first time, click **Allow Reminders Access**.
+
+Click the clock for the calendar. It shows the month, then the next event within 12 hours on a card, then the coming events by day with their start and end. The **+** beside the month's buttons opens the Calendar app to add an event, and the **+** next to Reminders opens the Reminders app (press ⌘N there). Click a reminder's round checkbox to complete it.
+
+The card has a **Join** button from 30 minutes before a Google Meet, Zoom or Teams call. A meeting without an end time keeps it for 15 minutes after it starts. The Mullion helper reads the call links from macOS Calendar, through OmniWM's Full Disk Access. When it cannot, the panel says so under the events.
+
+A minute before each call, a large alert with **Join** fills the middle of every display when [Signpost](https://github.com/olujicz/omniwm-signpost) is installed. Without Signpost, a macOS notification comes instead, and with [terminal-notifier](https://github.com/julienXX/terminal-notifier) installed, clicking it joins the call. Cancelled and all-day events and meetings you declined get no alert.
+
+## Live Activity (`live`)
+
+- **Alert on high CPU, temperature, disk or memory pressure** (`systemAlerts`, on): CPU from 70 %, temperature from 95 °C, disk from 90 % full, and memory pressure as macOS reports it.
+- **Meeting reminder, minutes before (0: off)** (`meetingMinutes`, 15): the meeting countdown. On a vertical bar it is a ring that empties as the start nears; hover for the minutes left.
+- **Alert when Wi-Fi is off or not connected** (`wifiAlert`, on). It follows the helper's Wi-Fi tile choice, so it doesn't repeat the capsule's Wi-Fi outage.
+- **Show when Keep Awake is on** (`keepAwake`, on).
+- **Show when Secure Input pauses shortcuts** (`secureInput`, on).
+
+## Mullion helper (`helper`)
+
+The helper watches the macOS menu bar. The clock, notifications, Wi-Fi, Bluetooth, Control Center, OmniWM, hidden items and power tiles repeat what the menu bar already shows, so each one has a choice:
+
+- **auto**: the tile shows while the menu bar doesn't show its item. That is while the menu bar hides itself (**System Settings > Menu Bar > Automatically hide and show the menu bar**), while the item is off in the menu bar (Wi-Fi, Bluetooth, OmniWM's icon), or while the Hidden Bar hides it. Changes show within a few seconds.
+- **always** or **never**.
+
+The tiles are **Clock tile** (`clock`, always), **Notifications tile** (`notifications`), **Wi-Fi tile** (`wifi`), **Bluetooth tile** (`bluetooth`), **Control Center tile** (`controlCenter`), **OmniWM button tile** (`omniwm`), **Hidden menu bar items tile** (`tray`) and **Power tile** (`power`), all auto unless noted. To hide Wi-Fi or Bluetooth, set its tile to never. Removing the `wifi` or `bluetooth` widget only removes the anchor its keyboard shortcut opens from.
+
+- **Calendars without meeting alerts** (`quietCalendars`, empty): a shared team calendar, say. Its meetings get no alert but keep their **Join** button.
+- **Show AirPods noise control** (`noiseControl`, on): the orb above the controls capsule while AirPods are the sound output. It needs [pods-control](optional-dependencies.md#airpods-noise-control-pods-control); see [AirPods noise control](noise-control.md).
+- **Show shortcut hints on Hyper hold** (`shortcutHints`, on): see [Workspace labels](#workspace-labels).
+
+Approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Until then, and whenever the helper is off the bar, every tile shows, so a hidden menu bar never takes them away. The helper also reads the iPhone, iPad, Apple Watch and Logitech batteries ([Batteries](batteries.md)). If your own `shell.luau` lists the bar's widgets, keep `helper` in `trailing`, above `controls`.
+
+## Other widgets
+
+- **Notifications** (`notifications`): **Click opens Notification Center** (`native`, off). While it is on, right-click the bell for Mullion's list.
+- **OmniWM** (`omniwm`): **Icon color** (`iconColor`) sets the logo's colour. The layout (Niri or Dwindle) shows under the logo while **Settings > Workspace Bar > Show Layout** is on.
+- **Hidden menu bar items** (`tray`): **Show how many items are hidden** (`count`, on). The tile shows while OmniWM's Hidden Bar is on (**Settings > Menu Bar**; needs macOS 27 and Full Disk Access).
+- **Power** (`power`): **Show Lock Screen** (`lock`), **Show Sleep** (`sleep`), **Show Log Out** (`logout`), **Show Restart** (`restart`) and **Show Shut Down** (`shutdown`), all on.
+- **System Stats** (`system-stats`): **Show button on the bar** (`button`, off). It has no menu bar item to follow, so its panel opens from the Live Activity's alerts or `omniwmctl shell toggle system-stats`.
+- **Column map** (`columns`): **Show from this many columns** (`minColumns`, 2) and **Columns per row** (`perRow`, 4). While it is on the bar, the workspaces show each window of a stacked Niri column, not one icon per app.
+- **Weather** (`weather`): set a city in its options.
+
+## Workspace labels
+
+Workspaces show their name as text. A number or a short name shows in full; a longer name is smaller and cut to fit (hover for all of it). A text colour set in **Settings > Bar** applies to idle labels. To give them SF Symbols, copy `styles/mullion/lib/mullion/workspaces.luau` to `~/.config/omniwm/shell/lib/mullion/workspaces.luau` and fill it in:
+
+```lua
+return {
+    ["💬"] = { symbol = "bubble.left.and.bubble.right.fill", hint = "1", shortcut = "Hyper+1" },
+    Web = { symbol = "globe", hint = "2" },
+}
+```
+
+Your copy wins over the style's and survives updates.
+
+While you hold Hyper, or OmniWM is in a keyboard mode, each symbol turns into its `hint`. Each scratchpad's symbol turns into the key of its `toggleScratchpad` shortcut from `settings.luau`. Hints on Hyper hold need the optional [mullion-helper](optional-dependencies.md#shortcut-hints-mullion-helper); without it, hints show only in keyboard modes.
+
+## Bar on the right
+
+The bar sits on the left. For the right edge, set the position in your profile in `~/.config/omniwm/shell/shell.luau`; panels then open to the left of the bar:
+
+```lua
+profiles = { mullion = { workspaceBar = { position = "right" } } },
+```
+
+For another width on one display, see [Bar size per display](bar-size.md).

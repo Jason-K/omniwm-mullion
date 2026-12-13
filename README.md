@@ -23,6 +23,7 @@ Setup for each: [docs/optional-dependencies.md](docs/optional-dependencies.md).
 ## Documentation
 
 - [Optional dependencies](docs/optional-dependencies.md)
+- [Options](docs/options.md)
 - [Batteries](docs/batteries.md)
 - [Bar size per display](docs/bar-size.md)
 - [Known issues](docs/known-issues.md)
