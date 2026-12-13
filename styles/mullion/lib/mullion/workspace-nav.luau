@@ -9,6 +9,21 @@
 
 local nav = {}
 
+-- The overflow cue at each end that hides workspaces: a button 20 pt along
+-- the bar (the kit's smallest click target, the toolbar button) and a 3 pt
+-- slot for its hairline. Two cues and a 24 pt body need 70 pt; a shorter
+-- capsule scrolls without cues.
+nav.CUE_THICKNESS = 20
+nav.CUE_SEP_SLOT = 3
+nav.CUE_SPAN = nav.CUE_THICKNESS + nav.CUE_SEP_SLOT
+nav.MIN_CUED_LENGTH = nav.CUE_SPAN * 2 + 24
+
+-- The cue button across the bar: 3 pt clear of each capsule edge, never
+-- under 20 pt nor wider than the capsule's inner `cross`.
+function nav.cueButtonSpan(cross: number): number
+    return math.min(cross, math.max(nav.CUE_THICKNESS, cross - 6))
+end
+
 -- Visible slice of workspaces inside an overflowing capsule.
 export type OverflowWindow = {
     first: number,

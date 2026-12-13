@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- Copyright (C) 2026 olujicz
 --
--- Tests for styles/mullion/lib/mullion/workspace-nav.luau: workspace labels
--- and the workspace a scroll flick steps to.
+-- Tests for styles/mullion/lib/mullion/workspace-nav.luau: workspace labels,
+-- the workspace a scroll flick steps to, and the overflow cues.
 -- Run: luau tests/workspace-nav.test.luau
 
+local glass = require("../styles/mullion/lib/mullion/glass")
 local nav = require("../styles/mullion/lib/mullion/workspace-nav")
 
 local failures = 0
@@ -153,6 +154,21 @@ do
     local backWin = nav.resolveWindow(lengths, gap, viewport, cue, st, 1, "ws-1")
     check("resolve reveals ws 1 first", backWin.first, 1)
     check("resolve reveals ws 1 last", backWin.last, 4)
+end
+
+-- Overflow cues: each is at least a 20 pt button (the kit's smallest click
+-- target) at every bar size, inside the capsule; the cued viewport starts at
+-- 70 pt (two cues and a 24 pt body), and shorter capsules scroll without cues.
+do
+    check("cue thickness", nav.CUE_THICKNESS, 20)
+    check("cue span", nav.CUE_SPAN, nav.CUE_THICKNESS + nav.CUE_SEP_SLOT)
+    check("cued threshold", nav.MIN_CUED_LENGTH, 70)
+    check("body between two cues", nav.windowAt({ 24, 24, 24 }, 7, 70, nav.CUE_SPAN, 2).bodyBudget, 24)
+    for _, height in { 32, 38, 40, 44, 48, 50 } do
+        local cross = glass.inner({ item = height - 4 })
+        local span = nav.cueButtonSpan(cross)
+        check(string.format("cue across at %d pt", height), span >= 20 and span <= cross, true)
+    end
 end
 
 if failures > 0 then

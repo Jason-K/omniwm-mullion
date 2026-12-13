@@ -102,6 +102,10 @@ Two bugs were fixed first:
   Scratchpad counts always fit. The workspace preview's fourth cell no
   longer says "+N" (`tests/text-floor.test.zsh`,
   `tests/text-floor.test.luau`).
+- **Overflow arrows:** the workspace capsule's overflow arrows are 20 pt
+  buttons, the smallest click target in the kit, at every bar size. A
+  capsule shorter than 70 pt scrolls without them
+  (`tests/workspace-nav.test.luau`).
 
 ## Removed so far
 
@@ -138,8 +142,7 @@ through without an error, so stale ones do nothing.
 
 ## Next
 
-1. **Readable and reachable:** 20 pt overflow arrows and clock digits that
-   swap in place.
+1. **Readable:** clock digits that swap in place.
 2. **Finish:** accessibility check, a shorter README, new Dark and Light
    previews, one version bump.
 

@@ -243,12 +243,11 @@ local function withSeparators(ctx, nodes, cells, m, horizontal: boolean?)
 end
 
 -- The least length of a capsule that scrolls because the bar has no room
--- for it, and the geometry of the top/bottom (or left/right) scroll-edge cues.
+-- for it, and the geometry of the top/bottom (or left/right) scroll-edge cues
+-- (workspace-nav.luau).
 local MIN_SCROLL_LENGTH = 40
-local CUE_THICKNESS = 14
-local CUE_SEP_SLOT = 3
-local CUE_SPAN = CUE_THICKNESS + CUE_SEP_SLOT
-local MIN_CUED_LENGTH = CUE_SPAN * 2 + 24
+local CUE_THICKNESS, CUE_SEP_SLOT, CUE_SPAN = nav.CUE_THICKNESS, nav.CUE_SEP_SLOT, nav.CUE_SPAN
+local MIN_CUED_LENGTH = nav.MIN_CUED_LENGTH
 
 -- The length along the bar of the groups in `cells`, `stepGap` apart, plus
 -- each group's measured length; nil while any group is unmeasured.
@@ -322,7 +321,7 @@ local function overflowCue(ctx, m, horizontal: boolean, leading: boolean, count:
         dotProps.dx = math.min(9.5, math.round(cross * 0.26))
     end
 
-    local btnSpan = math.max(16, cross - 6)
+    local btnSpan = nav.cueButtonSpan(cross)
     local btnProps: { [any]: any } = {
         key = key .. "-btn",
         w = if horizontal then CUE_THICKNESS else btnSpan,
