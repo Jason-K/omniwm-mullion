@@ -717,16 +717,19 @@ airpods_read() {
              error: (if .result == "ok" then null else (.error // "failed") end)}
         else error("bad") end' <<<"$(pods_raw listening-mode list)" 2>/dev/null)
     [[ -n $out ]] || out='{"device":null,"mode":null,"modes":[],"error":"bad-output"}'
-    # Conversation Awareness ("on" or "off") for the sound panel, left out
-    # when the AirPods do not report it. Read when airpods_start asked for
-    # it, the mode reading changed or there is no value to keep (the last
-    # read failed); otherwise the last value is kept. This runs in a
-    # background job, so it sees those as they were when the job started.
+    # Conversation Awareness ("on" or "off") for the sound panel; "none"
+    # when the AirPods answer without it, which airpods_apply leaves out.
+    # Read when airpods_start asked for it, the mode reading changed or
+    # there is no value to keep (the last read failed); otherwise the last
+    # value is kept, "none" included, so AirPods without it are not asked on
+    # every reading. This runs in a background job, so it sees those as
+    # they were when the job started.
     if [[ $out == *'"error":null}' ]]; then
         local ca=$airpods_ca
         if [[ -n $airpods_ca_due || $out != "$airpods_base" || -z $ca ]]; then
             ca=$($JQ -r 'objects | select(.result == "ok") | .conversationAwareness
-                | select(. == "on" or . == "off")' <<<"$(pods_raw conversation-awareness get)" 2>/dev/null)
+                | if . == "on" or . == "off" then . else "none" end' \
+                <<<"$(pods_raw conversation-awareness get)" 2>/dev/null)
         fi
         [[ -n $ca ]] && out=${out%\}},\"conversationAwareness\":\"$ca\"}
     fi
@@ -756,8 +759,8 @@ airpods_start() {
 airpods_state='{}'
 airpods_published=
 airpods_published_at=0
-# The last mode reading without Conversation Awareness, and its value, for
-# airpods_read; the pair written to AIRPODS_DEVICE_FILE, at first a
+# The last mode reading without Conversation Awareness, and its value
+# ("none" when the AirPods do not report it), for airpods_read; the pair written to AIRPODS_DEVICE_FILE, at first a
 # newline, which no pair's name holds, so the first reading writes the file
 # or removes one an earlier run left.
 airpods_base=
@@ -766,13 +769,15 @@ airpods_device_saved=$'\n'
 airpods_apply() {
     local -a out
     out=("${(@f)$($JQ -r --argjson at $EPOCHSECONDS 'objects
+        | (.conversationAwareness // "" | tostring) as $ca
+        | if $ca == "none" then del(.conversationAwareness) else . end
         | (["state", "mode", .] | tojson), (.error // "" | tostring),
           (del(.at) | tojson), (. + {at: $at} | tojson),
-          (del(.at, .conversationAwareness) | tojson), (.conversationAwareness // "" | tostring),
-          (.device // "" | tostring)' \
+          (del(.at, .conversationAwareness) | tojson), $ca,
+          (.device // "" | tostring), tojson' \
         <<<"$1" 2>/dev/null)}")
     [[ ${out[1]:-} == '["state",'* ]] || return
-    airpods_state=$1
+    airpods_state=${out[8]:-$1}
     airpods_base=${out[5]:-}
     airpods_ca=${out[6]:-}
     print -r -- $out[1]

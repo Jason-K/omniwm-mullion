@@ -41,14 +41,17 @@ CTL=$WORK/omniwmctl
 : >|$PUBLISHED
 
 # pods-control stand-in: records its arguments and answers like the tool.
-# Conversation Awareness fails while $CA_FAILS is there.
+# Conversation Awareness fails while $CA_FAILS is there, and is not
+# reported while $CA_NONE is.
 CALLS=$WORK/calls
 CA_FAILS=$WORK/ca-fails
+CA_NONE=$WORK/ca-none
 PODS=$WORK/pods-control
 print -r -- '#!/bin/sh
 printf "%s\n" "$*" >> '${(qq)CALLS}'
 case "$*" in
-    *"conversation-awareness get"*) [ -e '${(qq)CA_FAILS}' ] && { echo "{\"result\":\"error\",\"error\":\"timeout\"}"; exit 0; } ;;
+    *"conversation-awareness get"*) [ -e '${(qq)CA_FAILS}' ] && { echo "{\"result\":\"error\",\"error\":\"timeout\"}"; exit 0; }
+        [ -e '${(qq)CA_NONE}' ] && { echo "{\"result\":\"ok\",\"device\":\"Pods\"}"; exit 0; } ;;
 esac
 case "$*" in
     *"listening-mode list"*) echo "{\"result\":\"ok\",\"device\":\"Pods\",\"listeningMode\":\"adaptive\",\"supportedListeningModes\":[\"off\",\"adaptive\"]}" ;;
@@ -128,6 +131,24 @@ wait
 collect_jobs >/dev/null
 check "awareness: read after a failure" "$(grep -c 'conversation-awareness get' $CALLS)" "1"
 check "awareness: value after a failure" "$airpods_ca" "off"
+# AirPods that do not report it: asked once, then not on every reading,
+# and the reading leaves it out.
+: >|$CA_NONE
+: >|$CALLS
+airpods_base='{"device":"Other"}'
+next_airpods=0
+refresh >/dev/null
+wait
+collect_jobs >/dev/null
+check "awareness: not reported" "$airpods_ca" "none"
+check "awareness: none left out" "$(grep -c conversationAwareness <<<$airpods_state)" "0"
+next_airpods=0
+refresh >/dev/null
+wait
+collect_jobs >/dev/null
+check "awareness: not asked again" "$(grep -c 'conversation-awareness get' $CALLS)" "1"
+check "awareness: none never sent" "$(grep -c '"none"' $PUBLISHED)" "0"
+rm -f $CA_NONE
 # No pair: the saved one goes.
 airpods_apply '{"device":null,"mode":null,"modes":[],"error":"no-device"}' >/dev/null
 check "device file gone" "$([[ -e $AIRPODS_DEVICE_FILE ]] && print kept || print gone)" "gone"
