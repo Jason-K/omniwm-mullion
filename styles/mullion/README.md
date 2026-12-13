@@ -4,7 +4,7 @@ A vertical Liquid Glass workspace bar, like the bar between window panes, in nat
 
 ## Previews
 
-![Mullion vertical Liquid Glass bar: active workspace capsule at the top, and Bluetooth, controls (keyboard layout, volume, now playing) and clock capsules at the bottom](previews/bar.png)
+![Mullion in Dark Mode: workspace capsule at the top, now playing, menu bar tiles, controls and clock at the bottom](previews/dark.png) ![Mullion in Light Mode, same layout](previews/light.png)
 
 ## What it changes
 

@@ -120,6 +120,8 @@ Two bugs were fixed first:
   tile, and under 1,000 words (from about 2,400). Every widget option, the
   helper's tile choices, the calendar's meeting alerts, workspace labels and
   the bar on the right moved to `docs/options.md` (`tests/readme.test.zsh`).
+- **Previews:** new Dark and Light shots of the bar, both listed in
+  `style.luau`.
 
 ## Removed so far
 
@@ -156,7 +158,7 @@ through without an error, so stale ones do nothing.
 
 ## Next
 
-1. **Finish:** new Dark and Light previews, one version bump.
+1. **Finish:** one version bump.
 
 ## Open
 
