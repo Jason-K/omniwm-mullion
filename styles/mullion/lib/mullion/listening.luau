@@ -39,8 +39,10 @@ function listening.inPanel(ctx): boolean
 end
 
 -- The helper's reading while the band applies: the commands loaded, AirPods
--- are the sound output and pods-control answered with a mode the band
--- knows. Otherwise nil. A copy of the reading (device and all), whose
+-- are the sound output, the reading is of that pair (the Flex commands set
+-- the pair the helper read, so a reading of another one would change the
+-- wrong AirPods) and pods-control answered with a mode the band knows.
+-- Otherwise nil. A copy of the reading (device and all), whose
 -- `modes` are the MODES entries it supports and whose `commands` is the
 -- mullion.airpodsCommands value.
 function listening.reading(ctx): any?
@@ -52,7 +54,11 @@ function listening.reading(ctx): any?
     if type(reading) ~= "table" or reading.off then
         return nil
     end
-    if not power.isAirPodsOutput(util.defaultOutput(ctx)) then
+    local output = util.defaultOutput(ctx)
+    if not power.isAirPodsOutput(output) then
+        return nil
+    end
+    if type(reading.device) == "string" and type(output.name) == "string" and reading.device ~= output.name then
         return nil
     end
     if type(reading.error) == "string" or type(reading.mode) ~= "string" or type(reading.modes) ~= "table" then

@@ -63,7 +63,7 @@ end
 -- output and pods-control reports supported listening modes.
 function airpods.ancPill(ctx)
     local options = (ctx.instance and ctx.instance.options) or {}
-    if options.noiseControl == false or noise.inPanel(ctx) then
+    if options.noiseControl == false then
         return ui.box{ w = 0, h = 0 }
     end
     local instance = assert(ctx.instance)
@@ -82,6 +82,13 @@ function airpods.ancPill(ctx)
             instance.state.seenOutput = seen
             send(instance, "airpods-refresh", { device = output.name })
         end
+    end
+    -- With noise control in the sound panel the orb is gone, but a new
+    -- output is still read at once (above): the Flex commands change the
+    -- pair the helper read last.
+    if noise.inPanel(ctx) then
+        ctx.state.airpodsOpen = false
+        return ui.box{ w = 0, h = 0 }
     end
 
     local state = provider.state.mode

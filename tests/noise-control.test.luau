@@ -86,6 +86,9 @@ check("stale commands: no band", listening.reading(context({
     ["mullion.airpods"] = helper }, AIRPODS)), nil)
 check("not AirPods: no band", listening.reading(context({ ["mullion.airpodsCommands"] = commands,
     ["mullion.airpods"] = helper }, SPEAKERS)), nil)
+check("another pair's reading: no band", listening.reading(context({ ["mullion.airpodsCommands"] = commands,
+    ["mullion.airpods"] = helper }, { name = "AirPods Max", default = true, transport = "bluetooth",
+    kind = "airpodsmax" })), nil)
 check("helper off: no band", listening.reading(context({ ["mullion.airpodsCommands"] = commands,
     ["mullion.airpods"] = value("helper off", { off = true }) }, AIRPODS)), nil)
 check("pods-control error: no band", listening.reading(context({ ["mullion.airpodsCommands"] = commands,
