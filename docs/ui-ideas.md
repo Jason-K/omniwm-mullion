@@ -69,7 +69,7 @@ Some ideas below were reversed by the [December 2026 design review](design-revie
   - **Issues**:
     - The solid `accent` blue dot on Bluetooth whenever any peripheral is connected competes with the active workspace lens (accent in chrome should stay reserved for active selection and primary actions).
     - The main keyboard layout chip (`US`) uses a filled oval (`foreground/0.12`) at rest while neighboring Bluetooth/Battery/Volume items are bare borderless glyphs.
-  - **Change**: Use a quieter monochrome `foreground/0.85` connected indicator for Bluetooth (or brighter connected vs. dimmer idle rune), and render the main keyboard layout as a hairline keycap outline (like macOS's menu bar Input Source glyph) or bare rounded text, reserving the filled amber pill strictly for non-main (`away`) layouts.
+  - **Change**: Use a quieter monochrome `foreground/0.85` connected indicator for Bluetooth (or brighter connected vs. dimmer idle rune), and render the main keyboard layout as a hairline keycap outline (like macOS's menu bar Input Source glyph) or bare rounded text, reserving the filled amber pill strictly for non-main (`away`) layouts. Superseded: the keycap is grey on every layout (amber means "needs attention", `docs/design-review-2026-12.md`).
 
 - [x] **Keep Control Center Overview Wi-Fi / Bluetooth tiles inline** (*HIG › Design principles › Agency*)
   - **Where**: `styles/mullion/lib/mullion/control-center.luau` (`heroRow`).

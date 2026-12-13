@@ -1,0 +1,66 @@
+#!/bin/zsh
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 olujicz
+#
+# Amber ("warning") means "needs attention", never "a mode is on". Night Shift
+# is a mode: in Control Center it lights up in the accent like Dark Mode and
+# Dim Inactive Windows, so the only amber left there is the low battery. The
+# states that do need attention stay amber: Keep Awake, Secure Input, Wi-Fi
+# off or disconnected, OmniWM's paused shortcuts, and the OmniWM icon while
+# Secure Input pauses its shortcuts. Low Power Mode stays amber as macOS shows it. The keyboard
+# layout keycap is always neutral.
+# Run: zsh tests/amber.test.zsh
+
+setopt no_unset pipe_fail
+STYLE=${0:A:h:h}/styles/mullion
+failures=0
+
+check() { # name got want
+    if [[ $2 != $3 ]]; then
+        (( failures++ ))
+        print -r -- "FAIL $1: got [$2], want [$3]"
+    fi
+}
+
+code() { # file: its lines with comments cut off; fails the run if missing
+    if [[ ! -f $STYLE/$1 ]]; then
+        (( failures++ ))
+        print -r -- "FAIL missing $1" >&2
+        return
+    fi
+    sed -E 's/--.*$//' $STYLE/$1
+}
+
+# Control Center: amber only on the low battery, in any form ("warning",
+# "warning/0.3", a constant named for it, or orange). Night Shift sets no
+# tint, so it takes the accent.
+cc=$(code lib/mullion/control-center.luau)
+check "control-center low battery amber" "$(print -r -- $cc | grep -c 'power\.LOW and not charging then "warning"')" "1"
+check "control-center night shift present" "$(print -r -- $cc | grep -c 'nightCmd')" "3"
+check "control-center amber outside low battery" \
+    "$(print -r -- $cc | grep -n -i -E 'warning|amber|orange' | grep -v 'power\.LOW')" ""
+check "night shift tinted" "$(print -r -- $cc | grep -i -E 'night' | grep -c -E 'tint|error|success|#[0-9A-Fa-f]')" "0"
+
+# Kept amber: each needs attention.
+for key in awake secure-input wifi; do
+    got=$(code widgets/live/init.luau | grep -c -E "alertProps\(\"warning\", \{ key = \"$key\"")
+    check "live $key amber" "$got" "1"
+done
+got=$(code widgets/omniwm/init.luau | grep -c 'color = if locked then "warning"')
+check "omniwm locked amber" "$got" "1"
+got=$(code lib/mullion/pills.luau | grep -c 'tint = if mode == "paused" then "warning"')
+check "paused shortcuts amber" "$got" "1"
+# Low Power Mode: a mode, but amber as macOS shows it (the owner's call).
+got=$(code lib/mullion/batteries-panel.luau | grep -c 'cell("leaf.fill", "On", "Low Power", "warning")')
+check "low power amber" "$got" "1"
+
+# The keyboard layout keycap: neutral border and symbol colour, no status tint.
+check "layout keycap present" "$(code widgets/controls/init.luau | grep -c 'local layout = ctx.data.inputSource')" "2"
+layout=$(code widgets/controls/init.luau | awk '/local layout = ctx.data.inputSource/ { on = 1 } on { print } on && /^end/ { exit }' | grep -c -E 'warning|success|error|accent|tint|#[0-9A-Fa-f]')
+check "layout keycap tinted" "$layout" "0"
+
+if (( failures )); then
+    print -r -- "amber: $failures failed"
+    exit 1
+fi
+print -r -- "amber: ok"

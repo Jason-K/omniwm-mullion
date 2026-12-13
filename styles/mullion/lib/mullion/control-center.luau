@@ -189,8 +189,8 @@ local function upgradeControlCenterNode(ctx, node, depth: number, dragId: string
                 glyph.name = if isOn then "sun.horizon.fill" else "sun.horizon"
                 glyph.w, glyph.h = 14, 14
                 glyph.color = if isOn then "accentForeground" else "secondaryForeground"
-                row[1] = glass.badge(isOn, glyph, "warning")
-                row[3] = controls.toggle(ctx, isOn, { color = "warning" })
+                row[1] = glass.badge(isOn, glyph)
+                row[3] = controls.toggle(ctx, isOn)
                 return
             end
         end
@@ -429,7 +429,7 @@ local function togglesRow(L, ctx, outerW: number)
             }),
             circleToggle(L, {
                 size = PILL_H, active = nightOn, disabled = not nightAvail, symbol = "sun.horizon.fill",
-                tint = "warning", onClick = nightCmd, onRightClick = "brightness settings",
+                onClick = nightCmd, onRightClick = "brightness settings",
                 help = if nightAvail then "Night Shift" else "Night Shift (Unavailable)", pulse = nightPulse,
             }),
             circleToggle(L, {
@@ -456,7 +456,7 @@ local function togglesRow(L, ctx, outerW: number)
             pulse = darkPulse,
         }),
         capsuleTile(L, {
-            w = halfW, h = PILL_H, active = nightOn, disabled = not nightAvail, tint = "warning", symbol = "sun.horizon.fill",
+            w = halfW, h = PILL_H, active = nightOn, disabled = not nightAvail, symbol = "sun.horizon.fill",
             title = "Night Shift", subtitle = nightSub,
             onClick = nightCmd, onRightClick = "brightness settings",
             pulse = nightPulse,

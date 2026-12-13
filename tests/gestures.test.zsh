@@ -56,7 +56,7 @@ KEPT=(
     'lib/mullion/control-center.luau: onRightClick = "wifi settings",'
     'lib/mullion/control-center.luau: onRightClick = "bluetooth settings",'
     # Displays Settings: the Displays detail's last card.
-    'lib/mullion/control-center.luau: tint = "warning", onClick = nightCmd, onRightClick = "brightness settings",'
+    'lib/mullion/control-center.luau: onClick = nightCmd, onRightClick = "brightness settings",'
     'lib/mullion/control-center.luau: onClick = nightCmd, onRightClick = "brightness settings",'
     # Upstream exceptions, OmniWM's own: the clock's popover when a click runs
     # a command (Mullion sets none); Default's notifications widget, shipped
@@ -79,7 +79,7 @@ if [[ $found != $want ]]; then
 fi
 
 has() { # name file pattern, matched outside comments
-    grep -v -E '^[[:space:]]*--' $STYLE/$2 | grep -q -E -- $3 && return
+    grep -v -E '^[[:space:]]*--' $STYLE/$2 | grep -E -- $3 >/dev/null && return
     (( failures++ ))
     print -r -- "FAIL plain route for $1: no /$3/ in $2"
 }

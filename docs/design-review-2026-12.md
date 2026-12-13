@@ -83,6 +83,14 @@ Two bugs were fixed first:
   tile. The volume tile shows the volume only: Bluetooth headphones keep
   their symbol, and their charge is in Batteries, with a low-battery alert
   of its own. Now Playing has no play/pause badge; paused artwork dims.
+- Amber: it means "needs attention", not "a mode is on". Night Shift in
+  Control Center lights up in the accent like Dark Mode and Dim Inactive
+  Windows (the toggle, its Displays row and switch); the keyboard layout
+  keycap is grey. Amber stays for Keep Awake, Secure Input, Wi-Fi off or
+  disconnected, OmniWM's paused shortcuts, and the OmniWM icon while
+  Secure Input pauses its shortcuts (`tests/amber.test.zsh`). The mic
+  in use stays orange: that is macOS's privacy indicator, not a warning.
+  Low Power Mode stays amber in Batteries, as macOS shows it.
 
 ## Removed so far
 
@@ -116,10 +124,9 @@ through without an error, so stale ones do nothing.
 
 ## Next
 
-1. **Amber means "needs attention"**, not a mode such as Night Shift.
-2. **Readable and reachable:** the 10 pt floor, 20 pt overflow arrows and
+1. **Readable and reachable:** the 10 pt floor, 20 pt overflow arrows and
    clock digits that swap in place.
-3. **Finish:** accessibility check, a shorter README, new Dark and Light
+2. **Finish:** accessibility check, a shorter README, new Dark and Light
    previews, one version bump.
 
 ## Open
@@ -130,8 +137,6 @@ through without an error, so stale ones do nothing.
   Opening it with a keyboard shortcut, or reopening it within 1.5 s, can
   show the detail it closed on. OmniWM tells a widget nothing when its
   popover opens or closes, so there is no better signal yet.
-- **Amber, partly done.** The settings cut already made the keyboard-layout
-  keycap neutral; Night Shift and the OmniWM-locked icon are next.
 - **No display brightness on some Macs.** The Display pill now always
   shows and opens Displays, but says "Unavailable" when OmniWM can set no
   display's brightness. Why OmniWM finds none on the owner's Mac is not yet
