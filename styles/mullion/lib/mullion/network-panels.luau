@@ -44,10 +44,11 @@ local function addActions(L: any, ctx: Context, rows: { [any]: any }, list: { an
 end
 
 -- A detail view's title in Control Center, after a Back button running
--- `backAction` (also Control Center's Sound, Displays and Now Playing).
+-- `backAction` (also Control Center's Sound, Displays and Now Playing). The
+-- whole row goes back, title included, not just the 22 pt button.
 local function backHeader(L: any, key: string, backAction: (any) -> (), title: string, width: number,
     status: string?)
-    return ui.row{ w = width, gap = 6,
+    return ui.row{ w = width, gap = 6, onClick = backAction :: any, help = "Back",
         L.button("chevron.left", backAction, L.smallButton{ key = key, w = 22, h = 22, radius = 11, size = 11,
             help = "Back" }),
         L.panelTitle(title, width - 28, status) }
