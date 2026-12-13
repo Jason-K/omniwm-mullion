@@ -5,13 +5,19 @@
 # Tests for tools/approve.sh: it carries an existing approval of the
 # helper's provider.zsh forward to the installed copy, and changes nothing
 # else in settings.luau; it never approves a script that was not approved
-# from that folder, nor a denied one, nor one of several matching entries.
+# from that folder, nor a denied one, nor one of several matching entries,
+# nor one from OmniWM's gallery, and asks first unless told it is unattended.
 # Run: zsh tests/approve.test.zsh
 
 setopt no_unset pipe_fail
 ROOT=${0:A:h:h}
 WORK=$(mktemp -d -t mullion-test) || exit 1
 trap 'rm -rf $WORK' EXIT
+# Resolved, as approve.sh resolves the folder (/var is a symlink), and HOME
+# moved here, so nothing can reach the real settings.luau.
+WORK=${WORK:A}
+export HOME=$WORK/home
+mkdir -p $HOME
 failures=0
 
 check() { # name got want
@@ -54,7 +60,11 @@ $*
     },
 }" >|$OMNIWM_SETTINGS
 }
-approve() { sh $ROOT/tools/approve.sh ${1:-approve} $DEST $BACKUPS </dev/null }
+approve() { sh $ROOT/tools/approve.sh ${1:-unattended} ${2:-$DEST} $BACKUPS </dev/null }
+# approve on a terminal, answering $1 to its question.
+answer() {
+    { sleep 1; print -r -- $1; sleep 1 } | script -q /dev/null sh $ROOT/tools/approve.sh approve $DEST $BACKUPS
+}
 # settings.luau as it is now, through cat, so a missing file fails a check
 # instead of reading as empty on both sides of it.
 contents() {
@@ -122,12 +132,96 @@ check "settings read" "$(( ${#before} > 0 ))" "1"
 approve >/dev/null 2>&1
 check "ambiguous: fails" "$?" "1"
 check "ambiguous: unchanged" "$(contents)" "$before"
+approve check >/dev/null 2>&1
+check "ambiguous: check only warns" "$?" "0"
 
-# No backup holds the approved copy: approved, without a diff.
-settings "$(entry helper $DEST/widgets/helper $OTHER false)"
+# Gallery installs: entries keyed to a receipt are OmniWM's to approve.
+for key in version payload; do
+    settings "$(entry helper $DEST/widgets/helper $OLD false | sed "s/name = /$key = \"x\",\\
+                name = /")"
+    before=$(contents)
+    check "$key: has the key" "$(grep -c "$key = " <<<$before)" "1"
+    approve >/dev/null
+    check "$key: unchanged" "$(contents)" "$before"
+done
+# And a style folder OmniWM's gallery installed.
+settings "$(entry helper $DEST/widgets/helper $OLD false)"
+before=$(contents)
+: >|$DEST/.omniwm-style.json
 out=$(approve)
-check "no backup: said" "$(grep -c 'no diff' <<<$out)" "1"
-check "no backup: approved" "$(grep -c "sha256 = \"$NEW\"" $OMNIWM_SETTINGS)" "1"
+check "gallery folder: unchanged" "$(contents)" "$before"
+check "gallery folder: said" "$(grep -c gallery <<<$out)" "1"
+rm -f $DEST/.omniwm-style.json
+
+# No denied key: OmniWM reads it as allowed.
+settings "$(entry helper $DEST/widgets/helper $OLD false | grep -v denied)"
+approve >/dev/null
+check "no denied key: approved" "$(grep -c "sha256 = \"$NEW\"" $OMNIWM_SETTINGS)" "1"
+
+# CRLF line ends: approved, and kept.
+settings "$(entry helper $DEST/widgets/helper $OLD false)"
+perl -pi -e 's/\n/\r\n/' $OMNIWM_SETTINGS
+approve >/dev/null
+check "crlf: approved" "$(grep -c "sha256 = \"$NEW\"" $OMNIWM_SETTINGS)" "1"
+check "crlf: kept" "$(grep -c $'\r$' $OMNIWM_SETTINGS)" "$(wc -l <$OMNIWM_SETTINGS | tr -d ' ')"
+
+# A symlinked settings.luau stays a symlink; the file it points to changes.
+mkdir -p $WORK/dotfiles
+real=$WORK/dotfiles/settings.luau
+settings "$(entry helper $DEST/widgets/helper $OLD false)"
+mv $OMNIWM_SETTINGS $real
+chmod 640 $real
+ln -s $real $OMNIWM_SETTINGS
+approve >/dev/null
+check "symlink: still a link" "$([[ -L $OMNIWM_SETTINGS ]] && print link || print file)" "link"
+check "symlink: target approved" "$(grep -c "sha256 = \"$NEW\"" $real)" "1"
+check "symlink: mode kept" "$(stat -f %Lp $real)" "640"
+check "symlink: no temporary left" "$(ls -A $WORK/dotfiles | grep -c '^\.settings')" "0"
+rm -f $OMNIWM_SETTINGS
+
+# A symlinked style folder: OmniWM records the resolved path.
+settings "$(entry helper $DEST/widgets/helper $OLD false)"
+ln -s $DEST $WORK/linked
+approve unattended $WORK/linked >/dev/null
+check "linked folder: approved" "$(grep -c "sha256 = \"$NEW\"" $OMNIWM_SETTINGS)" "1"
+rm -f $WORK/linked
+
+# keep names the backup holding the approved copy, while it is needed.
+settings "$(entry helper $DEST/widgets/helper $OLD false)"
+check "keep: the approved copy" "$(approve keep)" "$BACKUPS/make-mullion-1"
+settings "$(entry helper $DEST/widgets/helper $NEW false)"
+check "keep: none once approved" "$(approve keep)" ""
+
+# On a terminal it asks: no keeps it, yes approves.
+settings "$(entry helper $DEST/widgets/helper $OLD false)"
+before=$(contents)
+out=$(answer n)
+check "asked: no" "$(contents)" "$before"
+check "asked: said" "$(grep -c 'Not approved' <<<$out)" "1"
+out=$(answer y)
+check "asked: yes" "$(grep -c "sha256 = \"$NEW\"" $OMNIWM_SETTINGS)" "1"
+# APPROVE=1 without a terminal only tells.
+settings "$(entry helper $DEST/widgets/helper $OLD false)"
+before=$(contents)
+out=$(approve approve 2>&1)
+check "no terminal: unchanged" "$(contents)" "$before"
+check "no terminal: points to unattended" "$(grep -c 'APPROVE=unattended' <<<$out)" "1"
+
+# No backup holds the approved copy: unattended refuses; on a terminal it
+# shows the whole script and asks.
+settings "$(entry helper $DEST/widgets/helper $OTHER false)"
+before=$(contents)
+out=$(approve unattended 2>&1)
+check "no backup, unattended: fails" "$?" "1"
+check "no backup, unattended: unchanged" "$(contents)" "$before"
+check "no backup, unattended: said" "$(grep -c 'no diff' <<<$out)" "1"
+out=$(answer y)
+check "no backup, asked: whole script" "$(grep -c 'whole script' <<<$out)" "1"
+check "no backup, asked: approved" "$(grep -c "sha256 = \"$NEW\"" $OMNIWM_SETTINGS)" "1"
+
+# An empty OMNIWM_SETTINGS is a mistake, not the real settings.luau.
+OMNIWM_SETTINGS= sh $ROOT/tools/approve.sh check $DEST $BACKUPS >/dev/null 2>&1
+check "empty settings path: refused" "$?" "2"
 
 # No settings file: nothing to do.
 rm -f $OMNIWM_SETTINGS

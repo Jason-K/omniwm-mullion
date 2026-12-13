@@ -10,35 +10,63 @@
 #     Says so when the installed script differs from the approved one.
 #   approve.sh approve <style folder> <backups folder>
 #     Carries an existing approval forward to the installed script: shows
-#     the diff from the approved copy (found among the install backups),
-#     asks when run from a terminal, then writes the new SHA-256 into that
-#     one entry.
+#     the diff from the approved copy (found among the install backups, or
+#     the whole script when none holds it), asks, then writes the new
+#     SHA-256 into that one entry. It needs a terminal to ask; without one
+#     it only says so, as check does.
+#   approve.sh unattended <style folder> <backups folder>
+#     The same without asking, for automated updates; it refuses when no
+#     backup holds the approved copy, since there is then no diff to log.
+#   approve.sh keep <style folder> <backups folder>
+#     Prints the backup that holds the approved copy, when the installed
+#     script is not approved, so pruning keeps it for a later approval.
 #
 # It never approves a script that was not approved before: only an entry
-# that is allowed (denied = false), named "helper", runs provider.zsh and
-# comes from this very folder is changed. A style from OmniWM's gallery is
-# approved through OmniWM, never here. OMNIWM_SETTINGS overrides the path
-# of settings.luau (for the tests).
+# that is not denied, named "helper", runs provider.zsh and comes from this
+# very folder is changed, and never one OmniWM's gallery installed (those
+# carry a version or a payload). A style from OmniWM's gallery is approved
+# through OmniWM, never here. OMNIWM_SETTINGS overrides the path of
+# settings.luau (for the tests).
 set -eu
-mode=${1:?usage: approve.sh check|approve <style folder> <backups folder>}
-dest=${2:?usage: approve.sh check|approve <style folder> <backups folder>}
-backups=${3:?usage: approve.sh check|approve <style folder> <backups folder>}
-settings=${OMNIWM_SETTINGS:-$HOME/.config/omniwm/settings.luau}
-folder=$dest/widgets/helper
-script=$folder/provider.zsh
+usage='usage: approve.sh check|approve|unattended|keep <style folder> <backups folder>'
+mode=${1:?$usage}
+dest=${2:?$usage}
+backups=${3:?$usage}
+case $mode in check | approve | unattended | keep) ;; *) echo "$usage" >&2; exit 2 ;; esac
+settings=${OMNIWM_SETTINGS-$HOME/.config/omniwm/settings.luau}
+if [ -z "$settings" ]; then
+    echo "approve: OMNIWM_SETTINGS is set but empty" >&2
+    exit 2
+fi
 
-[ -f "$script" ] && [ -f "$settings" ] || exit 0
+[ -f "$dest/widgets/helper/provider.zsh" ] && [ -f "$settings" ] || exit 0
+# OmniWM records the folder with symlinks resolved.
+folder=$(cd -P "$dest/widgets/helper" && pwd)
+script=$folder/provider.zsh
 new=$(shasum -a 256 "$script" | cut -d ' ' -f 1)
 
-# entry get|set [sha]: the one approval entry for this folder's script.
-# get prints its SHA-256 (exit 3 when there is none, 4 when it is denied,
-# 5 when more than one matches); set writes settings.luau with the SHA-256
-# replaced, through a private file renamed into place.
+# Fails the way the mode allows: check and keep run after files are
+# installed, so they only warn and let the install finish.
+fail() {
+    echo "approve: $1" >&2
+    case $mode in check | keep) exit 0 ;; *) exit 1 ;; esac
+}
+
+if [ -e "$dest/.omniwm-style.json" ]; then
+    [ "$mode" = keep ] || echo "approve: $dest came from OmniWM's gallery; approve the helper in OmniWM's Settings"
+    exit 0
+fi
+
+# entry get|set <file> [sha]: the one approval entry for this folder's
+# script in <file>. get prints its SHA-256 (exit 3 when there is none, 4
+# when it is denied, 5 when more than one matches, 6 when the file cannot be
+# read); set prints the file with the SHA-256 replaced.
 entry() {
-    APPROVE_SOURCE=$folder APPROVE_SHA=${2:-} perl -0777 -e '
+    APPROVE_SOURCE=$folder APPROVE_SHA=${3:-} perl -0777 -e '
         my ($mode, $path) = @ARGV;
-        open(my $in, "<", $path) or exit 3;
+        open(my $in, "<", $path) or exit 6;
         local $/; my $text = <$in>; close($in);
+        defined($text) or exit 6;
         my $source = quotemeta($ENV{APPROVE_SOURCE});
         my @found;
         # Each table one level deep, as OmniWM writes a program entry.
@@ -48,13 +76,16 @@ entry() {
                 && $body =~ /(?:^|[\s,])source\s*=\s*"$source"\s*,/
                 && $body =~ /(?:^|[\s,])command\s*=\s*\{\s*"provider\.zsh"\s*,?\s*\}/
                 && $body =~ /(?:^|[\s,])sha256\s*=\s*"[0-9a-f]{64}"/;
+            # A gallery install: keyed to its receipt, approved in OmniWM.
+            next if $body =~ /(?:^|[\s,])(?:version|payload)\s*=/;
             push @found, [$end - length($body) - 1, $body]; # where the body starts
             pos($text) = $end;
         }
         exit 3 unless @found;
         exit 5 if @found > 1;
         my ($start, $body) = @{$found[0]};
-        exit 4 unless $body =~ /(?:^|[\s,])denied\s*=\s*false\s*,/;
+        # OmniWM reads a missing denied as false.
+        exit 4 if $body =~ /(?:^|[\s,])denied\s*=\s*true\s*,/;
         my ($old) = $body =~ /sha256\s*=\s*"([0-9a-f]{64})"/;
         if ($mode eq "get") { print "$old\n"; exit 0 }
         my $sha = $ENV{APPROVE_SHA};
@@ -62,50 +93,63 @@ entry() {
         (my $next = $body) =~ s/(sha256\s*=\s*")[0-9a-f]{64}"/$1$sha"/;
         substr($text, $start, length($body)) = $next;
         print $text;
-    ' "$1" "$settings"
+    ' "$1" "$2"
 }
 
 status=0
-old=$(entry get) || status=$?
+old=$(entry get "$settings") || status=$?
 case $status in
 0) ;;
 3) # Never approved from this folder: OmniWM asks the first time.
-    [ "$mode" = check ] || echo "approve: the helper was never approved from $folder; approve it once in OmniWM's Settings"
+    case $mode in approve | unattended) echo "approve: the helper was never approved from $folder; approve it once in OmniWM's Settings" ;; esac
     exit 0 ;;
 4)
-    echo "approve: the helper is denied in OmniWM's Settings; left as it is"
+    [ "$mode" = keep ] || echo "approve: the helper is denied in OmniWM's Settings; left as it is"
     exit 0 ;;
-5)
-    echo "approve: more than one approval for $folder in $settings; approve it in OmniWM's Settings" >&2
-    exit 1 ;;
-*)
-    echo "approve: could not read $settings" >&2
-    exit 1 ;;
+5) fail "more than one approval for $folder in $settings; approve it in OmniWM's Settings" ;;
+6) fail "could not read $settings" ;;
+*) fail "could not read the approval in $settings" ;;
 esac
 [ "$old" = "$new" ] && exit 0
 
+# The approved copy, from an install backup that holds it: any will do,
+# since they hold the same bytes.
+approved=
+for copy in "$backups"/*/widgets/helper/provider.zsh; do
+    [ -f "$copy" ] || continue
+    if [ "$(shasum -a 256 "$copy" | cut -d ' ' -f 1)" = "$old" ]; then
+        approved=$copy
+        break
+    fi
+done
+
+if [ "$mode" = keep ]; then
+    [ -z "$approved" ] || echo "${approved%/widgets/helper/provider.zsh}"
+    exit 0
+fi
+if [ "$mode" = approve ] && ! [ -t 0 ]; then
+    echo "approve: APPROVE=1 asks first, and there is no terminal to ask on; for automated updates use APPROVE=unattended" >&2
+    mode=check
+fi
 if [ "$mode" = check ]; then
     echo "The helper's provider.zsh changed, so OmniWM stops running it until it is approved:"
     echo "approve it in OmniWM's Settings, or run: make install APPROVE=1"
     exit 0
 fi
+if [ -z "$approved" ] && [ "$mode" = unattended ]; then
+    fail "no install backup holds the approved provider.zsh, so there is no diff to show; approve it in OmniWM's Settings, or with make install APPROVE=1"
+fi
 
-# The approved copy, from the newest install backup that holds it.
-# Backups are named by date, so the glob lists them oldest first.
-approved=
-for copy in "$backups"/*/widgets/helper/provider.zsh; do
-    [ -f "$copy" ] || continue
-    [ "$(shasum -a 256 "$copy" | cut -d ' ' -f 1)" = "$old" ] && approved=$copy
-done
 echo "Approving the helper's provider.zsh: $old -> $new"
 if [ -n "$approved" ]; then
     diff -u "$approved" "$script" || true
 else
-    echo "(no backup holds the approved copy, so there is no diff to show)"
+    echo "(no install backup holds the approved copy, so this is the whole script)"
+    diff -u /dev/null "$script" || true
 fi
-if [ -t 0 ]; then
+if [ "$mode" = approve ]; then
     printf 'Approve this provider.zsh in OmniWM? [y/N] '
-    read -r answer
+    read -r answer || answer=
     case $answer in
     [yY] | [yY][eE][sS]) ;;
     *)
@@ -114,11 +158,20 @@ if [ -t 0 ]; then
     esac
 fi
 
-# Beside settings.luau, so the rename stays on one file system.
-tmp=$(mktemp "$(dirname "$settings")/.settings.luau.XXXXXX")
+# Written to the file a symlinked settings.luau points to, through a
+# private file beside it (one file system for the rename), and only if
+# OmniWM did not write it meanwhile.
+target=$(realpath "$settings")
+before=$(stat -f '%i %m %z' "$target")
+tmp=$(mktemp "$(dirname "$target")/.settings.luau.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
-entry set "$new" >"$tmp"
-chmod "$(stat -f %Lp "$settings")" "$tmp"
-mv -f "$tmp" "$settings"
+entry set "$target" "$new" >"$tmp" || fail "could not write the approval"
+[ "$(entry get "$tmp")" = "$new" ] \
+    && [ "$(stat -f %z "$tmp")" = "$(stat -f %z "$target")" ] \
+    || fail "the rewritten settings.luau did not check out; left as it is"
+chmod "$(stat -f %Lp "$target")" "$tmp"
+[ "$(stat -f '%i %m %z' "$target")" = "$before" ] \
+    || fail "$settings changed while approving; run it again"
+mv -f "$tmp" "$target"
 trap - EXIT
 echo "Approved in $settings"

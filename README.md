@@ -57,13 +57,17 @@ OmniWM runs the helper's `provider.zsh` only while it approves the script's exac
 make install APPROVE=1
 ```
 
-It shows the diff from the approved copy (from the install backups) and asks before it writes the new SHA-256. With no terminal on standard input it approves without asking, for automated updates, such as a script or a scheduled job:
+It shows the diff from the approved copy (from the install backups; the whole script when none holds it) and asks before it writes the new SHA-256. It needs a terminal to ask; without one it only tells you, as a plain `make install` does.
+
+For automated updates, such as a script or a scheduled job, say so explicitly:
 
 ```sh
-mise exec -- make install APPROVE=1 </dev/null
+mise exec -- make install APPROVE=unattended
 ```
 
-It only carries forward an approval you already gave from this checkout's install folder: the first approval, a denied helper, and a style installed from OmniWM's gallery are left to OmniWM. Only use it unattended on a checkout you trust, since whatever `provider.zsh` it installs then runs with OmniWM's permissions.
+It approves without asking and prints the diff for the log. It refuses when no install backup holds the approved copy, so it never approves a script it cannot show the change for; pruning keeps that backup for this reason.
+
+Both only carry forward an approval you already gave from this install folder: the first approval, a denied helper, and a style installed from OmniWM's gallery are left to OmniWM. Only use `APPROVE=unattended` on a checkout you trust, since whatever `provider.zsh` it installs then runs with OmniWM's permissions.
 
 `make install` does not select the style. Choose it in **Settings > Styles & Widgets**, or run `omniwmctl shell profile mullion`.
 

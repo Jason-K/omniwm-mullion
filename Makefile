@@ -8,6 +8,11 @@ BACKUPS := $(SHELLD)/.backups
 PREFIX  := make-$(STYLE)-
 STAMP   := $(shell date +%Y-%m-%d-%H%M%S)
 KEEP    := 5
+# make install APPROVE=1 (asks first) or APPROVE=unattended: see install.
+APPROVE_MODE := $(if $(filter 1,$(APPROVE)),approve,$(if $(filter unattended,$(APPROVE)),unattended,check))
+ifneq ($(filter-out 1 unattended,$(APPROVE)),)
+$(error APPROVE must be 1 or unattended)
+endif
 
 # An empty STYLE would point DEST, and install's rsync --delete, at the
 # whole shell folder.
@@ -98,15 +103,22 @@ test-swift:
 # OmniWM runs the helper's provider.zsh only while settings.luau approves
 # its exact contents, so a changed script stops until it is approved again.
 # tools/approve.sh says so; with APPROVE=1 it carries the existing approval
-# forward instead, after showing the diff (and asking, from a terminal).
+# forward instead, after showing the diff and asking on the terminal, and
+# with APPROVE=unattended without asking (for automated updates). It runs
+# before old backups are pruned, and pruning keeps the one that holds the
+# approved copy, so there is always a diff to show. A failed approval fails
+# the install, after the profile is healed.
 install: check test
 	@mkdir -p "$(BACKUPS)"
 	@if [ -e "$(DEST)" ]; then cp -Rp "$(DEST)" "$(BACKUPS)/$(PREFIX)$(STAMP)"; fi
 	@rsync -a --delete --delay-updates --exclude '.*' --exclude 'previews' "$(SRC)/" "$(DEST)/"
-	@ls -1d "$(BACKUPS)/$(PREFIX)"* 2>/dev/null | sort -r | tail -n +$$(($(KEEP) + 1)) | while read -r old; do rm -rf "$$old"; done
 	@echo "Installed to $(DEST)"
-	@sh tools/approve.sh $(if $(filter 1,$(APPROVE)),approve,check) "$(DEST)" "$(BACKUPS)"
-	@sh tools/heal.sh $(STYLE)
+	@status=0; sh tools/approve.sh $(APPROVE_MODE) "$(DEST)" "$(BACKUPS)" || status=$$?; \
+		keep=$$(sh tools/approve.sh keep "$(DEST)" "$(BACKUPS)"); \
+		ls -1d "$(BACKUPS)/$(PREFIX)"* 2>/dev/null | sort -r | tail -n +$$(($(KEEP) + 1)) \
+			| while read -r old; do [ "$$old" = "$$keep" ] || rm -rf "$$old"; done; \
+		sh tools/heal.sh $(STYLE); \
+		exit $$status
 
 # Switches OmniWM to its default style first when this one is in use, as
 # tools/heal.sh does, so OmniShell is not left on a style that is gone;
