@@ -222,12 +222,15 @@ local function addVolume(ctx: Context, items: { any }, size: number, glyph: numb
     if scrollHud.active(ctx.state, "volumeHud") and not volume.muted then
         local rounded = math.round(scrollHud.shown(ctx.state, "volumeHud", volume.volume))
         volumeProps.help = string.format("Volume %d%%", rounded)
-        -- Sized so "100" fits the tile (kit floor 10 pt), and as wide at
-        -- every level, so the number never shifts or truncates.
-        icon = ui.text{ key = "volume-hud", text = tostring(rounded), reserve = "100",
-            size = math.max(10, math.min(math.round(size * 0.36), math.floor((size - 2) / 1.8))),
-            weight = "semibold", style = "rounded", decorative = true,
-            color = if rounded == 0 then "secondaryForeground" else look.controlTint }
+        -- Sized so "100" fits the tile (kit floor 10 pt). A hidden "100"
+        -- holds the width, so the tile never resizes, and the number is
+        -- centred over it: `reserve` alone draws a shorter one from the
+        -- left of the reserved width.
+        local hudSize = math.max(10, math.min(math.round(size * 0.36), math.floor((size - 2) / 1.8)))
+        icon = ui.stack{ key = "volume-hud", decorative = true,
+            ui.text{ text = "100", size = hudSize, weight = "semibold", style = "rounded", opacity = 0 },
+            ui.text{ text = tostring(rounded), size = hudSize, weight = "semibold", style = "rounded",
+                color = if rounded == 0 then "secondaryForeground" else look.controlTint } }
     elseif volume.muted then
         volumeProps.help = if isBluetooth then (output.name .. " · Muted") else "Muted"
         icon = look.speakerIcon(0, true, volumeGlyph, look.controlTint, "secondaryForeground")
