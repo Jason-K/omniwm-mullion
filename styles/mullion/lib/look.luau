@@ -338,7 +338,7 @@ local hooks = {
     isVertical = glass.isVertical,
     barTextSize = glass.barTextSize,
     tileHeight = glass.tileHeight,
-    captionSize = glass.captionSize,
+    CAPTION_SIZE = glass.CAPTION_SIZE,
     hairline = glass.hairline,
     -- A panel's width around content this wide (glass.panelOuter).
     panelOuter = glass.panelOuter,

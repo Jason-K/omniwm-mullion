@@ -91,6 +91,17 @@ Two bugs were fixed first:
   Secure Input pauses its shortcuts (`tests/amber.test.zsh`). The mic
   in use stays orange: that is macOS's privacy indicator, not a warning.
   Low Power Mode stays amber in Batteries, as macOS shows it.
+- Text floor: words and numerals are 10 pt or more at every bar size; 9 pt
+  is left to chevrons and modifier glyphs, which are symbols. The keyboard
+  layout keycap, the vertical clock's AM/PM and weekday, tile captions,
+  long workspace names, shortcut hints and the Input Source menu's keycaps
+  went up to 10 pt; the keycap widens to fit a three-letter layout. Window
+  and unread counts on app icons are 10 pt in a 14 pt badge; in a narrow
+  slot (the 40 pt vertical bar and horizontal bars), where that does not
+  fit, the unread badge is the dot and the window count is not shown.
+  Scratchpad counts always fit. The workspace preview's fourth cell no
+  longer says "+N" (`tests/text-floor.test.zsh`,
+  `tests/text-floor.test.luau`).
 
 ## Removed so far
 
@@ -118,14 +129,17 @@ For the next release's notes: what a user upgrading from 0.2.0 loses.
   to the next layout (it opens the Input Source menu now), right-click on
   Control Center's Dark Mode tile for Appearance settings, and right-click
   on a workspace overflow cue to jump to the nearest unread workspace.
+- Text floor: in narrow slots (the 40 pt vertical bar and horizontal bars)
+  the window count on app icons, and the number on unread badges, which
+  show the dot; the "+N" in the workspace preview.
 
 Remove the option keys from `shell.luau`; OmniWM passes unknown widget keys
 through without an error, so stale ones do nothing.
 
 ## Next
 
-1. **Readable and reachable:** the 10 pt floor, 20 pt overflow arrows and
-   clock digits that swap in place.
+1. **Readable and reachable:** 20 pt overflow arrows and clock digits that
+   swap in place.
 2. **Finish:** accessibility check, a shorter README, new Dark and Light
    previews, one version bump.
 

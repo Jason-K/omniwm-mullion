@@ -550,13 +550,10 @@ local function duoMiniCluster(apps, w: number, m)
         second = ui.row{ gap = gap, center = true, decorative = true,
             previewIcon(apps[3], size), previewIcon(apps[4], size) }
     else
-        local extra = count - 3
-        local moreText = if extra > 9 then "9+" else ("+" .. tostring(extra))
+        -- The fourth cell stands for the rest: a "+N" in a cell this small
+        -- would sit under the 10 pt text floor, so the cell stays plain.
         local more = ui.stack{ w = size, h = size, radius = math.max(3, math.round(size * 0.25)),
-            fill = "foreground/0.14", decorative = true,
-            ui.text{ text = moreText, size = math.max(7, math.round(size * 0.62)),
-                weight = "bold", style = "rounded", color = "foreground/0.88", maxWidth = size - 2,
-                decorative = true } }
+            fill = "foreground/0.14", decorative = true }
         second = ui.row{ gap = gap, center = true, decorative = true, previewIcon(apps[3], size), more }
     end
     local totalH = size * 2 + gap
@@ -677,7 +674,8 @@ local HINT_HIDDEN_SCALE = 0.65
 
 local function hintSwap(frame, show: boolean, symbol, hint)
     local multi = (utf8.len(hint.text) or #hint.text) > 1
-    hint.size = if multi then math.max(9, math.round(symbol.size * 0.78)) else math.round(symbol.size * 1.04)
+    hint.size = if multi then math.max(10, math.round(symbol.size * 0.78))
+        else math.max(10, math.round(symbol.size * 1.04))
     hint.maxWidth = frame.w - 4
     symbol.key, hint.key = "symbol", "hint"
     symbol.opacity, hint.opacity = if show then 0 else 1, if show then 1 else 0
@@ -719,12 +717,9 @@ local function labelHint(value: any): string?
 end
 
 -- A workspace header's text size: a number or a short name sized like a
--- symbol (`size`), a longer name smaller.
+-- symbol (`size`), a longer name smaller, and never under the 10 pt floor.
 local function labelTextSize(info: nav.Label, size: number, vertical: boolean): number
-    if not info.long then
-        return size
-    end
-    return math.max(if vertical then 9 else 10, math.round(size * (if vertical then 0.6 else 0.85)))
+    return math.max(10, if info.long then math.round(size * (if vertical then 0.6 else 0.85)) else size)
 end
 
 -- A workspace header's frame: as wide as the group on the vertical bar, and
@@ -921,21 +916,31 @@ end
 
 -- A count in a capsule at least as wide as it is tall: `props` places and
 -- fills the capsule, `label` styles the text (its text, size and style are
--- set here).
-local function countCapsule(m, props, label)
-    local size = badgeSize(m, 13, 0.52)
-    label.size = if size >= 14 then 10 elseif size >= 11 then 9 else 8
-    label.style = "rounded"
-    local sidePad = if size < 12 then 2 else 3
+-- set here). The count is 10 pt, the text floor, in a capsule `size` tall:
+-- 14 pt or more.
+local COUNT_TEXT, COUNT_BADGE = 10, 14
+
+local function countCapsule(size: number, props, label)
     props.h, props.radius = size, size / 2
     props[1] = ui.box{ w = size, h = 1 }
-    props[2] = ui.row{ ui.box{ w = sidePad, h = 1 }, ui.text(label), ui.box{ w = sidePad, h = 1 } }
+    label.size, label.style = COUNT_TEXT, "rounded"
+    props[2] = ui.row{ ui.box{ w = 3, h = 1 }, ui.text(label), ui.box{ w = 3, h = 1 } }
     return ui.stack(props)
 end
 
+-- A count badge on a window icon: 14 pt or about half the icon. In a narrow
+-- slot (the 40 pt vertical bar, horizontal bars) the badge would be smaller
+-- than that, too small for a 10 pt count, so there is none (nil).
+local function iconBadgeSize(m): number?
+    local size = badgeSize(m, COUNT_BADGE, 0.52)
+    return if size >= COUNT_BADGE then size else nil
+end
+
+-- The scratchpad count stands beside its tray, not on an icon, so it is
+-- never too narrow for its number.
 function hooks.scratchpadCount(text, scratchpad, _style, m)
     local active = (scratchpad.revealed or scratchpad.focused) and currentDisplayFocused
-    return countCapsule(m, { fill = if active then "accent/0.18" else "foreground/0.12" },
+    return countCapsule(COUNT_BADGE, { fill = if active then "accent/0.18" else "foreground/0.12" },
         { text = text, weight = "semibold", color = if active then glass.sidebarActiveSymbol(currentCtx) else "foreground" })
 end
 
@@ -947,12 +952,14 @@ function hooks.notificationBadge(item, mode, m)
     if item.focused then
         return nil
     end
-    if mode == "dot" then
-        local size = math.max(5, math.round(m.icon * 0.22))
+    -- Where a count does not fit, the unread badge is the dot.
+    local size = iconBadgeSize(m)
+    if mode == "dot" or size == nil then
+        local dot = math.max(5, math.round(m.icon * 0.22))
         local narrow = m.slot < 24
-        return glass.badgeDot(size, { align = "topTrailing", dx = if narrow then -1 else -4, dy = if narrow then 1 else 2 })
+        return glass.badgeDot(dot, { align = "topTrailing", dx = if narrow then -1 else -4, dy = if narrow then 1 else 2 })
     end
-    return countCapsule(m, { align = "topTrailing", dx = -2, dy = -1, fill = "badge",
+    return countCapsule(size, { align = "topTrailing", dx = -2, dy = -1, fill = "badge",
         shadow = glass.BADGE_SHADOW, shadowRadius = glass.BADGE_SHADOW_RADIUS },
         { text = item.badge, weight = "bold", color = "#FFFFFFFF", maxWidth = inner(m) - 6 })
 end
@@ -962,9 +969,14 @@ end
 function hooks.countBadge(text, m)
     -- Bottom-right, so it never covers an app badge (top-right). Lift 2 pt on
     -- horizontal bars so it clears the bottom focused-window dot.
+    -- Where a count does not fit there is no badge: an empty disc would say
+    -- nothing. (nil would bring back OmniWM's own badge, so an empty box.)
+    local size = iconBadgeSize(m)
+    if size == nil then
+        return ui.box{ w = 1, h = 1, decorative = true }
+    end
     local vertical = currentCtx == nil or glass.isVertical(currentCtx)
-    local narrow = m.slot < 24
-    return countCapsule(m, { align = "bottomTrailing", dx = if narrow then 0 else -2,
+    return countCapsule(size, { align = "bottomTrailing", dx = -2,
         dy = if vertical then 0 else -2, fill = "background/0.85",
         shadow = glass.BADGE_SHADOW, shadowRadius = glass.BADGE_SHADOW_RADIUS },
         { text = text, weight = "bold", color = "foreground" })

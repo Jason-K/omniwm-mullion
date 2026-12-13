@@ -30,7 +30,7 @@ function render(ctx: Context)
     }
     if showCount then
         props[#props + 1] = ui.text{ text = tostring(#hidden.items),
-            size = if vertical then look.captionSize(w) else look.barTextSize(ctx) - 1,
+            size = if vertical then look.CAPTION_SIZE else look.barTextSize(ctx) - 1,
             weight = "semibold", color = "secondaryForeground",
             maxWidth = if vertical then w - 2 else nil }
     end

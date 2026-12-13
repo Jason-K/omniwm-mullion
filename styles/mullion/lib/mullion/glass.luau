@@ -717,10 +717,9 @@ function glass.tileHeight(w: number): number
     return math.round(w * 0.8)
 end
 
--- Caption font size for a bar tile of inner width `w` (10 pt at 44 pt and
--- wider; 9 pt on a slimmer 40 pt bar).
-function glass.captionSize(w: number): number
-    return if w >= 30 then 10 else 9
-end
+-- Caption under a bar tile's symbol: 10 pt at every bar size, the kit's
+-- Mini label and the floor for words and numerals (9 pt is only for
+-- chevrons and modifier glyphs).
+glass.CAPTION_SIZE = 10
 
 return table.freeze(glass)

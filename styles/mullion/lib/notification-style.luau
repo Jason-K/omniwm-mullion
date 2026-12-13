@@ -25,7 +25,7 @@ local function bar(ctx, props)
         if n then
             hasCount = true
             props[index] = ui.text{ text = if n > 99 then "99+" else child.text,
-                size = if vertical then look.captionSize(w) else look.barTextSize(ctx) - 1,
+                size = if vertical then look.CAPTION_SIZE else look.barTextSize(ctx) - 1,
                 weight = "semibold", color = "secondaryForeground",
                 maxWidth = if vertical then w - 2 else nil }
             break

@@ -121,7 +121,7 @@ function pills.captionedTile(ctx, size: number, glyph: number, symbol: string, t
     props.radius = size / 2
     props[1] = ui.box{ w = 1, h = 2 }
     props[2] = L.barGlyph(ctx, { name = symbol, size = glyph, color = color or IDLE_SYMBOL })
-    props[3] = ui.text{ text = text, size = glass.captionSize(size), weight = "semibold",
+    props[3] = ui.text{ text = text, size = glass.CAPTION_SIZE, weight = "semibold",
         color = color or "secondaryForeground", maxWidth = size - 2 }
     props[4] = ui.box{ w = 1, h = 2 }
     return ui.column(props)
@@ -224,7 +224,7 @@ function pills.weatherBar(ctx, state)
     return pills.barButton(ctx, {
         hover = HOVER,
         L.barGlyph(ctx, { name = state.symbol, size = glyph, color = IDLE_SYMBOL }),
-        ui.text{ text = state.temp, size = glass.captionSize(w), weight = "semibold",
+        ui.text{ text = state.temp, size = glass.CAPTION_SIZE, weight = "semibold",
             color = IDLE_HINT, maxWidth = w - 2 },
     })
 end
@@ -408,7 +408,7 @@ function pills.clockBar(ctx, m)
     local factor = w / 32
     local hourSize = math.round(16 * factor)
     local minuteSize = math.round(15 * factor)
-    local smallSize = math.max(9, math.round(10 * factor))
+    local smallSize = math.max(10, math.round(10 * factor))
     local iconSize = math.round(11 * factor)
     -- hover: the clock widget adds its click after this returns; barButton
     -- adds pressable motion whenever hover is set.

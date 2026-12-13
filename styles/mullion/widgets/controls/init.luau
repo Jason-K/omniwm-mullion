@@ -83,12 +83,15 @@ local function addConnectivityAndInput(ctx: Context, items: { any }, size: numbe
         local chip = look.layoutChip
         local factor = size / chip.base
         local pillH = if vertical then math.round(chip.h * factor) else math.clamp(size - 6, 16, 20)
+        -- Never under the 10 pt text floor, the kit's Mini label.
+        local scaled = if vertical then math.round(chip.text * factor * 2) / 2 else math.round(pillH * 0.56)
+        local fontSize = math.max(10, scaled)
+        -- Wide enough for a three-letter layout ("WOR") at that size, up to
+        -- the tile's width less 2 pt on the vertical bar.
+        local textW = glass.textWidth(ctx, layout.short, fontSize, "semibold", fontSize * 0.62) + 6
         local pillW = if vertical
-            then math.min(size - 6, math.round(pillH * 1.48))
-            else math.max(26, math.round(pillH * 1.45))
-        local fontSize = if vertical
-            then math.max(8.5, math.round(chip.text * factor * 2) / 2)
-            else math.max(9.5, math.round(pillH * 0.56))
+            then math.min(size - 2, math.max(math.round(pillH * 1.48), textW))
+            else math.max(26, math.round(pillH * 1.45), textW)
         local radius = math.min(5, math.round(pillH * 0.28))
         items[#items + 1] = slot(size,
             ui.stack{ w = pillW, h = pillH, radius = radius,
@@ -283,7 +286,7 @@ local function layoutMenu(ctx: Context): Element?
             onClick = "input-source select " .. entry.id,
             iconW = 28,
             icon = ui.stack{ w = 28, h = 16, radius = 4, fill = if hovered then "#FFFFFFFF" else keyFill,
-                ui.text{ text = entry.short, size = 9.5, weight = "bold", maxWidth = 26,
+                ui.text{ text = entry.short, size = 10, weight = "bold", maxWidth = 26,
                     color = if hovered and light then "accent" elseif hovered then "#000000E6" else keyInk } },
         }
     end
