@@ -61,9 +61,11 @@ $*
 }" >|$OMNIWM_SETTINGS
 }
 approve() { sh $ROOT/tools/approve.sh ${1:-unattended} ${2:-$DEST} $BACKUPS </dev/null }
-# approve on a terminal, answering $1 to its question.
+# approve on a terminal, answering $1 to its question, after running $2
+# (if given) while the question is open.
 answer() {
-    { sleep 1; print -r -- $1; sleep 1 } | script -q /dev/null sh $ROOT/tools/approve.sh approve $DEST $BACKUPS
+    { sleep 1; eval "${2:-}"; print -r -- $1; sleep 1 } \
+        | script -q /dev/null sh $ROOT/tools/approve.sh approve $DEST $BACKUPS
 }
 # settings.luau as it is now, through cat, so a missing file fails a check
 # instead of reading as empty on both sides of it.
@@ -218,6 +220,34 @@ check "no backup, unattended: said" "$(grep -c 'no diff' <<<$out)" "1"
 out=$(answer y)
 check "no backup, asked: whole script" "$(grep -c 'whole script' <<<$out)" "1"
 check "no backup, asked: approved" "$(grep -c "sha256 = \"$NEW\"" $OMNIWM_SETTINGS)" "1"
+
+# Changed while the question is open: settings.luau (OmniWM recorded a
+# decision) or the script (another install): nothing written.
+settings "$(entry helper $DEST/widgets/helper $OLD false)
+$(entry helper /elsewhere/widgets/helper $OTHER false)"
+out=$(answer y 'sed -i "" "s/$OTHER/$NEW/" $OMNIWM_SETTINGS')
+check "settings changed: said" "$(grep -c 'changed while approving' <<<$out)" "1"
+check "settings changed: entry kept" "$(grep -c "sha256 = \"$OLD\"" $OMNIWM_SETTINGS)" "1"
+settings "$(entry helper $DEST/widgets/helper $OLD false)"
+out=$(answer y 'print -r -- "echo other" >|$DEST/widgets/helper/provider.zsh')
+check "script changed: said" "$(grep -c 'changed while approving' <<<$out)" "1"
+check "script changed: entry kept" "$(grep -c "sha256 = \"$OLD\"" $OMNIWM_SETTINGS)" "1"
+print -r -- 'echo new' >|$DEST/widgets/helper/provider.zsh
+
+# Comments are not fields: a commented-out SHA-256 before the real one, and
+# a whole entry in a block comment, are left alone.
+settings "$(entry helper $DEST/widgets/helper $OLD false | sed "s/sha256 = /-- sha256 = \"$OTHER\", { }\\
+                sha256 = /")
+--[[ $(entry helper $DEST/widgets/helper $OTHER false) ]]"
+before=$(contents)
+check "comments: present" "$(grep -c "$OTHER" <<<$before)" "2"
+approve >/dev/null
+check "comments: approved" "$(grep -c "sha256 = \"$NEW\"" $OMNIWM_SETTINGS)" "1"
+check "comments: only the field changed" "$(sed "s/$NEW/$OLD/" $OMNIWM_SETTINGS)" "$before"
+# The last field without a trailing comma, and "--" inside a string.
+settings "{ command = { \"provider.zsh\" }, name = \"helper\", denied = false, source = \"$DEST/widgets/helper\", note = \"a -- b {\", sha256 = \"$OLD\" }"
+approve >/dev/null
+check "last field: approved" "$(grep -c "sha256 = \"$NEW\"" $OMNIWM_SETTINGS)" "1"
 
 # An empty OMNIWM_SETTINGS is a mistake, not the real settings.luau.
 OMNIWM_SETTINGS= sh $ROOT/tools/approve.sh check $DEST $BACKUPS >/dev/null 2>&1

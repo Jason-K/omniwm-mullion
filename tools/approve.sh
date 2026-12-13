@@ -43,7 +43,6 @@ fi
 # OmniWM records the folder with symlinks resolved.
 folder=$(cd -P "$dest/widgets/helper" && pwd)
 script=$folder/provider.zsh
-new=$(shasum -a 256 "$script" | cut -d ' ' -f 1)
 
 # Fails the way the mode allows: check and keep run after files are
 # installed, so they only warn and let the install finish.
@@ -51,6 +50,15 @@ fail() {
     echo "approve: $1" >&2
     case $mode in check | keep) exit 0 ;; *) exit 1 ;; esac
 }
+sum() { shasum -a 256 "$1" | cut -d ' ' -f 1; }
+
+# Private copies of the script and of the approved one: what is shown is
+# what is hashed, even if an install replaces the files meanwhile.
+snap=$(mktemp -d "${TMPDIR:-/tmp}/mullion-approve.XXXXXX")
+tmp=
+trap 'rm -rf "$snap"; [ -z "$tmp" ] || rm -f "$tmp"' EXIT
+cp "$script" "$snap/provider.zsh"
+new=$(sum "$snap/provider.zsh")
 
 if [ -e "$dest/.omniwm-style.json" ]; then
     [ "$mode" = keep ] || echo "approve: $dest came from OmniWM's gallery; approve the helper in OmniWM's Settings"
@@ -60,41 +68,62 @@ fi
 # entry get|set <file> [sha]: the one approval entry for this folder's
 # script in <file>. get prints its SHA-256 (exit 3 when there is none, 4
 # when it is denied, 5 when more than one matches, 6 when the file cannot be
-# read); set prints the file with the SHA-256 replaced.
+# read); set prints the file with the SHA-256 replaced. Luau comments are
+# left out, and braces in strings do not count as tables.
 entry() {
     APPROVE_SOURCE=$folder APPROVE_SHA=${3:-} perl -0777 -e '
         my ($mode, $path) = @ARGV;
         open(my $in, "<", $path) or exit 6;
         local $/; my $text = <$in>; close($in);
         defined($text) or exit 6;
-        my $source = quotemeta($ENV{APPROVE_SOURCE});
+        # The text as the matching sees it, the same length so offsets
+        # carry over: comments blanked out, braces in strings replaced. The
+        # earliest token wins, so "--" in a string is no comment, and a
+        # quote in a comment no string.
+        my $mask = $text;
+        while ($text =~ /--\[(=*)\[.*?\]\1\]|--[^\n]*|"(?:[^"\\\n]|\\.)*"|\x27(?:[^\x27\\\n]|\\.)*\x27|\[(=*)\[.*?\]\2\]/gs) {
+            my ($from, $length) = ($-[0], $+[0] - $-[0]);
+            my $token = substr($text, $from, $length);
+            if ($token =~ /^--/) { $token =~ s/[^\n]/ /g } else { $token =~ tr/{}/\x01\x02/ }
+            substr($mask, $from, $length) = $token;
+        }
+        (my $source = $ENV{APPROVE_SOURCE}) =~ tr/{}/\x01\x02/;
+        $source = quotemeta($source);
+        my $field = qr/(?:^|[\s,;])/;   # before a field
+        my $after = qr/\s*(?:[,;]|\z)/; # after its value, the last one too
         my @found;
         # Each table one level deep, as OmniWM writes a program entry.
-        while ($text =~ /\{((?:[^{}]|\{[^{}]*\})*)\}/g) {
-            my ($body, $end) = ($1, pos($text));
-            next unless $body =~ /(?:^|[\s,])name\s*=\s*"helper"\s*,/
-                && $body =~ /(?:^|[\s,])source\s*=\s*"$source"\s*,/
-                && $body =~ /(?:^|[\s,])command\s*=\s*\{\s*"provider\.zsh"\s*,?\s*\}/
-                && $body =~ /(?:^|[\s,])sha256\s*=\s*"[0-9a-f]{64}"/;
+        while ($mask =~ /\{((?:[^{}]|\{[^{}]*\})*)\}/g) {
+            my ($body, $end) = ($1, pos($mask));
+            next unless $body =~ /${field}name\s*=\s*"helper"$after/
+                && $body =~ /${field}source\s*=\s*"$source"$after/
+                && $body =~ /${field}command\s*=\s*\{\s*"provider\.zsh"\s*[,;]?\s*\}/
+                && $body =~ /${field}sha256\s*=\s*"[0-9a-f]{64}"$after/;
             # A gallery install: keyed to its receipt, approved in OmniWM.
-            next if $body =~ /(?:^|[\s,])(?:version|payload)\s*=/;
+            next if $body =~ /${field}(?:version|payload)\s*=/;
             push @found, [$end - length($body) - 1, $body]; # where the body starts
-            pos($text) = $end;
+            pos($mask) = $end;
         }
         exit 3 unless @found;
         exit 5 if @found > 1;
         my ($start, $body) = @{$found[0]};
         # OmniWM reads a missing denied as false.
-        exit 4 if $body =~ /(?:^|[\s,])denied\s*=\s*true\s*,/;
-        my ($old) = $body =~ /sha256\s*=\s*"([0-9a-f]{64})"/;
+        exit 4 if $body =~ /${field}denied\s*=\s*true$after/;
+        $body =~ /${field}sha256\s*=\s*"([0-9a-f]{64})"$after/ or exit 3;
+        my ($old, $at) = ($1, $start + $-[1]);
         if ($mode eq "get") { print "$old\n"; exit 0 }
         my $sha = $ENV{APPROVE_SHA};
         exit 2 unless $sha =~ /^[0-9a-f]{64}$/;
-        (my $next = $body) =~ s/(sha256\s*=\s*")[0-9a-f]{64}"/$1$sha"/;
-        substr($text, $start, length($body)) = $next;
+        substr($text, $at, 64) = $sha;
         print $text;
     ' "$1" "$2"
 }
+
+# The file a symlinked settings.luau points to, and its state as read
+# below, so a decision OmniWM records meanwhile is never overwritten.
+target=$(realpath "$settings")
+state() { printf '%s %s' "$(stat -f %i "$target")" "$(sum "$target")"; }
+before=$(state)
 
 status=0
 old=$(entry get "$settings") || status=$?
@@ -112,12 +141,13 @@ case $status in
 esac
 [ "$old" = "$new" ] && exit 0
 
-# The approved copy, from an install backup that holds it: any will do,
-# since they hold the same bytes.
+# The approved copy, from an install backup that holds it (any will do,
+# since they hold the same bytes), copied first and checked as copied.
 approved=
 for copy in "$backups"/*/widgets/helper/provider.zsh; do
     [ -f "$copy" ] || continue
-    if [ "$(shasum -a 256 "$copy" | cut -d ' ' -f 1)" = "$old" ]; then
+    cp "$copy" "$snap/approved.zsh" 2>/dev/null || continue
+    if [ "$(sum "$snap/approved.zsh")" = "$old" ]; then
         approved=$copy
         break
     fi
@@ -142,11 +172,14 @@ fi
 
 echo "Approving the helper's provider.zsh: $old -> $new"
 if [ -n "$approved" ]; then
-    diff -u "$approved" "$script" || true
+    from=$snap/approved.zsh
 else
     echo "(no install backup holds the approved copy, so this is the whole script)"
-    diff -u /dev/null "$script" || true
+    from=/dev/null
 fi
+status=0
+diff -u -L "${approved:-/dev/null}" -L "$script" "$from" "$snap/provider.zsh" || status=$?
+[ "$status" -le 1 ] || fail "could not show the diff; left as it is"
 if [ "$mode" = approve ]; then
     printf 'Approve this provider.zsh in OmniWM? [y/N] '
     read -r answer || answer=
@@ -160,18 +193,17 @@ fi
 
 # Written to the file a symlinked settings.luau points to, through a
 # private file beside it (one file system for the rename), and only if
-# OmniWM did not write it meanwhile.
-target=$(realpath "$settings")
-before=$(stat -f '%i %m %z' "$target")
+# neither it nor the installed script changed since they were read.
 tmp=$(mktemp "$(dirname "$target")/.settings.luau.XXXXXX")
-trap 'rm -f "$tmp"' EXIT
 entry set "$target" "$new" >"$tmp" || fail "could not write the approval"
 [ "$(entry get "$tmp")" = "$new" ] \
     && [ "$(stat -f %z "$tmp")" = "$(stat -f %z "$target")" ] \
     || fail "the rewritten settings.luau did not check out; left as it is"
 chmod "$(stat -f %Lp "$target")" "$tmp"
-[ "$(stat -f '%i %m %z' "$target")" = "$before" ] \
+[ "$(sum "$script")" = "$new" ] \
+    || fail "$script changed while approving; run it again"
+[ "$(state)" = "$before" ] \
     || fail "$settings changed while approving; run it again"
 mv -f "$tmp" "$target"
-trap - EXIT
+tmp=
 echo "Approved in $settings"
