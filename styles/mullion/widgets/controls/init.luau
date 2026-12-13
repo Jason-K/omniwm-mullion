@@ -11,8 +11,7 @@
 -- Each tile opens its popover directly beside itself; the wifi, bluetooth,
 -- batteries, volume and media widgets remain in the bar as empty anchors for
 -- "shell toggle" keyboard shortcuts.
--- Settings (widgets/controls/settings.luau): alwaysShowBluetooth, mainLayout,
--- batteryPercent.
+-- Settings (widgets/controls/settings.luau): alwaysShowBluetooth.
 
 local look = require("../lib/look")
 local glass = require("../lib/mullion/glass")
@@ -31,7 +30,7 @@ local util = require("../lib/mullion/util")
 local batteriesPanel = require("../lib/mullion/batteries-panel")
 local meetings = require("../lib/mullion/meetings")
 
-local setting, slot, captioned = util.setting, util.slot, util.captioned
+local slot, captioned = util.slot, util.captioned
 
 -- A tile that opens `panel` (see popout below) next to itself: the click
 -- names the panel first, then OmniWM opens this widget's popout anchored at
@@ -57,20 +56,6 @@ local function menuOnRightClick(props: { [any]: any }, panel: string): { [any]: 
     return props
 end
 
--- The keyboard layout you normally type in; any other shows an amber pill.
-local function mainLayout(ctx: Context, layout: any): any
-    local wanted = setting(ctx, "mainLayout", "")
-    if wanted == "" then
-        return layout.sources[1]
-    end
-    for _, entry in layout.sources do
-        if entry.id == wanted then
-            return entry
-        end
-    end
-    return nil
-end
-
 -- Connectivity (Wi-Fi, Bluetooth when hidden from the macOS menu bar) and
 -- keyboard layout: top sub-section of the unified System capsule.
 local function addConnectivityAndInput(ctx: Context, items: { any }, size: number)
@@ -93,7 +78,6 @@ local function addConnectivityAndInput(ctx: Context, items: { any }, size: numbe
 
     local layout = ctx.data.inputSource
     if layout and #layout.sources > 1 then
-        local main = mainLayout(ctx, layout)
         local nextSource = layout.sources[1]
         for index, entry in layout.sources do
             if entry.id == layout.id then
@@ -101,13 +85,10 @@ local function addConnectivityAndInput(ctx: Context, items: { any }, size: numbe
                 break
             end
         end
-        -- Calm macOS keycap outline on the main layout (HIG › Toolbars ›
-        -- Actions: avoid heavy filled bezels at rest inside a glass capsule),
-        -- switching to a filled amber pill only when on a secondary layout.
+        -- Calm macOS keycap outline whatever the layout (HIG › Toolbars ›
+        -- Actions: avoid heavy filled bezels at rest inside a glass capsule).
         -- Left-click cycles to the next layout; right-click opens the Input
         -- Source menu.
-        local away = main ~= nil and layout.id ~= main.id
-        local hairline = look.hairlineFor(ctx)
         local chip = look.layoutChip
         local factor = size / chip.base
         local pillH = if vertical then math.round(chip.h * factor) else math.clamp(size - 6, 16, 20)
@@ -117,24 +98,22 @@ local function addConnectivityAndInput(ctx: Context, items: { any }, size: numbe
         local fontSize = if vertical
             then math.max(8.5, math.round(chip.text * factor * 2) / 2)
             else math.max(9.5, math.round(pillH * 0.56))
-        local radius = if away then pillH / 2 else math.min(5, math.round(pillH * 0.28))
+        local radius = math.min(5, math.round(pillH * 0.28))
         items[#items + 1] = slot(size,
             ui.stack{ w = pillW, h = pillH, radius = radius,
-                fill = if away then "warning/0.20" else nil,
-                border = if away then "warning/0.50" else "foreground/0.36",
-                borderWidth = if away then hairline else 1.1,
-                animate = glass.GENTLE,
+                border = "foreground/0.36",
+                borderWidth = 1.1,
                 ui.text{ text = layout.short, size = fontSize, weight = "semibold", style = "rounded",
-                    color = if away then "warning" else glass.IDLE_SYMBOL, maxWidth = pillW - 2 } },
+                    color = glass.IDLE_SYMBOL, maxWidth = pillW - 2 } },
             menuOnRightClick({ key = "layout", w = if vertical then nil else pillW + 4,
               onClick = "input-source select " .. nextSource.id,
               help = string.format("%s (click for %s)", layout.name, nextSource.name) }, "layout"), ctx)
     end
 end
 
--- watchOS circular battery complication for the vertical bar: a 360° closed
--- ring for plain Mac battery, or a 276° open-bottom ring when a charging bolt,
--- plug, or peripheral device symbol sits in the bottom opening. Keeps resting
+-- watchOS circular battery complication for the vertical bar: a closed ring
+-- filled to the charge around the device's symbol (a bolt while charging), no
+-- numeral (the tooltip and the Batteries panel give the level). Keeps resting
 -- charge monochrome on Liquid Glass and tints only for charging or low levels.
 -- `settings` is the tile's right-click command: Battery settings for the
 -- Mac's own battery, none for a peripheral's.
@@ -142,48 +121,31 @@ local function batteryGaugeTile(ctx: Context, size: number, opts: {
     key: string,
     level: number,
     charging: boolean?,
-    plugged: boolean?,
     symbol: string,
-    showPercent: boolean,
-    badge: string?,
     help: string,
     settings: string?,
 })
-    local ringSize = if opts.showPercent then gauges.ringSize(size) else gauges.compactRingSize(size)
+    local ringSize = gauges.compactRingSize(size)
     local tint = power.tint(opts.level, opts.charging)
     local ringColor = tint or look.controlTint
     local props = opens({ key = opts.key, h = size, help = opts.help }, "batteries", opts.settings)
-    local ring
-    if opts.showPercent then
-        local badge = nil
-        if opts.badge then
-            local badgeColor = if opts.charging then "success"
-                elseif opts.plugged and not opts.charging then "secondaryForeground"
-                else ringColor
-            badge = gauges.badgeSymbol(opts.badge, ringSize, badgeColor)
-        end
-        ring = gauges.valueRing(ctx, opts.key, ringSize, opts.level, ringColor, badge)
-    else
-        local glyphName = if opts.charging then "bolt.fill" else opts.symbol
-        ring = gauges.closed(ctx, {
-            key = opts.key,
-            size = ringSize,
-            fraction = opts.level / 100,
+    local ring = gauges.closed(ctx, {
+        key = opts.key,
+        size = ringSize,
+        fraction = opts.level / 100,
+        color = ringColor,
+        center = look.barGlyph(ctx, {
+            name = if opts.charging then "bolt.fill" else opts.symbol,
+            size = math.max(10, math.round(ringSize * 0.44)),
             color = ringColor,
-            center = look.barGlyph(ctx, {
-                name = glyphName,
-                size = math.max(10, math.round(ringSize * 0.44)),
-                color = ringColor,
-            }),
-        })
-    end
+        }),
+    })
     return slot(size, ring, props, ctx)
 end
 
 -- Batteries: the Mac's own, or the lowest connected device on a Mac without
 -- one; low keyboards and mice add an alert tile.
-local function addBatteries(ctx: Context, items: { any }, size: number, glyph: number, showPercent: boolean,
-    caption: (string) -> string?, output: any, muted: boolean)
+local function addBatteries(ctx: Context, items: { any }, size: number, glyph: number, output: any, muted: boolean)
     local vertical = look.isVertical(ctx)
     local mac = battery.state(ctx)
     local others = power.devices(ctx)
@@ -193,22 +155,16 @@ local function addBatteries(ctx: Context, items: { any }, size: number, glyph: n
         and devices.battery(ctx, output) ~= nil and output.name or nil
     if mac then
         if vertical then
-            local badge = if mac.charging then "bolt.fill"
-                elseif mac.plugged then "powerplug.fill"
-                else nil
             items[#items + 1] = batteryGaugeTile(ctx, size, {
                 key = "battery",
                 level = mac.level,
                 charging = mac.charging,
-                plugged = mac.plugged,
                 symbol = "laptopcomputer",
-                showPercent = showPercent,
-                badge = badge,
                 help = mac.percent,
                 settings = "battery settings",
             })
         else
-            items[#items + 1] = captioned(ctx, size, glyph, mac.symbol, caption(mac.percent),
+            items[#items + 1] = captioned(ctx, size, glyph, mac.symbol, mac.percent,
                 power.tint(mac.level, mac.charging),
                 opens({ key = "battery", help = mac.percent }, "batteries", "battery settings"))
         end
@@ -221,12 +177,10 @@ local function addBatteries(ctx: Context, items: { any }, size: number, glyph: n
                 level = shownDevice.level,
                 charging = shownDevice.charging,
                 symbol = shownDevice.symbol,
-                showPercent = showPercent,
-                badge = if shownDevice.charging then "bolt.fill" else shownDevice.symbol,
                 help = shownDevice.name .. " " .. level,
             })
         else
-            items[#items + 1] = captioned(ctx, size, glyph, look.batterySymbol(shownDevice.level, shownDevice.charging), caption(level),
+            items[#items + 1] = captioned(ctx, size, glyph, look.batterySymbol(shownDevice.level, shownDevice.charging), level,
                 power.tint(shownDevice.level, shownDevice.charging),
                 opens({ key = "battery", help = shownDevice.name .. " " .. level }, "batteries"))
         end
@@ -249,12 +203,10 @@ local function addBatteries(ctx: Context, items: { any }, size: number, glyph: n
                     level = device.level,
                     charging = device.charging,
                     symbol = device.symbol,
-                    showPercent = showPercent,
-                    badge = device.symbol,
                     help = device.name .. " " .. level,
                 })
             else
-                items[#items + 1] = captioned(ctx, size, glyph, look.batterySymbol(device.level, device.charging), caption(level),
+                items[#items + 1] = captioned(ctx, size, glyph, look.batterySymbol(device.level, device.charging), level,
                     power.tint(device.level, device.charging),
                     opens({ key = "battery-low-" .. id, help = device.name .. " " .. level }, "batteries"))
             end
@@ -269,8 +221,7 @@ end
 -- headphones never tears down the tile, wraps Bluetooth headphones in a closed
 -- watchOS battery ring on the vertical bar, and uses the layered vector
 -- speaker for non-Bluetooth outputs so waves ripple smoothly across levels.
-local function addVolume(ctx: Context, items: { any }, size: number, glyph: number, showPercent: boolean,
-    caption: (string) -> string?, output: any, volume: any)
+local function addVolume(ctx: Context, items: { any }, size: number, glyph: number, output: any, volume: any)
     local vertical = look.isVertical(ctx)
     local volumeProps = menuOnRightClick(
         devices.volumeControls({ key = "volume", help = "Volume" }, true, "volumeHud"), "outputs")
@@ -308,7 +259,7 @@ local function addVolume(ctx: Context, items: { any }, size: number, glyph: numb
             local icon
             if volume.muted then
                 icon = look.speakerIcon(0, true, volumeGlyph, look.controlTint, "secondaryForeground")
-            elseif level ~= nil and showPercent then
+            elseif level ~= nil then
                 local ringSize = gauges.compactRingSize(size)
                 local ringColor = power.tint(level) or look.controlTint
                 icon = gauges.closed(ctx, {
@@ -329,14 +280,14 @@ local function addVolume(ctx: Context, items: { any }, size: number, glyph: numb
                     key = "bt-volume-glyph",
                     name = symbol,
                     size = volumeGlyph,
-                    color = (if level then power.tint(level) else nil) or look.controlTint,
+                    color = look.controlTint,
                     pulse = look.mutePulse(false, "bt-volume"),
                 })
             end
             items[#items + 1] = slot(size, icon, volumeProps, ctx)
             return
         end
-        local shownCaption = if percent and not volume.muted then caption(percent) else nil
+        local shownCaption = if percent and not volume.muted then percent else nil
         local icon = if volume.muted
             then look.speakerIcon(0, true, volumeGlyph, look.controlTint, "secondaryForeground")
             else look.barGlyph(ctx, { key = "bt-volume-glyph", name = symbol,
@@ -366,14 +317,10 @@ function render(ctx: Context)
     addConnectivityAndInput(ctx, items, size)
     local topCount = #items
 
-    local showPercent = setting(ctx, "batteryPercent", true)
-    local function caption(text: string): string?
-        return if showPercent then text else nil
-    end
     local output = util.defaultOutput(ctx)
     local volume = audio.state(ctx)
-    addBatteries(ctx, items, size, glyph, showPercent, caption, output, volume.muted)
-    addVolume(ctx, items, size, glyph, showPercent, caption, output, volume)
+    addBatteries(ctx, items, size, glyph, output, volume.muted)
+    addVolume(ctx, items, size, glyph, output, volume)
 
     util.insertDivider(ctx, items, topCount, size, "controls-divider")
 

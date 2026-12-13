@@ -6,33 +6,11 @@
 -- Settings > Styles & Widgets.
 return {
     options = {
-        cpuAlert = {
-            type = "number",
-            title = "CPU alert from (%; 0: off)",
-            default = 70,
-            min = 0,
-            max = 100,
-            step = 5,
-        },
-        temperatureAlert = {
-            type = "number",
-            title = "CPU temperature alert from (°C; 0: off)",
-            default = 95,
-            min = 0,
-            max = 110,
-            step = 1,
-        },
-        diskAlert = {
-            type = "number",
-            title = "Disk alert from (% full; 0: off)",
-            default = 90,
-            min = 0,
-            max = 100,
-            step = 1,
-        },
-        memoryAlert = {
+        -- CPU from 70 %, CPU temperature from 95 °C, disk from 90 % full,
+        -- and memory pressure (widgets/live/init.luau, ALERTS).
+        systemAlerts = {
             type = "boolean",
-            title = "Alert on memory pressure",
+            title = "Alert on high CPU, temperature, disk or memory pressure",
             default = true,
         },
         meetingMinutes = {

@@ -9,13 +9,7 @@ The bottom capsule shows one battery:
 
 A keyboard, mouse or other device at 20 % or below adds an alert to the capsule, orange, or red from 10 %. Headphones that are the sound output show their battery on the volume button instead.
 
-The percentage sits under each battery symbol. To show the symbols alone, turn off the controls widget's **Show battery percentage**, or set it in `~/.config/omniwm/shell/shell.luau`:
-
-```lua
-profiles = { mullion = { widgets = { controls = { batteryPercent = false } } } },
-```
-
-The colours still warn, and the tooltip and the Batteries panel keep the level.
+On the vertical bar, a ring around the battery's symbol fills to its charge, with no number in it; on a horizontal bar, the percentage sits beside the symbol. The colours warn, and the tooltip and the Batteries panel keep the level.
 
 ## Batteries panel
 

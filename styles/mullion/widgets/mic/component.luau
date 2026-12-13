@@ -17,9 +17,7 @@ return {
     views = {
         bar = function(ctx)
             local micOn = ctx.select("privacy", "microphone") == true
-            -- Setting (component.manifest.luau): camera.
-            local options: { [string]: any } = (ctx.instance and ctx.instance.options :: any) or {}
-            local cameraOn = options.camera ~= false and ctx.select("privacy", "camera") == true
+            local cameraOn = ctx.select("privacy", "camera") == true
             if not (micOn or cameraOn) then
                 return ui.box{ w = 0, h = 0 }
             end

@@ -56,3 +56,12 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
 - **Likely cause:** `notification()` appends each button as its own row of the card. The sender is skipped only when it equals the title or subtitle exactly (the `seen` table), so a sender that differs by invisible characters, such as direction marks, shows again.
 - **Workaround:** none in Mullion; the widget is OmniWM's own.
 - **Effect on Mullion:** the notifications panel uses this widget, so its cards show both problems.
+
+## A component in a bar lane can't have its options set
+
+- **Seen with:** OmniWM canary 20261212-0414, a component package listed in a bar lane (`trailing = { "helper" }`) with options in `component.manifest.luau`.
+- **What happens:** the instance always runs on the manifest's defaults. `profiles.<p>.widgets.<name>` reaches the package as widget settings, never as `ctx.instance.options` or `OMNIWM_PROVIDER_OPTIONS`, and the Settings app offers no schema for a package without `init.luau`.
+- **Expected:** a lane component's options can be set, in `shell.luau` or in Settings > Styles & Widgets, as an island component's can.
+- **Likely cause:** `ShellWidgetSourceLoader.swift:46-47` builds the lane instance with an empty options map, and `ShellComponentCatalog.validate` fills in the defaults; `ShellConfigurationCatalog.swift:43-50` loads schemas only for `widgets/<w>/init.luau`.
+- **Workaround:** none for the component itself. Mullion keeps its "Always show" pins as ordinary widget options.
+- **Effect on Mullion:** the helper's auto/always/never choice per tile, its quiet calendars and its noise-control switch stay at their defaults.

@@ -55,25 +55,53 @@ Two bugs were fixed first:
   opens on the Overview again after it closed on a detail; scrolling the
   brightness starts from what the slider shows and only over the slider; the
   Now Playing title always shows, over "Nothing is playing" when idle.
+- Settings cut: the battery percentage, main keyboard layout and camera
+  options are gone, and the CPU, temperature, disk and memory alerts share
+  one switch with fixed thresholds. The vertical bar's battery is a ring
+  around its symbol with no numeral; the keyboard layout is always a grey
+  keycap; the camera always shows while in use. The "always show" options
+  stay: they are the only switch people can reach (see Open).
+
+## Removed so far
+
+For the next release's notes: what a user upgrading from 0.2.0 loses.
+
+- The `brightness` widget (brightness is in Control Center's Displays).
+- Control Center's Calendar, Weather and System tabs and its initial-tab
+  option.
+- `controls`: **Main keyboard layout** (`mainLayout`) and **Show battery
+  percentage** (`batteryPercent`). A non-main layout no longer turns amber;
+  the vertical bar's battery has no numeral.
+- `mic`: **Show the camera while it is in use** (`camera`).
+- `live`: the CPU, temperature and disk thresholds (`cpuAlert`,
+  `temperatureAlert`, `diskAlert`) and `memoryAlert`, replaced by one
+  **systemAlerts** switch with fixed thresholds.
+
+Remove these keys from `shell.luau`; OmniWM passes unknown widget keys
+through without an error, so stale ones do nothing.
 
 ## Next
 
-1. **Settings cut:** the battery percentage option, the keyboard-layout
-   style, the camera toggle, the alert thresholds and the duplicated
-   "always show" options.
-2. **One plain-click route for everything:** no action only a right- or
+1. **One plain-click route for everything:** no action only a right- or
    middle-click reaches.
-3. **Rings:** only battery, the meeting countdown and track progress keep
+2. **Rings:** only battery, the meeting countdown and track progress keep
    one, without numerals. CPU, temperature and disk alerts become chips;
    weather and the volume tile lose theirs.
-4. **Amber means "needs attention"**, not a mode such as Night Shift or a
-   second keyboard layout.
-5. **Readable and reachable:** the 10 pt floor, 20 pt overflow arrows and
+3. **Amber means "needs attention"**, not a mode such as Night Shift.
+4. **Readable and reachable:** the 10 pt floor, 20 pt overflow arrows and
    clock digits that swap in place.
-6. **Finish:** accessibility check, a shorter README, new Dark and Light
+5. **Finish:** accessibility check, a shorter README, new Dark and Light
    previews, one version bump.
 
 ## Open
+
+- **The helper's tile choices can't be set.** OmniWM runs a component
+  placed in a bar lane on its manifest's defaults: `shell.luau` and the
+  Settings app cannot change them. So the helper's auto/always/never per
+  tile is fixed at its defaults, and the README's advice to set a tile to
+  Always or Never in the helper's options does not work. The widgets'
+  "Always show" options are the working switch. Fix: move the choices to
+  widget options, or ask OmniWM to accept options for lane components.
 
 - **No display brightness on some Macs.** The Display pill now always
   shows and opens Displays, but says "Unavailable" when OmniWM can set no

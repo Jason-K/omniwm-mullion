@@ -8,8 +8,8 @@
 -- is active: window/keyboard mode, high CPU/temperature/disk, memory pressure,
 -- upcoming meeting, Wi-Fi outage (when Wi-Fi isn't shown in the System
 -- capsule), Keep Awake, Secure Input, or Now Playing.
--- Settings (widgets/live/settings.luau): cpuAlert, temperatureAlert,
--- diskAlert, memoryAlert, meetingMinutes, wifiAlert, keepAwake, secureInput.
+-- Settings (widgets/live/settings.luau): systemAlerts, meetingMinutes,
+-- wifiAlert, keepAwake, secureInput.
 
 local look = require("../lib/look")
 local media = require("../lib/media")
@@ -25,10 +25,10 @@ local util = require("../lib/mullion/util")
 -- clock that changes once a minute.
 
 local ALERTS: { { [string]: any } } = {
-    { key = "cpu", option = "cpuAlert", symbol = "cpu", show = 70, margin = 20, hot = 90, unit = "%", label = "CPU" },
-    { key = "thermal", option = "temperatureAlert", symbol = "thermometer.medium", show = 95, margin = 7, hot = 100,
+    { key = "cpu", symbol = "cpu", show = 70, margin = 20, hot = 90, unit = "%", label = "CPU" },
+    { key = "thermal", symbol = "thermometer.medium", show = 95, margin = 7, hot = 100,
       unit = "°", label = "CPU temperature" },
-    { key = "disk", option = "diskAlert", symbol = "internaldrive", show = 90, margin = 3, hot = 97, unit = "%",
+    { key = "disk", symbol = "internaldrive", show = 90, margin = 3, hot = 97, unit = "%",
       label = "Disk" },
 }
 
@@ -130,16 +130,16 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
         shown = {}
         ctx.state.shownAlerts = shown
     end
+    local systemAlerts = setting(ctx, "systemAlerts", true)
     for _, alert in ALERTS do
-        local show = setting(ctx, alert.option, alert.show)
-        local value = if show > 0 then alertValue(ctx, alert.key) else nil
-        if show <= 0 then
+        local value = if systemAlerts then alertValue(ctx, alert.key) else nil
+        if not systemAlerts then
             shown[alert.key] = nil
         elseif value then
-            shown[alert.key] = if shown[alert.key] then value >= show - alert.margin else value >= show
+            shown[alert.key] = if shown[alert.key] then value >= alert.show - alert.margin else value >= alert.show
         end
         if shown[alert.key] and value then
-            local color = if value >= math.max(alert.hot, show) then "error" else "warning"
+            local color = if value >= alert.hot then "error" else "warning"
             local percent = alert.unit == "%"
             local text = if percent then ctx.format.percent(value / 100)
                 else ctx.format.number(math.round(value), 0) .. alert.unit
@@ -152,7 +152,7 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
 
     -- Memory pressure is a state, not a level: a plain chip in the alert's
     -- colour, never a ring, which would read as how full memory is.
-    local pressure = setting(ctx, "memoryAlert", true) and ctx.select("system", "memory", "pressure")
+    local pressure = systemAlerts and ctx.select("system", "memory", "pressure")
     if pressure == "warning" or pressure == "critical" then
         local color = if pressure == "critical" then "error" else "warning"
         local help = string.format("Memory pressure: %s", if pressure == "critical" then "Critical" else "Warning")

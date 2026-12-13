@@ -14,16 +14,5 @@ return {
             title = "Always show Bluetooth",
             default = false,
         },
-        mainLayout = {
-            type = "string",
-            title = "Main keyboard layout (input source ID; empty: the first one)",
-            default = "",
-            maxLength = 200,
-        },
-        batteryPercent = {
-            type = "boolean",
-            title = "Show battery percentage",
-            default = true,
-        },
     },
 }

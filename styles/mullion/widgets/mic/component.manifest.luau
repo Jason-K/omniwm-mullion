@@ -9,11 +9,4 @@ return {
     title = "Microphone",
     icon = "mic.fill",
     views = { "bar" },
-    options = {
-        camera = {
-            type = "boolean",
-            title = "Show the camera while it is in use",
-            default = true,
-        },
-    },
 }
