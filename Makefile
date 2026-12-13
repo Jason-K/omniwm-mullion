@@ -95,12 +95,17 @@ test-swift:
 # component now and then ("No component named mic is installed"), which then
 # showed a warning sign in the bar that opens the component's source.
 # tools/heal.sh reloads the profile if that happens anyway.
+# OmniWM runs the helper's provider.zsh only while settings.luau approves
+# its exact contents, so a changed script stops until it is approved again.
+# tools/approve.sh says so; with APPROVE=1 it carries the existing approval
+# forward instead, after showing the diff (and asking, from a terminal).
 install: check test
 	@mkdir -p "$(BACKUPS)"
 	@if [ -e "$(DEST)" ]; then cp -Rp "$(DEST)" "$(BACKUPS)/$(PREFIX)$(STAMP)"; fi
 	@rsync -a --delete --delay-updates --exclude '.*' --exclude 'previews' "$(SRC)/" "$(DEST)/"
 	@ls -1d "$(BACKUPS)/$(PREFIX)"* 2>/dev/null | sort -r | tail -n +$$(($(KEEP) + 1)) | while read -r old; do rm -rf "$$old"; done
 	@echo "Installed to $(DEST)"
+	@sh tools/approve.sh $(if $(filter 1,$(APPROVE)),approve,check) "$(DEST)" "$(BACKUPS)"
 	@sh tools/heal.sh $(STYLE)
 
 # Switches OmniWM to its default style first when this one is in use, as

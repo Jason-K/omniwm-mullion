@@ -51,6 +51,20 @@ make uninstall  # switch to the default style if this one is in use, then move i
 
 CI runs the same checks against OmniWM's own sources at the commit listed under `matrix.omniwm` in `.github/workflows/check.yml`: the newest canary tested, so move it when you install a newer canary. The 0.9.0 release is no longer checked, because Mullion uses shell API added after it.
 
+OmniWM runs the helper's `provider.zsh` only while it approves the script's exact contents (by its SHA-256, under `shellPermissions` in `~/.config/omniwm/settings.luau`). When an install changes the script, the helper stops until you approve it again in **Settings**, and `make install` says so. To carry your approval forward instead, run:
+
+```sh
+make install APPROVE=1
+```
+
+It shows the diff from the approved copy (from the install backups) and asks before it writes the new SHA-256. With no terminal on standard input it approves without asking, for automated updates, such as a script or a scheduled job:
+
+```sh
+mise exec -- make install APPROVE=1 </dev/null
+```
+
+It only carries forward an approval you already gave from this checkout's install folder: the first approval, a denied helper, and a style installed from OmniWM's gallery are left to OmniWM. Only use it unattended on a checkout you trust, since whatever `provider.zsh` it installs then runs with OmniWM's permissions.
+
 `make install` does not select the style. Choose it in **Settings > Styles & Widgets**, or run `omniwmctl shell profile mullion`.
 
 ## Versions
