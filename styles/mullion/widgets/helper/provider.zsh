@@ -68,7 +68,7 @@
 #   minute before each one starts, the helper shows Mullion's meeting card,
 #   like a Calendar notification with Join, beside the Live Activity capsule
 #   of the focused display (it publishes the meeting as mullion.alert and
-#   opens the capsule's panel with "shell toggle live"; see
+#   asks the capsule to open its panel with "shell trigger live alert"; see
 #   lib/mullion/meetings.luau), or when
 #   OmniWM cannot show it, a macOS notification (click to join with
 #   terminal-notifier). The card shows one meeting: others starting at the
@@ -167,9 +167,11 @@ ALERT_KEEP=86400 # how long an alerted meeting is remembered
 ENDLESS=900 # how long a meeting without an end counts as on (for meetings.jq)
 CALENDAR_TIMEOUT=5 # sqlite3 waits up to 2 s for Calendar's lock itself
 CARD_TRIES=3 # passes that try the meeting card before a notification
+CARD_CHECK=8 # seconds after the meeting card before triggering it again (meeting_card)
 meeting_reading='{"meetings":[]}'
 typeset -a meeting_starts
-typeset -A alerted alert_tries job_pid job_run
+typeset -A alerted alert_tries card_at job_pid job_run
+card_recheck=0
 CALENDAR_DB="$HOME/Library/Group Containers/group.com.apple.calendar/Calendar.sqlitedb"
 calendar_where=
 calendar_join=
@@ -1132,6 +1134,12 @@ meetings_refresh() {
 # cache), the alerts go out unlocked.
 meetings_alert() {
     local key start end rest due= REPLY
+    # The meeting card's second trigger (meeting_card); a failure is left
+    # alone, as the card may well show.
+    if (( card_recheck && EPOCHSECONDS >= card_recheck )); then
+        card_recheck=0
+        TOOL_TIMEOUT=$CTL_TIMEOUT TIMED_ERR=/dev/null timed /dev/null "$CTL" shell trigger live alert
+    fi
     for key in $meeting_starts; do
         start=${key%% *} rest=${key#* }
         end=${rest%% *}
@@ -1243,7 +1251,7 @@ alerts_prune() {
 }
 
 # Meetings over a day old leave the file and this run's memory alike
-# (alerted, alert_tries and alert_keys), so none grows for as long as the
+# (alerted, alert_tries, card_at and alert_keys), so none grows for as long as the
 # provider runs. The file is written to a new private file (mktemp) and
 # renamed over the old one.
 alerted_save() {
@@ -1251,6 +1259,7 @@ alerted_save() {
     local -a keep
     alerts_prune alerted
     alerts_prune alert_tries
+    alerts_prune card_at
     alerts_prune alert_keys
     for key in ${(k)alerted}; do
         [[ ${alerted[$key]} == 1 ]] && keep+=$key
@@ -1277,20 +1286,25 @@ call_service() {
     esac
 }
 
-# The meeting card ($1: start, $2: end, $3: link, $4: title): publishes
-# the meeting as mullion.alert, then opens the Live Activity capsule's
-# panel, which shows the card while the alert is fresh: it counts down to
-# the start, opens the call from Join and says when it is over. OmniWM
-# answers the toggle "not_found" (on stdout) when the live widget is not on
-# the bar; meeting_alert tells that apart from other failures. Fails
+# The meeting card ($1: start, $2: end, $3: link, $4: title, $5: its
+# alerted key): publishes the meeting as mullion.alert, then triggers the
+# live widget, which opens its panel for the card unless it is open already
+# (meetings.openCard in lib/mullion/meetings.luau). The alert keeps the
+# `at` of its first try, so trying again neither opens the card twice nor
+# brings back one answered. CARD_CHECK seconds later meetings_alert
+# triggers once more, so the widget can check that the panel did open.
+# OmniWM answers the trigger "not_found" (on stdout) when the live widget is
+# not on the bar; meeting_alert tells that apart from other failures. Fails
 # without showing the card.
 meeting_card() {
-    local card
+    local card at=${card_at[$5]:-$EPOCHSECONDS}
+    card_at[$5]=$at
     card=$($JQ -cn --arg title "$4" --arg url "$3" --argjson start $1 --argjson finish $2 \
-        --argjson at $EPOCHSECONDS '{at: $at, title: $title, start: $start, finish: $finish, url: $url}') || return
+        --argjson at $at '{at: $at, title: $title, start: $start, finish: $finish, url: $url}') || return
     publish mullion.alert "$card" || return
     TOOL_TIMEOUT=$CTL_TIMEOUT TIMED_ERR=$JOBS/trigger.err timed $JOBS/trigger.out \
-        "$CTL" shell toggle live
+        "$CTL" shell trigger live alert || return
+    card_recheck=$(( EPOCHSECONDS + CARD_CHECK ))
 }
 
 # One meeting's alert ($1: start, $2: end, as meetings.jq works it out, $3:
@@ -1304,13 +1318,13 @@ meeting_alert() {
     alerted[$key]=1
     if (( $5 )); then
         : >|$JOBS/trigger.out >|$JOBS/trigger.err
-        meeting_card $start $finish "$url" "$title" && return
+        meeting_card $start $finish "$url" "$title" $key && return
         local answer
         answer=$(<$JOBS/trigger.out)$'\n'$(<$JOBS/trigger.err)
         # No Live Activity capsule: notify. Any other failure (OmniWM busy, a
         # timeout) may still have shown the card, so try again on the next
-        # pass instead of notifying as well, up to CARD_TRIES passes: a card
-        # that did show is not opened over and over, and an OmniWM that
+        # pass instead of notifying as well, up to CARD_TRIES passes: the
+        # widget opens each alert once (meeting_card), and an OmniWM that
         # keeps failing still leaves a notification.
         if [[ $answer != *not_found* ]]; then
             alert_tries[$key]=$(( ${alert_tries[$key]:-0} + 1 ))

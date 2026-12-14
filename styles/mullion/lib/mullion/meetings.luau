@@ -121,6 +121,38 @@ local function cardButton(key: string, label: string, symbol: string?, primary: 
     return ui.row(look.pressable(props, 0.96))
 end
 
+-- The store key that remembers the last alert opened (its `at`), so a
+-- reload does not open it again.
+meetings.ALERT_OPENED = "meetingOpened"
+
+-- The Opener (links.opener), one for all the live widget's bars.
+local opener: links.Opener? = nil
+local function cardOpener(): links.Opener
+    if not opener then
+        opener = links.opener(omniwm.store.get(meetings.ALERT_OPENED))
+    end
+    return opener :: links.Opener
+end
+
+-- The panel drew: call it from the popout, every time.
+function meetings.panelDrawn()
+    links.panelDrawn(cardOpener(), os.time())
+end
+
+-- Opens the card for the published alert when it is due and not open yet
+-- (links.cardToggle), with `toggle`, the command that toggles the panel.
+-- From the widget's trigger: omniwm.run needs a handler.
+function meetings.openCard(ctx: Context, toggle: string)
+    local o = cardOpener()
+    local opened = o.at
+    if links.cardToggle(o, links.alert(ctx), os.time(), omniwm.store.get(meetings.ALERT_ANSWERED)) then
+        omniwm.run(toggle)
+    end
+    if o.at ~= opened then
+        omniwm.store.set(meetings.ALERT_OPENED, o.at)
+    end
+end
+
 -- The alert the panel shows now, or nil for Now Playing.
 function meetings.dueAlert(ctx: Context): links.Alert?
     local a = links.alert(ctx)
@@ -134,7 +166,6 @@ end
 -- in ("shell toggle live"): Join and Dismiss answer the alert, then run it.
 function meetings.alertCard(ctx: Context, a: links.Alert, close: string)
     local now = os.time()
-    local over = links.alertOver(a, now)
     local detail = timeRange(ctx, a) or ""
     if a.service then
         detail = if detail ~= "" then detail .. " · " .. a.service else a.service
@@ -160,7 +191,7 @@ function meetings.alertCard(ctx: Context, a: links.Alert, close: string)
 
     local buttons = { key = "buttons", w = WIDTH, gap = BUTTON_GAP,
         cardButton("dismiss", "Dismiss", nil, false, answer()) }
-    if a.url and not over then
+    if a.url then
         buttons[#buttons + 1] = cardButton("join", "Join", "video.fill", true, answer(a.url),
             if a.service then string.format("Join on %s", a.service) else "Join")
     else

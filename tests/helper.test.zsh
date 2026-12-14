@@ -248,15 +248,23 @@ meetings_refresh >/dev/null
 NOTES=$WORK/notes
 meetings_notify() { print -r -- "notify $1" >>$NOTES }
 functions[meeting_card]=$real_meeting_card
-reset_alerts() { alerted=(); alert_tries=(); rm -f $ALERTED }
+reset_alerts() { alerted=(); alert_tries=(); card_at=(); card_recheck=0; rm -f $ALERTED }
 reset_alerts
 : >|$CALLS
 : >|$NOTES
 meetings_alert
 meetings_alert
-check "card once" "$(grep -c 'shell toggle live' $CALLS)" "1"
-check "card published first" "$(grep -E 'mullion.alert|toggle live' $CALLS | cut -c1-30 | paste -sd, -)" \
-    "shell set mullion.alert {\"at\":,shell toggle live"
+check "card once" "$(grep -c 'shell trigger live alert' $CALLS)" "1"
+check "card published first" "$(grep -E 'mullion.alert|trigger live' $CALLS | cut -c1-30 | paste -sd, -)" \
+    "shell set mullion.alert {\"at\":,shell trigger live alert"
+# CARD_CHECK seconds later, one more trigger (the widget checks the panel
+# opened), and no more after it.
+check "card recheck planned" "$(( card_recheck > EPOCHSECONDS ))" "1"
+card_recheck=$(( EPOCHSECONDS - 1 ))
+meetings_alert
+meetings_alert
+check "card rechecked once" "$(grep -c 'shell trigger live alert' $CALLS)" "2"
+check "card recheck done" "$card_recheck" "0"
 check "card reading" "$(grep 'shell set mullion.alert' $CALLS | sed 's/^shell set mullion.alert //' | $JQ -r '[.title, .url, (.finish > .start)] | map(tostring) | join(" ")')" \
     "Accepted https://zoom.us/j/4 true"
 check "notification once" "$(wc -l <$NOTES | tr -d ' ')" "2"
@@ -271,7 +279,7 @@ check "notify without the card" "$(sort $NOTES | paste -sd, -)" "notify Accepted
 # stdout: notify at once.
 CTL=$WORK/omniwmctl-missing
 print -r -- '#!/bin/sh
-case "$*" in "shell toggle "*) echo "error: not_found"; exit 1 ;; esac' >|$CTL
+case "$*" in "shell trigger "*) echo "error: not_found"; exit 1 ;; esac' >|$CTL
 chmod +x $CTL
 functions[meeting_card]=$real_meeting_card
 reset_alerts
@@ -299,6 +307,23 @@ meetings_alert
 check "card busy: tries capped" "${alert_tries[$card_key]:-none}" "$CARD_TRIES"
 check "card busy: notified at last" "$(sort $NOTES | paste -sd, -)" "notify Accepted,notify Standup,notify Standup"
 check "card busy: done" "${alerted[$card_key]:-none}" "1"
+
+# The publish goes through but the trigger times out: the next pass tries
+# again with the same alert (its first `at`), so the widget, which opens
+# each alert once, neither opens it twice nor brings back one answered.
+print -r -- '#!/bin/sh
+printf "%s\n" "$*" >> '${(qq)CALLS}'
+case "$*" in "shell trigger "*) echo "error: timeout" >&2; exit 1 ;; esac' >|$CTL
+reset_alerts
+: >|$CALLS
+: >|$NOTES
+meetings_alert
+check "trigger busy: first at kept" "${card_at[$card_key]:-none}" "$(grep 'shell set mullion.alert' $CALLS | sed 's/^shell set mullion.alert //' | $JQ -r .at)"
+card_at[$card_key]=12345
+meetings_alert
+check "trigger busy: tried again" "$(grep -c 'shell trigger live alert' $CALLS)" "2"
+check "trigger busy: same alert" "$(grep 'shell set mullion.alert' $CALLS | tail -1 | sed 's/^shell set mullion.alert //' | $JQ -r .at)" "12345"
+check "trigger busy: no recheck" "$card_recheck" "0"
 CTL=$WORK/omniwmctl
 no_card
 

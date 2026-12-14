@@ -79,9 +79,6 @@ check("5 min before", links.alertLead(a, NOW + MINUTE - 5 * MINUTE), "Starts in 
 check("20 s before", links.alertLead(a, NOW + MINUTE - 20), "Starting now")
 check("at the start", links.alertLead(a, NOW + MINUTE), "Starting now")
 check("2 min in", links.alertLead(a, NOW + 3 * MINUTE), "Started 2 min ago")
-check("at the end", links.alertLead(a, NOW + 46 * MINUTE), "Ended")
-check("over at the end", links.alertOver(a, NOW + 46 * MINUTE), true)
-check("not over a second before", links.alertOver(a, NOW + 46 * MINUTE - 1), false)
 
 -- When the Live Activity panel shows the card instead of Now Playing.
 check("fresh", links.alertFresh(a, NOW + 10, nil), true)
@@ -91,6 +88,47 @@ check("stale", links.alertFresh(a, NOW + links.ALERT_FRESH, nil), false)
 check("from the future", links.alertFresh(a, NOW - 60, nil), false)
 local short = read({ at = NOW, title = "x", start = NOW - 30 * MINUTE, finish = NOW + 30 }) :: any
 check("over", links.alertFresh(short, NOW + 30, nil), false)
+
+-- Opening the card (links.cardToggle). A closed panel: toggle it open; the
+-- same alert again: nothing, and the check later finds the panel drew.
+local o = links.opener(nil)
+check("closed: toggle", links.cardToggle(o, a, NOW, nil), true)
+check("same alert: no toggle", links.cardToggle(o, a, NOW + 1, nil), false)
+links.panelDrawn(o, NOW + 1)
+check("opened: check passes", links.cardToggle(o, a, NOW + links.CARD_CHECK, nil), false)
+check("checked once", o.checked, true)
+-- An open panel (it drew a moment ago): it shows the card already, so no
+-- toggle, which would close it.
+o = links.opener(nil)
+links.panelDrawn(o, NOW - 5)
+check("open: no toggle", links.cardToggle(o, a, NOW, nil), false)
+links.panelDrawn(o, NOW)
+check("open: drew since, no toggle", links.cardToggle(o, a, NOW + links.CARD_CHECK, nil), false)
+-- It looked open but had just closed, or the toggle closed it: no draw
+-- since, so the check toggles it once.
+o = links.opener(nil)
+links.panelDrawn(o, NOW - 5)
+check("closed after all: no toggle yet", links.cardToggle(o, a, NOW, nil), false)
+check("too soon to check", links.cardToggle(o, a, NOW + links.CARD_CHECK - 1, nil), false)
+check("closed after all: toggle", links.cardToggle(o, a, NOW + links.CARD_CHECK, nil), true)
+check("toggled once", links.cardToggle(o, a, NOW + 2 * links.CARD_CHECK, nil), false)
+-- A panel that drew long ago is closed.
+o = links.opener(nil)
+links.panelDrawn(o, NOW - links.PANEL_OPEN - 1)
+check("drew long ago: toggle", links.cardToggle(o, a, NOW, nil), true)
+-- No alert, an answered one, or one opened before a reload: nothing.
+o = links.opener(nil)
+check("no alert", links.cardToggle(o, nil, NOW, nil), false)
+check("answered: no toggle", links.cardToggle(o, a, NOW, NOW), false)
+o = links.opener(NOW)
+check("opened before a reload", links.cardToggle(o, a, NOW, nil), false)
+check("opened before a reload: no check", links.cardToggle(o, a, NOW + links.CARD_CHECK, nil), false)
+-- A second meeting while the first one's card is open: no toggle.
+o = links.opener(nil)
+check("first card", links.cardToggle(o, a, NOW, nil), true)
+links.panelDrawn(o, NOW + 1)
+local b = read({ at = NOW + 2, title = "Next", start = NOW + 2 * MINUTE, finish = NOW + 30 * MINUTE }) :: any
+check("second card: panel open, no toggle", links.cardToggle(o, b, NOW + 2, nil), false)
 
 if failures > 0 then
     error(string.format("%d meeting alert test(s) failed", failures))

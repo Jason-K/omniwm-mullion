@@ -176,15 +176,16 @@ end
 
 -- The meeting alert: when the meeting card (meetings.alertCard) shows and
 -- what it says. A minute before a meeting with a call, the helper
--- (widgets/helper, meeting_alert in provider.zsh) publishes the meeting as
+-- (widgets/helper, meeting_card in provider.zsh) publishes the meeting as
 -- the shell value mullion.alert, { at, title, start, finish, url }, then
--- runs "shell toggle live": the Live Activity capsule's panel opens beside
--- it, and shows the card instead of Now Playing while the alert is fresh.
--- Tested by tests/meeting-alert.test.luau. (Here and not in a file of its
+-- runs "shell trigger live alert": the Live Activity capsule's panel opens
+-- beside it (see "Opening the card" below), and shows the card instead of
+-- Now Playing while the alert is fresh. Tested by
+-- tests/meeting-alert.test.luau. (Here and not in a file of its
 -- own: every widget loads every lib file, up to OmniWM's 64.)
 
 export type Alert = {
-    at: number, -- when the helper published it: which alert this is
+    at: number, -- when the helper first published it: which alert this is
     title: string,
     start: number,
     finish: number, -- when it is over: its end, or 15 minutes in without one (links.ends)
@@ -228,17 +229,10 @@ function links.alertFresh(a: Alert, now: number, answered: any): boolean
     return answered ~= a.at and now - a.at < links.ALERT_FRESH and now >= a.at - 5 and now < a.finish
 end
 
--- Whether the meeting is over at `now`: the card then says so and drops Join.
-function links.alertOver(a: Alert, now: number): boolean
-    return now >= a.finish
-end
-
 -- The line under the title at `now`, as macOS Calendar words its alerts.
 -- Minutes are rounded, so a card shown 61 seconds early says "in 1 min".
+-- (The card is gone by the meeting's end: see alertFresh.)
 function links.alertLead(a: Alert, now: number): string
-    if links.alertOver(a, now) then
-        return "Ended"
-    end
     local minutes = math.floor((a.start - now) / 60 + 0.5)
     if minutes >= 1 then
         return string.format("Starts in %d min", minutes)
@@ -246,6 +240,60 @@ function links.alertLead(a: Alert, now: number): string
         return string.format("Started %d min ago", -minutes)
     end
     return "Starting now"
+end
+
+-- Opening the card. OmniWM can only toggle a panel, which closes it when it
+-- is open already (Now Playing, or the card of a meeting just before), and
+-- does not say whether it is. The Live Activity panel reads the clock, so it
+-- redraws at every timed pass (5 s apart) while it is open: an Opener
+-- remembers when it last drew (panelDrawn) and decides from that.
+export type Opener = {
+    at: any, -- the alert opened last, so each is opened once
+    panelAt: number, -- when the panel last drew
+    draws: number, -- how many times it drew
+    since: number, -- when `at` was opened
+    drawsThen: number, -- `draws` then
+    checked: boolean, -- whether that opening was checked (cardToggle)
+}
+
+-- A panel that drew this recently (seconds) is open.
+links.PANEL_OPEN = 7
+-- How long after opening a card cardToggle checks that the panel drew.
+links.CARD_CHECK = 5
+
+-- An Opener; `opened` is the alert opened last, as the store remembers it
+-- across reloads, which is not opened again.
+function links.opener(opened: any): Opener
+    return { at = opened, panelAt = -math.huge, draws = 0, since = 0, drawsThen = 0, checked = true }
+end
+
+-- The panel drew at `now`.
+function links.panelDrawn(o: Opener, now: number)
+    o.panelAt = now
+    o.draws += 1
+end
+
+-- Whether to toggle the panel at `now` for `a` (nil: no alert). A new fresh
+-- alert toggles it unless it is open: open, it shows the card already. Asked
+-- again CARD_CHECK seconds later (the helper triggers twice), it toggles once
+-- more if the panel has not drawn since: then it was closed after all, or
+-- the toggle closed it.
+function links.cardToggle(o: Opener, a: Alert?, now: number, answered: any): boolean
+    if not a or not links.alertFresh(a, now, answered) then
+        return false
+    end
+    if o.at ~= a.at then
+        o.at = a.at
+        o.since = now
+        o.drawsThen = o.draws
+        o.checked = false
+        return now - o.panelAt > links.PANEL_OPEN
+    end
+    if not o.checked and now - o.since >= links.CARD_CHECK then
+        o.checked = true
+        return o.draws == o.drawsThen
+    end
+    return false
 end
 
 return table.freeze(links)

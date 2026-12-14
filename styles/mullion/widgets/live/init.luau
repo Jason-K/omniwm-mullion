@@ -354,8 +354,9 @@ end
 
 -- Now Playing, or a minute before a meeting with a call the meeting card
 -- (meetings.alertCard in lib/mullion/meetings.luau), which the helper
--- opens here with "shell toggle live".
+-- opens with "shell trigger live alert" (see trigger below).
 function popout(ctx: Context)
+    meetings.panelDrawn()
     local due = meetings.dueAlert(ctx)
     if due then
         return meetings.alertCard(ctx, due, "shell toggle live")
@@ -365,9 +366,12 @@ end
 
 -- "shell trigger live seek <seconds>": a seek made from a Now Playing panel
 -- (lib/mullion/media-seek), so the ring follows it before the player
--- reports it, which some never do.
+-- reports it, which some never do. "shell trigger live alert": the helper
+-- published a meeting alert, so open the card (meetings.openCard).
 function trigger(ctx: Context, event: any)
-    if event.name == "seek" then
+    if event.name == "alert" then
+        meetings.openCard(ctx, "shell toggle live")
+    elseif event.name == "seek" then
         local target = tonumber(event.value)
         if target then
             mediaSeek.remember(ctx.state, ctx.data.media, target)
