@@ -48,7 +48,8 @@ end
 -- the same cross-axis footprint as workspaces, on its own glass capsule.
 -- Vertical bars stack tiles in a column; horizontal bars place them in a row.
 -- Animating both containers lets the glass capsule spring smoothly when tiles
--- enter or leave.
+-- enter or leave. items.capsuleKey keys the capsule, for a widget that draws
+-- more than one (widgets/live).
 function pills.pill(items, ctx)
     local vertical = glass.isVertical(ctx)
     if vertical then
@@ -59,6 +60,8 @@ function pills.pill(items, ctx)
     items.animate = items.animate or glass.SPRING
     local inner = if vertical then ui.column(items) else ui.row(items)
     local outer = glass.props({ inner }, ctx)
+    outer.key = items.capsuleKey
+    items.capsuleKey = nil
     outer.animate = outer.animate or glass.SPRING
     local wrapped = capsulePresence(outer, ctx)
     return if vertical then ui.column(wrapped) else ui.row(wrapped)

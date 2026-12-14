@@ -7,8 +7,9 @@
 -- Workspaces and System/Clock. Morphs in only while a live activity or alert
 -- is active: window/keyboard mode, high CPU/temperature/disk, memory pressure,
 -- upcoming meeting, Wi-Fi outage (when Wi-Fi isn't shown in the System
--- capsule), Keep Awake, Secure Input, or Now Playing. Its panel is Now
--- Playing, or the meeting card a minute before a call.
+-- capsule), Keep Awake, Secure Input, or Now Playing. Now Playing gets its
+-- own capsule while any of the others shows. Its panel is Now Playing, or
+-- the meeting card a minute before a call.
 -- Settings (widgets/live/settings.luau): systemAlerts, meetingMinutes,
 -- wifiAlert, keepAwake, secureInput.
 
@@ -308,31 +309,47 @@ local function addMedia(ctx: Context, items, size: number)
         artOrb })))
 end
 
+-- The gap between two bar capsules (OmniWM's lane spacing).
+local CAPSULE_GAP = 8
+
+-- One glass capsule for `items`, a lone single-symbol tile drawn as a round
+-- orb (window mode, Keep Awake, Secure Input, Wi-Fi alert).
+local function capsule(ctx: Context, items: { [any]: any }, size: number, key: string)
+    util.loneOrb(items, size)
+    items.capsuleKey = key
+    return look.pill(items, ctx)
+end
+
+-- Two live activities at once split the island, like the iPhone's: the
+-- alerts and the meeting in one capsule, Now Playing in its own below it,
+-- so a meeting doesn't share a capsule with the album art.
 function render(ctx: Context)
     local size = look.pillWidth(ctx)
     local glyph = look.controlGlyph * look.scale(ctx)
-    local items = { gap = 2, center = true }
+    local status: { [any]: any } = { gap = 2, center = true }
 
     local chip = look.modeChip({ keyboardMode = ctx.select("bar", "style", "keyboardMode") }, size)
     if chip then
-        items[#items + 1] = chip
+        status[#status + 1] = chip
     end
 
-    addAlerts(ctx, items, size, glyph)
-    addLiveStatus(ctx, items, size, glyph)
-    local statusCount = #items
+    addAlerts(ctx, status, size, glyph)
+    addLiveStatus(ctx, status, size, glyph)
 
-    addMedia(ctx, items, size)
+    local playing: { [any]: any } = { gap = 2, center = true }
+    addMedia(ctx, playing, size)
 
-    util.insertDivider(ctx, items, statusCount, size, "live-divider")
-
-    if #items == 0 then
+    local capsules: { [any]: any } = { gap = CAPSULE_GAP, center = true, animate = look.gentle }
+    if #status > 0 then
+        capsules[#capsules + 1] = capsule(ctx, status, size, "live-status")
+    end
+    if #playing > 0 then
+        capsules[#capsules + 1] = capsule(ctx, playing, size, "live-media")
+    end
+    if #capsules == 0 then
         return ui.box{ w = 0, h = 0 }
     end
-    -- A lone single-symbol Live Activity (window mode, Keep Awake, Secure
-    -- Input, Wi-Fi alert) renders as a round orb.
-    util.loneOrb(items, size)
-    return look.pill(items, ctx)
+    return if look.isVertical(ctx) then ui.column(capsules) else ui.row(capsules)
 end
 
 -- Now Playing, or a minute before a meeting with a call the meeting card

@@ -10,6 +10,9 @@ Approve **Mullion helper** again after updating: its provider changed.
   Activity capsule opens a card like a macOS Calendar notification, with
   **Join** and **Dismiss**. Signpost is no longer needed for it, and
   Mullion no longer sends Signpost alerts.
+- Two live activities at once split the Live Activity capsule, like the
+  iPhone's Dynamic Island: a meeting countdown or an alert gets one
+  capsule and Now Playing its own, instead of sharing one with a divider.
 - The System Stats panel shows a bar per CPU core, the user and system
   split with the load average, the memory breakdown (app, wired,
   compressed, swap), disk read and write speeds, fan speeds and the Mac's
