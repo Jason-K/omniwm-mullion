@@ -119,12 +119,16 @@ public enum MachODependencies {
   /// realpath (nil: missing), `links` LibraryPaths.linkProblem for a
   /// path as named, before it is resolved (dyld follows its symlinks),
   /// `problem` LibraryPaths.problem for a resolved path, and
-  /// `dependencies` dependencies(cpu:read:) for a resolved path.
-  public static func problem(
+  /// `missing` LibraryPaths.missingProblem for a weak library that does
+  /// not exist, and `dependencies` dependencies(cpu:read:) for a resolved
+  /// path. One closure per system call keeps the walk testable without
+  /// files.
+  public static func problem(  // swiftlint:disable:this function_parameter_count
     roots: [String],
     resolve: (String) -> String?,
     links: (String) -> String?,
     problem: (String) -> String?,
+    missing: (String) -> String?,
     dependencies: (String) -> [Dependency]?
   ) -> String? {
     var named: Set<String> = []
@@ -135,8 +139,12 @@ public enum MachODependencies {
       if let reason = links(next.name) { return reason }
       guard let path = resolve(next.name) else {
         // Not marked as named: a library that loads it without weak
-        // still finds it missing.
-        if next.weak { continue }
+        // still finds it missing. Skipped only when no other account
+        // could put a library there before dlopen (`missing`).
+        if next.weak {
+          if let reason = missing(next.name) { return reason }
+          continue
+        }
         return "\(next.name) cannot be resolved"
       }
       named.insert(next.name)

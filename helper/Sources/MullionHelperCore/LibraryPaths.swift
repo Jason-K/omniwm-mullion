@@ -115,6 +115,25 @@ public enum LibraryPaths {
     return nil
   }
 
+  /// Why a weak library missing at `path` (absolute, as dyld is given it)
+  /// must not be skipped, or nil: every folder above it that exists, up to
+  /// "/", must pass the folder check of problem(path:user:lookup:), so no
+  /// other account can create the library (or a folder on its way) between
+  /// the check and dlopen, which would then load it unchecked.
+  public static func missingProblem(path: String, user: UInt32, lookup: (String) -> FileStat?)
+    -> String?
+  {
+    guard path.hasPrefix("/"),
+      !path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." })
+    else {
+      return "\(path) is not a resolved absolute path"
+    }
+    for dir in parents(of: path) where lookup(dir) != nil {
+      if let reason = folderProblem(dir, user: user, lookup: lookup) { return reason }
+    }
+    return nil
+  }
+
   /// Why `dir` is not a trusted folder (isTrustedDirectory), or nil.
   private static func folderProblem(_ dir: String, user: UInt32, lookup: (String) -> FileStat?)
     -> String?

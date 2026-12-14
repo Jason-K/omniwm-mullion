@@ -100,6 +100,19 @@ private let lib = "/opt/homebrew/Cellar/libplist/lib/libplist.dylib"
   #expect(LibraryPaths.problem(path: lib, user: 501) { tree[$0] }?.hasPrefix("/opt ") == true)
 }
 
+@Test func missingWeakLibraryNeedsTrustedFolders() {
+  // Missing file and folder: only the folders that exist are checked.
+  let gone = "/opt/homebrew/Cellar/libgone/lib/libgone.dylib"
+  #expect(LibraryPaths.missingProblem(path: gone, user: 501) { homebrew[$0] } == nil)
+  var tree = homebrew
+  tree["/opt/homebrew/Cellar"] = FileStat(owner: 501, group: 20, mode: dir | 0o777)
+  #expect(
+    LibraryPaths.missingProblem(path: gone, user: 501) { tree[$0] }?
+      .hasPrefix("/opt/homebrew/Cellar ") == true)
+  #expect(
+    LibraryPaths.missingProblem(path: "/opt/../tmp/x.dylib", user: 501) { homebrew[$0] } != nil)
+}
+
 @Test func refusesAnUntrustedOrMissingFile() {
   var tree = homebrew
   tree[lib] = FileStat(owner: 501, group: 80, mode: file | 0o664)
