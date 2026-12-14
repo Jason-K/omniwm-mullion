@@ -342,8 +342,9 @@ end
 
 -- Commands for keyboard shortcuts and scripts, run with
 -- "omniwmctl shell trigger controls <name>":
---   join      opens the call link of the meeting running now or starting
---             within 30 minutes (the closest start), as Join does
+--   join      opens the call link of the meeting the card and the live
+--             tile show, else of one still on (meetings.current; the rule
+--             is under "The current meeting" in lib/mullion/agenda.luau)
 --   mic-mute  mutes or unmutes the default input, as the mic tile does
 function trigger(ctx: Context, event: any)
     if event.source == "host" then

@@ -381,9 +381,30 @@ local function rolling(key: string, text: string, label: { [string]: any })
     return ui.row(row)
 end
 
+-- The weekday and the day of the month under the vertical clock, worked out
+-- once per date (`date` is ctx.data.date, which changes at midnight in the
+-- same update as ctx.data.clock). OmniWM counts any os.time() call during a
+-- draw as reading ctx.data.seconds, but only for that draw: it collects a
+-- draw's reads afresh each time. So the draw after a date change brings one
+-- extra redraw a second later, and otherwise the clock redraws only when
+-- ctx.data.clock changes, once a minute.
+local day = { date = nil :: string?, weekday = "", monthDay = "" }
+
+local function dayParts(ctx, date: string): (string, string)
+    if day.date ~= date then
+        local now = os.time()
+        day.date = date
+        day.weekday = ctx.format.date(now, "EEE") or ""
+        day.monthDay = ctx.format.date(now, "d") or ""
+    end
+    return day.weekday, day.monthDay
+end
+
 -- Clock on vertical and horizontal bars: rolling odometer digits, plus the
 -- date when the clock's "Show date" option is on. Click opens the calendar
--- (month and events).
+-- (month and events). It reads no time while drawing (dayParts aside), and
+-- menubar.shows does not age the helper's reading for it, so it redraws
+-- once a minute, not every second.
 function pills.clockBar(ctx, m)
     if not menubar.shows(ctx, "clock") then
         return pills.anchor(ctx)
@@ -401,9 +422,9 @@ function pills.clockBar(ctx, m)
             props[#props + 1] = ui.box{ w = 5, h = 1 }
         end
         if m.showDate then
-            local now = os.time()
-            local dateText = ctx.format.date(now, "EEEdMMM") or m.date
-            props[#props + 1] = ui.text{ text = dateText, size = textSize - 1, weight = "medium",
+            -- ctx.data.date, which OmniWM formats from the same EEEdMMM
+            -- template, so the clock reads no time while drawing.
+            props[#props + 1] = ui.text{ text = m.date, size = textSize - 1, weight = "medium",
                 color = IDLE_HINT }
             props[#props + 1] = ui.box{ w = 7, h = 1 }
         end
@@ -450,16 +471,13 @@ function pills.clockBar(ctx, m)
             maxWidth = w - 2 }
     end
     if m.showDate then
-        -- os.time(), not ctx.data.seconds: reading that feed would redraw
-        -- the clock on every timed update, while the clock's own data
-        -- (ctx.data.clock) changes once a minute and brings the date along.
-        local now = os.time()
+        local weekday, monthDay = dayParts(ctx, m.date)
         props[#props + 1] = ui.box{ w = 1, h = 3 }
         props[#props + 1] = glass.divider(ctx, glass.insetSpan(w))
         props[#props + 1] = ui.box{ w = 1, h = 3 }
-        props[#props + 1] = ui.text{ text = ctx.format.date(now, "EEE") or "", size = smallSize, weight = "medium",
+        props[#props + 1] = ui.text{ text = weekday, size = smallSize, weight = "medium",
             color = IDLE_HINT, maxWidth = w - 2 }
-        props[#props + 1] = ui.text{ text = ctx.format.date(now, "d") or "", size = smallSize + 1, weight = "semibold",
+        props[#props + 1] = ui.text{ text = monthDay, size = smallSize + 1, weight = "semibold",
             style = "rounded", color = "foreground/0.9", maxWidth = w - 2 }
         props[#props + 1] = ui.box{ w = 1, h = 1.5 }
     elseif not m.showIcon then

@@ -5,10 +5,11 @@
 -- Video-call links: which service a link belongs to, which helper
 -- meeting's link goes with one of OmniWM's calendar events, when a helper
 -- meeting is over, and which one to join now (meetings.luau hands these
--- on). Plain Luau that requires only vars.luau (plain too), so
--- tests/links.test.luau and tests/meetings.test.luau can run it without
--- OmniWM.
+-- on). Plain Luau that requires only vars.luau and agenda.luau (plain
+-- too), so tests/links.test.luau and tests/meetings.test.luau can run it
+-- without OmniWM.
 
+local agenda = require("./agenda")
 local vars = require("./vars")
 
 local links = {}
@@ -142,26 +143,35 @@ end
 local JOIN_BEFORE = 30 * 60
 links.JOIN_BEFORE = JOIN_BEFORE
 
--- The meeting to join now (now: Unix seconds, os.time() when not given): of
--- the helper's meetings with a call link that run now or start within
--- JOIN_BEFORE, the one whose start is closest. nil when none.
+-- The meeting to join now (now: Unix seconds, os.time() when not given), by
+-- the rule under "The current meeting" in agenda.luau: of the helper's
+-- meetings whose call link is of a known service (links.service, as
+-- links.link takes only such links) and that are in their join window
+-- (JOIN_BEFORE before the start until the end), the earliest that
+-- agenda.isNext shows, so the shortcut joins the meeting the card and the
+-- live tile show; failing that, the latest-starting one still on. nil when
+-- none.
 function links.current(ctx, now: number?): any
     local list = links.list(ctx)
     if not list then
         return nil
     end
     local at = now or os.time()
-    local best, distance = nil, math.huge
+    local shown, running = nil, nil
     for _, meeting in list do
         if type(meeting.url) == "string" and type(meeting.start) == "number" and type(meeting.finish) == "number"
+            and links.service(meeting.url) ~= nil
             and meeting.start - JOIN_BEFORE <= at and at < links.ends(meeting) then
-            local away = math.abs(meeting.start - at)
-            if away < distance then
-                best, distance = meeting, away
+            if agenda.isNext({ start = meeting.start, ["end"] = links.ends(meeting) }, at, JOIN_BEFORE, JOIN_BEFORE) then
+                if shown == nil or meeting.start < shown.start then
+                    shown = meeting
+                end
+            elseif running == nil or meeting.start > running.start then
+                running = meeting
             end
         end
     end
-    return best
+    return shown or running
 end
 
 return table.freeze(links)

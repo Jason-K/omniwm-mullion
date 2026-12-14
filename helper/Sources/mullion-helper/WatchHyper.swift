@@ -13,8 +13,9 @@
 // A listen-only head event tap (no CPU at rest, and it sees F18 before
 // OmniWM swallows it); without one (no Input Monitoring), it polls the
 // keyboard state every 25 ms instead, trying for a tap again every few
-// seconds, so Input Monitoring granted later takes effect. Ends on SIGTERM, SIGINT or SIGHUP, or
-// when its parent (the provider) goes away, hiding the hints first.
+// seconds, so Input Monitoring granted later takes effect. Ends on SIGTERM,
+// SIGINT or SIGHUP, or when its parent (the provider) goes away, hiding the
+// hints first, except on SIGTERM (HyperWatcher.finish).
 
 import CoreFoundation
 import CoreGraphics
@@ -29,11 +30,12 @@ private let watchdogInterval = 0.5
 private let publishTimeout = 1.0
 private let tapRetryInterval = 5.0
 
-/// Set from the signal handler; read by the run loop's watchdog and the poll.
-/// watchHyper sets it before installing the handlers: a global is set up
-/// lazily on first use, which is not safe to do inside a signal handler.
-/// Atomic, and lock-free, so a signal handler may store to it.
-private let stopRequested = Atomic<Bool>(false)
+/// The signal that asked to stop, 0 for none. Set from the signal handler;
+/// read by the run loop's watchdog, the poll and finish. watchHyper sets
+/// it before installing the handlers: a global is set up lazily on first
+/// use, which is not safe to do inside a signal handler. Atomic, and
+/// lock-free, so a signal handler may store to it.
+private let stopSignal = Atomic<Int32>(0)
 
 /// Runs omniwmctl with stdin, stdout and stderr on /dev/null, SIGPIPE back
 /// to its default (this process ignores it) and no other descriptors.
@@ -122,7 +124,7 @@ private final class HyperWatcher {
   /// A signal asked to stop, or the parent went away (ParentWatch).
   var shouldStop: Bool {
     ParentWatch.shouldStop(
-      parent: parent, current: getppid(), stopRequested: stopRequested.load(ordering: .relaxed))
+      parent: parent, current: getppid(), stopRequested: stopSignal.load(ordering: .relaxed) != 0)
   }
 
   func publish(_ active: Bool) {
@@ -299,8 +301,14 @@ private final class HyperWatcher {
   }
 
   /// At exit: hide the hints, and let that last state go out, retries
-  /// included (Publisher.worstCaseDuration).
+  /// included (Publisher.worstCaseDuration). Not on SIGTERM: that is how
+  /// the provider stops the watcher, to restart it or when it stops
+  /// itself, and then the provider or the new watcher publishes the state.
+  /// A hide from here could land after the new watcher's show, and hide
+  /// the hints while Hyper is held; nor are pending retries sent. On
+  /// SIGINT, SIGHUP or the parent going away, no one else will.
   func finish() {
+    if stopSignal.load(ordering: .relaxed) == SIGTERM { return }
     if state.shown { publish(false) }
     let until = now() + publisher.worstCaseDuration + 0.1
     while publisher.pump(now: now()), now() < until {
@@ -312,16 +320,20 @@ private final class HyperWatcher {
 @MainActor
 func watchHyper(ctl: String, modifiers: String?) -> Never {
   // Touch the flag first, so the handler never sets up the global.
-  stopRequested.store(false, ordering: .relaxed)
+  stopSignal.store(0, ordering: .relaxed)
   // No SA_RESTART: a signal ends the polling sleep at once.
   var action = sigaction()
-  unsafe action.__sigaction_u.__sa_handler = { _ in stopRequested.store(true, ordering: .relaxed) }
+  unsafe action.__sigaction_u.__sa_handler = { sig in stopSignal.store(sig, ordering: .relaxed) }
   unsafe sigemptyset(&action.sa_mask)
   action.sa_flags = 0
   for sig in [SIGTERM, SIGINT, SIGHUP] { unsafe sigaction(sig, &action, nil) }
   signal(SIGPIPE, SIG_IGN)
 
   let watcher = HyperWatcher(ctl: ctl, modifiers: Modifiers.parse(modifiers))
+  // Start from hidden: a watcher stopped by SIGTERM to restart leaves the
+  // state as it was (finish), and this one shows the hints only once it
+  // sees Hyper held, so hints its predecessor showed must go now.
+  watcher.publish(false)
   watcher.run()
   watcher.finish()
   exit(Exit.ok)

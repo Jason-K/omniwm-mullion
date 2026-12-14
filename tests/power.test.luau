@@ -171,7 +171,8 @@ local autohide = value("autohide", { at = NOW, autohide = true, items = { wifi =
 local modes = value("modes", { at = NOW, items = { wifi = true }, modes = { wifi = "always", clock = "never",
     bluetooth = "bogus" } })
 local off = value("off", { off = true, modes = { clock = "never" } })
-local stale = value("stale menubar", { at = NOW - 1000, items = { wifi = true }, modes = { clock = "never" } })
+local stale = value("stale menubar", { at = NOW - 1000, items = { wifi = true }, modes = { clock = "never",
+    wifi = "never" } })
 
 check("no reading: clock shows", shows(nil, "clock"), true)
 check("no reading: auto shows", shows(nil, "wifi"), true)
@@ -182,7 +183,22 @@ check("mode always", shows(modes, "wifi"), true)
 check("mode never", shows(modes, "clock"), false)
 check("unknown mode: default", shows(modes, "bluetooth"), false)
 check("helper off: all show", shows(off, "clock"), true)
-check("stale reading: all show", shows(stale, "clock"), true)
+check("stale reading: all show", shows(stale, "wifi"), true)
+-- The clock's reading is not aged (aging reads os.time(), which would redraw
+-- the clock every second): it keeps the helper's last choice.
+check("stale reading: clock keeps its choice", shows(stale, "clock"), false)
+do
+    local calls = 0
+    env.os = setmetatable({ time = function(...)
+        calls += 1
+        return os.time(...)
+    end }, { __index = os })
+    shows(wifiShown, "clock")
+    check("clock: no time read", calls, 0)
+    shows(wifiShown, "wifi")
+    check("other tiles: aged", calls, 1)
+    env.os = nil
+end
 check("malformed reading: shows", shows("{oops", "wifi"), true)
 check("concealed by Hidden Bar", shows(wifiShown, "wifi", { enabled = true, items = { { name = "Wi-Fi" } } }), true)
 check("Hidden Bar off", shows(wifiShown, "wifi", { enabled = false, items = { { name = "Wi-Fi" } } }), false)

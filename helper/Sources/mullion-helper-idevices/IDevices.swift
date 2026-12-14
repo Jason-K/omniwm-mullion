@@ -79,8 +79,11 @@ private func readWatches(_ md: MobileDevice, _ device: Handle) {
 
 /// One device: its battery, name and class in one lockdown session, then
 /// its watches when it is an iPhone. A device that does not answer, or
-/// reports no level, prints nothing.
+/// reports no level, prints nothing; nor does one that does not trust
+/// this Mac (no pair record, on USB or Wi-Fi alike), which is not asked
+/// to (MobileDevice.hasPairRecord).
 private func readDevice(_ md: MobileDevice, udid: String, lookup: Int32) {
+  guard unsafe md.hasPairRecord(udid) else { return }
   var device: Handle?
   guard unsafe md.deviceNew(&device, udid, lookup) == 0, let device = unsafe device else {
     unreachable.store(true, ordering: .relaxed)

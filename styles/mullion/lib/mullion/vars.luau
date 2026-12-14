@@ -20,7 +20,9 @@ local cache: { [string]: { text: string, value: any } } = {}
 -- provider stopped or died without saying so. The age is measured with
 -- os.time(), which OmniWM counts as reading ctx.data.seconds: a widget that
 -- calls this with `stale` redraws on every timed update unless it declares
--- an interval, as every caller does (60 s, or 5 s for widgets/live).
+-- an interval, as every caller does (60 s, or 5 s for widgets/live; the
+-- helper's and notifications' are set in shell.luau). The clock cannot, so
+-- menubar.luau reads its tile's value without `stale`.
 function vars.read(ctx, key: string, stale: number?): (any, boolean)
     -- Only this key: reading all of ctx.data.vars would redraw the caller
     -- whenever any provider publishes.

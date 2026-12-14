@@ -5,7 +5,9 @@
 -- the one-page sheet shows (controlCenter.detail), and the Dim Inactive
 -- Windows tile's state (controlCenter.dimming): the helper's
 -- mullion.dimming reading, and a click that holds the tile until the
--- reading changes or DIM_HOLD (10 s) passes; without a reading, unknown.
+-- reading changes or DIM_HOLD (10 s) passes; without a reading, or with one
+-- older than DIM_STALE, unknown. And the Bluetooth detail's batteries
+-- (controlCenter.bluetoothModel): AirPods show their lower bud.
 -- Run: luau tests/control-center.test.luau
 --
 -- OmniShell's json and omniwm globals are stood in for as in
@@ -158,6 +160,41 @@ do
     values["mullion.dimming"] = nil
     check("reading gone: unknown", (controlCenter.dimming(ctx)), nil)
     check("reading gone: click ended", ctx.state.ccDim, nil)
+end
+
+-- When the helper's once-a-minute mullion.menubar is older than DIM_STALE,
+-- the helper died without publishing "off": the dimming reading counts as
+-- none. An old dimming reading alone is fine (it goes out on change only).
+do
+    local now = os.time()
+    local alive = value("menubar fresh", { at = now })
+    local dead = value("menubar old", { at = now - controlCenter.DIM_STALE - 10 })
+    local dimOn = value("dim on", { enabled = true })
+    check("helper alive", (controlCenter.dimming(context({ ["mullion.dimming"] = dimOn, ["mullion.menubar"] = alive }))), true)
+    check("helper gone: unknown", (controlCenter.dimming(context({ ["mullion.dimming"] = dimOn, ["mullion.menubar"] = dead }))), nil)
+end
+
+-- Bluetooth detail: a device's battery, AirPods by their lower bud (they
+-- report left, right and case, no battery), none while disconnected.
+do
+    local ctx = context({})
+    ctx.data.bluetooth = { access = "granted", power = true, devices = {
+        { name = "AirPods Pro", kind = "headphones", connected = true, left = 80, right = 15, case = 60 },
+        { name = "One Bud", kind = "headphones", connected = true, right = 40 },
+        { name = "Magic Mouse", kind = "other", connected = true, battery = 55 },
+        { name = "Keyboard", kind = "keyboard", connected = false, battery = 90 },
+    } }
+    ctx.format = { percent = function(fraction: number) return string.format("%d%%", math.round(fraction * 100)) end }
+    local m = controlCenter.bluetoothModel(ctx)
+    check("bt devices", #m.devices, 4)
+    check("AirPods: lower bud", m.devices[1].battery, 15)
+    check("AirPods: text", m.devices[1].batteryText, "15%")
+    check("AirPods: low", m.devices[1].lowBattery, true)
+    check("one bud", m.devices[2].battery, 40)
+    check("plain battery", m.devices[3].battery, 55)
+    check("plain battery not low", m.devices[3].lowBattery, false)
+    check("disconnected: none", m.devices[4].battery, nil)
+    check("disconnected: no text", m.devices[4].batteryText, nil)
 end
 
 if failures > 0 then

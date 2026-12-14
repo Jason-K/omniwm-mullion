@@ -6,7 +6,7 @@
 # for the bar, and no widget options (they live in docs/options.md, which
 # names every option a widget or the helper offers). The table's
 # right-click column is filled for exactly the tiles that have a right-click
-# (tests/gestures.test.zsh keeps each one a plain click away), and every
+# (tools/lint-gestures.zsh keeps each one a plain click away), and every
 # link into this repository points at a file that exists.
 # Run: zsh tests/readme.test.zsh
 

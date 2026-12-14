@@ -12,6 +12,12 @@ return {
         -- with os.time() (lib/mullion/menubar.luau), which would otherwise
         -- redraw it every second. Its relative times change once a minute.
         notifications = { interval = 60 },
+        -- The helper's AirPods orb hides while noise control is in the sound
+        -- panel, which it judges by the age of the Flex recipe's
+        -- mullion.airpodsCommands (lib/mullion/listening.luau, os.time()):
+        -- without an interval the orb would redraw every second while
+        -- AirPods are the output. Mode changes still redraw it at once.
+        helper = { interval = 60 },
         -- The alerts' and meetings' settings are declared in
         -- widgets/live/settings.luau and edited in Settings, like those of
         -- power, tray and the column map.

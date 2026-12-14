@@ -34,6 +34,9 @@ local PENDING = 6
 listening.STALE, listening.PENDING = STALE, PENDING
 
 -- Whether noise control is in the sound panel: the Flex commands loaded.
+-- The age check reads os.time(), which OmniWM counts as ctx.data.seconds,
+-- so the helper's bar orb (airpods.luau) calls this under the interval
+-- shell.luau gives the helper widget; the recipe cannot say when it stops.
 function listening.inPanel(ctx): boolean
     return vars.read(ctx, "mullion.airpodsCommands", STALE) ~= nil
 end

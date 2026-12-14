@@ -31,6 +31,11 @@ private func reader(_ file: [UInt8]) -> (Int, Int) -> [UInt8]? {
   }
 }
 
+/// The install names `file` loads, for `cpu`.
+private func names(_ file: [UInt8], cpu: UInt32 = MachODependencies.arm64) -> [String]? {
+  MachODependencies.dependencies(cpu: cpu, read: reader(file))?.map(\.name)
+}
+
 @Test func readsEveryKindOfDylibCommand() {
   let file = macho([
     dylib(0xD, "/opt/homebrew/lib/self.dylib"),  // LC_ID_DYLIB: not a dependency
@@ -40,9 +45,21 @@ private func reader(_ file: [UInt8]) -> (Int, Int) -> [UInt8]? {
     dylib(0xC, "/usr/lib/libSystem.B.dylib"),
   ])
   #expect(
-    MachODependencies.names(cpu: MachODependencies.arm64, read: reader(file)) == [
+    names(file) == [
       "/opt/homebrew/opt/a/lib/a.dylib", "/opt/homebrew/opt/b/lib/b.dylib",
       "@loader_path/c.dylib", "/usr/lib/libSystem.B.dylib",
+    ])
+}
+
+@Test func marksWeakDylibsOnly() {
+  let file = macho([
+    dylib(0xC, "/h/a.dylib"),
+    dylib(0x8000_0018, "/h/weak.dylib"),
+    dylib(0x8000_001F, "/h/reexport.dylib"),
+  ])
+  #expect(
+    MachODependencies.dependencies(cpu: MachODependencies.arm64, read: reader(file)) == [
+      .init("/h/a.dylib"), .init("/h/weak.dylib", weak: true), .init("/h/reexport.dylib"),
     ])
 }
 
@@ -58,39 +75,39 @@ private func reader(_ file: [UInt8]) -> (Int, Int) -> [UInt8]? {
     + be(MachODependencies.arm64) + be(0) + be(armAt) + be(UInt32(arm.count)) + be(0)
   let file = header + table + intel + arm
   #expect(
-    MachODependencies.names(cpu: MachODependencies.arm64, read: reader(file)) == [
+    names(file) == [
       "/opt/homebrew/a.dylib"
     ])
   #expect(
-    MachODependencies.names(cpu: MachODependencies.x86_64, read: reader(file)) == [
+    names(file, cpu: MachODependencies.x86_64) == [
       "/usr/local/x.dylib"
     ])
 }
 
 @Test func refusesWhatIsNotAMatchingMachO() {
   #expect(
-    MachODependencies.names(cpu: MachODependencies.arm64, read: reader(Array("#!/bin/sh\n".utf8)))
+    names(Array("#!/bin/sh\n".utf8))
       == nil)
   let tooShort: [UInt8] = [0xCF, 0xFA]
-  #expect(MachODependencies.names(cpu: MachODependencies.arm64, read: reader(tooShort)) == nil)
+  #expect(names(tooShort) == nil)
   let intel = macho(cpu: MachODependencies.x86_64, [])
-  #expect(MachODependencies.names(cpu: MachODependencies.arm64, read: reader(intel)) == nil)
+  #expect(names(intel) == nil)
 }
 
 @Test func refusesMalformedCommands() {
   var file = macho([dylib(0xC, "/opt/homebrew/a.dylib")])
   file[20] = 0xFF  // sizeofcmds past the end of the file
-  #expect(MachODependencies.names(cpu: MachODependencies.arm64, read: reader(file)) == nil)
+  #expect(names(file) == nil)
   var short = macho([dylib(0xC, "/opt/homebrew/a.dylib")])
   short[32 + 4] = 4  // cmdsize below 8
-  #expect(MachODependencies.names(cpu: MachODependencies.arm64, read: reader(short)) == nil)
+  #expect(names(short) == nil)
 }
 
 /// One dylib command after the header (at 32), changed by `edit`.
 private func editedDylib(_ edit: (inout [UInt8]) -> Void) -> [String]? {
   var file = macho([dylib(0xC, "/opt/homebrew/a.dylib")])
   edit(&file)
-  return MachODependencies.names(cpu: MachODependencies.arm64, read: reader(file))
+  return names(file)
 }
 
 @Test func refusesMalformedDylibCommands() {
@@ -109,7 +126,7 @@ private func editedDylib(_ edit: (inout [UInt8]) -> Void) -> [String]? {
     let file =
       be(0xCAFE_BABE) + be(count) + be(MachODependencies.arm64) + be(0) + be(28) + be(0) + be(0)
       + slice
-    #expect(MachODependencies.names(cpu: MachODependencies.arm64, read: reader(file)) == nil)
+    #expect(names(file) == nil)
   }
 }
 
@@ -124,11 +141,11 @@ private func editedDylib(_ edit: (inout [UInt8]) -> Void) -> [String]? {
       + be(UInt32(offset >> 32)) + be(UInt32(truncatingIfNeeded: offset)) + be(0)
       + be(UInt32(slice.count))
       + be(0) + be(0)
-    return MachODependencies.names(cpu: MachODependencies.arm64) { at, count in
+    return MachODependencies.dependencies(cpu: MachODependencies.arm64) { at, count in
       if at < file.count { return at + count <= file.count ? Array(file[at..<(at + count)]) : nil }
       let rel = at - min(Int(clamping: offset), at)
       return rel + count <= slice.count ? Array(slice[rel..<(rel + count)]) : nil
-    }
+    }?.map(\.name)
   }
   #expect(names(offset: 0x100) == ["/opt/homebrew/a.dylib"])
   #expect(names(offset: UInt64.max) == nil)  // past Int.max
@@ -138,8 +155,7 @@ private func editedDylib(_ edit: (inout [UInt8]) -> Void) -> [String]? {
 @Test func readsARealBinary() {
   // /bin/ls is on every Mac, as a file (not only in the shared cache).
   guard let file = readFile("/bin/ls") else { return }
-  let names = MachODependencies.names(cpu: MachODependencies.arm64, read: reader(file))
-  #expect(names?.contains("/usr/lib/libSystem.B.dylib") == true)
+  #expect(names(file)?.contains("/usr/lib/libSystem.B.dylib") == true)
 }
 
 private func readFile(_ path: String) -> [UInt8]? {
@@ -168,15 +184,18 @@ private func readFile(_ path: String) -> [UInt8]? {
 }
 
 /// A library tree: path → its dependencies.
-private let tree: [String: [String]] = [
-  "/h/imd.dylib": ["/h/glue.dylib", "/usr/lib/libSystem.B.dylib", "/h/plist.dylib"],
-  "/h/plist.dylib": ["/usr/lib/libSystem.B.dylib"],
-  "/h/glue.dylib": ["@loader_path/ssl.dylib"],
-  "/h/ssl.dylib": ["/h/plist.dylib"],
+private let tree: [String: [MachODependencies.Dependency]] = [
+  "/h/imd.dylib": [
+    .init("/h/glue.dylib"), .init("/usr/lib/libSystem.B.dylib"), .init("/h/plist.dylib"),
+  ],
+  "/h/plist.dylib": [.init("/usr/lib/libSystem.B.dylib")],
+  "/h/glue.dylib": [.init("@loader_path/ssl.dylib")],
+  "/h/ssl.dylib": [.init("/h/plist.dylib")],
 ]
 
 private func walk(
-  bad: String? = nil, badLink: String? = nil, tree: [String: [String]] = tree
+  bad: String? = nil, badLink: String? = nil,
+  tree: [String: [MachODependencies.Dependency]] = tree
 ) -> (String?, [String]) {
   var checked: [String] = []
   let reason = MachODependencies.problem(
@@ -211,10 +230,10 @@ private func walk(
 
 @Test func refusesMissingAndUncheckableDependencies() {
   var missing = tree
-  missing["/h/glue.dylib"] = ["/h/gone.dylib"]
+  missing["/h/glue.dylib"] = [.init("/h/gone.dylib")]
   #expect(walk(tree: missing).0 == "/h/gone.dylib cannot be resolved")
   var rpath = tree
-  rpath["/h/glue.dylib"] = ["@rpath/ssl.dylib"]
+  rpath["/h/glue.dylib"] = [.init("@rpath/ssl.dylib")]
   #expect(
     walk(tree: rpath).0
       == "/h/glue.dylib loads @rpath/ssl.dylib, which cannot be checked before loading")
@@ -223,4 +242,26 @@ private func walk(
     dependencies: { _ in nil }
   )
   #expect(unreadable == "/h/a.dylib is not a readable Mach-O library")
+}
+
+@Test func skipsAMissingWeakDependencyButChecksAPresentOne() {
+  var weak = tree
+  weak["/h/glue.dylib"] = [.init("@loader_path/ssl.dylib"), .init("/h/gone.dylib", weak: true)]
+  #expect(walk(tree: weak).0 == nil)
+  // Its links are still checked, as dyld would follow them.
+  #expect(walk(badLink: "/h/gone.dylib", tree: weak).0 == "/h/gone.dylib has a bad link")
+  weak["/h/glue.dylib"] = [.init("/h/ssl.dylib", weak: true)]
+  let (reason, checked) = walk(tree: weak)
+  #expect(reason == nil)
+  #expect(checked.contains("/h/ssl.dylib"))
+  #expect(walk(bad: "/h/ssl.dylib", tree: weak).0 == "/h/ssl.dylib is bad")
+}
+
+@Test func refusesAMissingLibraryLoadedWeakOnceAndStrongOnce() {
+  var both = tree
+  // The walk takes the last one first: the weak load is met first.
+  both["/h/imd.dylib"] = [.init("/h/ssl.dylib"), .init("/h/glue.dylib")]
+  both["/h/glue.dylib"] = [.init("/h/gone.dylib", weak: true)]
+  both["/h/ssl.dylib"] = [.init("/h/gone.dylib")]
+  #expect(walk(tree: both).0 == "/h/gone.dylib cannot be resolved")
 }

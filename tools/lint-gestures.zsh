@@ -10,7 +10,8 @@
 # checked to exist outside comments. A new right-click action, button test,
 # Settings command passed for a right-click, or OmniWM context menu fails
 # here until it has a plain route and an entry.
-# Run: zsh tests/gestures.test.zsh
+# A lint of the Luau source, not a behaviour test. Run by make lint, or:
+# zsh tools/lint-gestures.zsh
 
 setopt no_unset pipe_fail
 STYLE=${0:A:h:h}/styles/mullion
@@ -65,8 +66,8 @@ KEPT=(
     # and window tiles (Rename, Close Window).
     'widgets/clock/init.luau: local behaviour = { onClick = click or ui.popout, onRightClick = if click then ui.popout else nil }'
     'widgets/notifications/init.luau: if native then bar.onRightClick = ui.popout end'
-    'lib/mullion/workspace-hooks.luau: local PILL_KEYS = { "key", "onClick", "target", "menu", "drop", "border", "borderWidth" }'
-    'lib/mullion/workspace-hooks.luau: menu = true,'
+    'lib/mullion/workspace-duo.luau: local PILL_KEYS = { "key", "onClick", "target", "menu", "drop", "border", "borderWidth" }'
+    'lib/mullion/workspace-duo.luau: menu = true,'
 )
 want=$(print -rl -- $KEPT | sort)
 
@@ -100,7 +101,7 @@ has "Play and Pause" lib/mullion/media-panel.luau 'hold\.toggle\(m, m\.toggle\)'
 has "the input source menu" widgets/controls/init.luau 'opens\(\{ key = "layout"'
 
 if (( failures )); then
-    print -r -- "$failures gestures test(s) failed"
+    print -r -- "lint gestures: $failures failed"
     exit 1
 fi
-print -r -- "gestures: ok"
+print -r -- "lint gestures: ok"

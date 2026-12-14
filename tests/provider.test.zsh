@@ -162,9 +162,46 @@ check "icon: same second, read again" "$icon_value" "false"
 
 # Turned off by the option: start and stop both say so.
 : >|$CALLS
-OMNIWM_PROVIDER_OPTIONS='{"shortcutHints":false}' zsh -c 'source "$1"; CTL=$2; hyper_start; scratchpad_hints_refresh; ( stop )' zsh $PROVIDER $WORK/omniwmctl
+OMNIWM_PROVIDER_OPTIONS='{"shortcutHints":false}' zsh -c 'source "$1"; CTL=$2; hyper_start; scratchpad_hints_refresh; stop' zsh $PROVIDER $WORK/omniwmctl
 check "hints off: start" "$(grep -c 'shell set mullion.hyper {"enabled":false,"hyper":false}' $CALLS)" "2"
 check "hints off: no letters" "$(grep -c 'mullion.scratchpadHints' $CALLS)" "0"
+
+# A failed publish (omniwmctl busy) is tried again: the first mullion.hyper
+# at the next check, the letters at the next pass.
+print -r -- '#!/bin/sh
+printf "%s\n" "$*" >> '${(qq)CALLS}'
+[ -e '${(qq)WORK}'/ctl-fails ] && exit 1
+exit 0' >|$WORK/omniwmctl-flaky
+chmod +x $WORK/omniwmctl-flaky
+print -r -- 'hotkeys = { { id = "toggleScratchpad.1", binding = "Hyper+K" } }' >|$WORK/flaky.luau
+: >|$CALLS
+: >|$WORK/ctl-fails
+zsh -c 'source "$1"; CTL=$2; SETTINGS=$3; TOOL_DIRS=(); TOOL_USE_PATH=; verify_sources
+    hyper_start; scratchpad_hints_refresh
+    print -r -- "after fail: ${hyper_announced:-no} ${hints_last:-none}"
+    rm -f "$4"
+    hyper_start; scratchpad_hints_refresh
+    print -r -- "after retry: ${hyper_announced:-no} ${hints_last:-none}"
+    hyper_start; scratchpad_hints_refresh
+    stop' zsh $PROVIDER $WORK/omniwmctl-flaky $WORK/flaky.luau $WORK/ctl-fails >|$WORK/flaky.out
+check "retry: not marked on failure" "$(grep 'after fail' $WORK/flaky.out)" "after fail: no none"
+check "retry: marked once sent" "$(grep 'after retry' $WORK/flaky.out)" 'after retry: 1 {"1":"K"}'
+check "retry: hyper sent twice, then stop" "$(grep -c 'shell set mullion.hyper {"enabled":true,"hyper":false}' $CALLS)" "3"
+check "retry: letters sent twice" "$(grep -c 'shell set mullion.scratchpadHints {"1":"K"}' $CALLS)" "2"
+
+# Leaving without stop (an error): mullion.hyper goes off, so no letters
+# stay up; leaving through stop sends it once, not again.
+: >|$CALLS
+zsh -c 'source "$1"; CTL=$2; TOOL_DIRS=(); TOOL_USE_PATH=; hyper_start; exit 3' zsh $PROVIDER $WORK/omniwmctl
+check "exit: status kept" "$?" "3"
+check "exit: hyper off" "$(grep -c 'shell set mullion.hyper {"enabled":true,"hyper":false}' $CALLS)" "2"
+: >|$CALLS
+zsh -c 'source "$1"; CTL=$2; TOOL_DIRS=(); TOOL_USE_PATH=; hyper_start; stop' zsh $PROVIDER $WORK/omniwmctl
+check "exit: through stop, once" "$(grep -c 'shell set mullion.hyper' $CALLS)" "2"
+# Before anything was sent (no jq: exit at start), nothing is.
+: >|$CALLS
+zsh -c 'source "$1"; CTL=$2; exit 1' zsh $PROVIDER $WORK/omniwmctl
+check "exit: nothing sent at start" "$(grep -c 'mullion.hyper' $CALLS)" "0"
 
 # Stop: every value, mullion.airpods too (the sound panel reads it).
 : >|$CALLS
@@ -413,6 +450,7 @@ started=$SECONDS
 stop_job idevices
 fresh() { print -r -- '{"devices":["new"]}' }
 start_job idevices fresh
+check "job: next run starts" "${job_run[idevices]:+started}" "started"
 check "job: next run starts meanwhile" "${job_run[idevices]}" "${job_run[idevices]:#$stubborn_run}"
 wait
 check "job: stubborn tool killed" "$(kill -0 $stubborn_pid 2>/dev/null && print alive || print gone)" "gone"
@@ -450,11 +488,51 @@ quiet='[]'
 alerted=()
 rm -f $ALERTED
 : >|$WORK/notes
+cache_dir
+: >>$ALERTED.lock
+# The other instance (a second zsh) holds the lock while it alerts: this one
+# leaves the alert to it.
+zsh -c 'zmodload zsh/system zsh/zselect
+zsystem flock -f fd "$1" || exit 1
+: >|"$2"
+zselect -t 150' zsh $ALERTED.lock $WORK/locked &
+holder=$!
+for i in {1..250}; do [[ -e $WORK/locked ]] && break; zselect -t 2; done
+check "instances: lock held by the other" "$([[ -e $WORK/locked ]] && print held)" "held"
 meetings_alert
+check "instances: held, left to the other" "$(wc -l <$WORK/notes | tr -d ' ')" "0"
+wait $holder
+meetings_alert
+check "instances: alerted once free" "$(wc -l <$WORK/notes | tr -d ' ')" "1"
 # The other instance has its own memory, but reads the file under the lock.
 alerted=()
 meetings_alert
 check "instances: one alert" "$(wc -l <$WORK/notes | tr -d ' ')" "1"
+
+# ---- Leftover temporary folders: a gone provider's go, a live one's stay ----
+
+read -r noted <$JOBS/pid
+check "jobs: pid noted" "$noted" "$$"
+TMPD=$WORK/tmp
+mkdir -p $TMPD/mullion-helper.dead $TMPD/mullion-helper.live $TMPD/mullion-helper.old \
+    $TMPD/mullion-helper.fresh $TMPD/other.dead
+zsh -c 'exit 0' &
+dead=$!
+wait $dead
+print -r -- $dead >|$TMPD/mullion-helper.dead/pid
+print -r -- secret >|$TMPD/mullion-helper.dead/calendar.out
+print -r -- $dead >|$TMPD/other.dead/pid
+print -r -- $$ >|$TMPD/mullion-helper.live/pid
+touch -t 202001010000 $TMPD/mullion-helper.old
+jobs_prune $TMPD
+check "jobs: pruned" "$(cd $TMPD && print -r -- *(N))" "mullion-helper.fresh mullion-helper.live other.dead"
+saved_jobs=$JOBS
+JOBS=$TMPD/mullion-helper.live
+jobs_prune $TMPD
+check "jobs: own kept" "$(cd $TMPD && print -r -- mullion-helper.*(N))" "mullion-helper.fresh mullion-helper.live"
+JOBS=$saved_jobs
+jobs_prune ${JOBS:h}
+check "jobs: this run's kept" "$([[ -d $JOBS ]] && print kept)" "kept"
 
 if (( failures )); then
     print -r -- "provider: $failures failed"

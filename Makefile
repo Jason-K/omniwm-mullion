@@ -50,10 +50,13 @@ format:
 		helper/Package.swift helper/Sources helper/Tests
 
 # The tools' own scripts: shellcheck, and the GitHub workflows: actionlint,
-# each skipped with a warning when it is not installed; and the syntax of
-# the zsh tests (shellcheck cannot read zsh).
+# each skipped with a warning when it is not installed; the syntax of the
+# zsh tests and lints (shellcheck cannot read zsh); and the style's source
+# lints, tools/lint-*.zsh: amber only for states that need attention, and a
+# plain-click route for every right- or middle-click action.
 lint:
-	@for t in tests/*.zsh; do zsh -n "$$t" || exit 1; done
+	@for t in tests/*.zsh tools/lint-*.zsh; do zsh -n "$$t" || exit 1; done
+	@failed=0; for l in tools/lint-*.zsh; do zsh "$$l" || failed=1; done; exit $$failed
 	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x tools/*.sh; \
 	else echo "lint: shell skipped (shellcheck not installed)"; fi
 	@if command -v actionlint >/dev/null 2>&1; then actionlint; \
@@ -109,7 +112,13 @@ test-swift:
 # approved copy, so there is always a diff to show. A failed approval or a
 # failed heal fails the install (the approval's status when both fail), and
 # the profile is healed either way.
+# A copy installed from OmniWM's gallery (it holds .omniwm-style.json) is
+# refused: rsync keeps hidden files, so the receipt would stay, and
+# tools/approve.sh would go on treating the copy as the gallery's.
 install: check test
+	@if [ -e "$(DEST)/.omniwm-style.json" ]; then \
+		echo "install: $(DEST) was installed from OmniWM's gallery; uninstall it there (or make uninstall) first" >&2; \
+		exit 1; fi
 	@mkdir -p "$(BACKUPS)"
 	@if [ -e "$(DEST)" ]; then cp -Rp "$(DEST)" "$(BACKUPS)/$(PREFIX)$(STAMP)"; fi
 	@rsync -a --delete --delay-updates --exclude '.*' --exclude 'previews' "$(SRC)/" "$(DEST)/"

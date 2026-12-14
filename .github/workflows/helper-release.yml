@@ -254,6 +254,6 @@ jobs:
             gh release upload "$TAG" "dist/$archive" "dist/$archive.sha256"
           else
             gh release create "$TAG" "dist/$archive" "dist/$archive.sha256" \
-              --title "mullion-helper $version" \
+              --title "mullion-helper $version" --latest=false \
               --notes "mullion-helper $version for Apple Silicon, GPL-2.0-only. Install with: brew install olujicz/tap/mullion-helper. The source code archives attached to this release are its complete corresponding source."
           fi

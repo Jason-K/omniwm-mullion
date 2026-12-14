@@ -11,7 +11,7 @@
 -- Default skin; the hooks must be passed into skin() because the table it
 -- returns is read-only. The parts live in lib/mullion/:
 -- * glass.luau: the capsules' colours, sizes and motion;
--- * workspace-hooks.luau: workspaces, scratchpads and their window icons;
+-- * workspace-hooks.luau (and workspace-*.luau): workspaces, scratchpads and their window icons;
 -- * pills.luau: the bottom pills, tiles, OmniWM's bar buttons and the clock;
 -- * palette.luau: the command palette;
 -- * system-stats.luau: the system stats panel's network section;

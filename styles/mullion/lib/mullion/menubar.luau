@@ -15,6 +15,10 @@
 -- seconds counts as off, in case the helper died without saying so (it
 -- republishes once a minute). That age is judged when the tile draws, so a
 -- hidden tile whose own data stays still can wait for its next redraw.
+-- The clock's tile is the exception (UNTIMED): judging the age reads
+-- os.time(), which OmniWM counts as ctx.data.seconds, and the clock cannot
+-- declare an interval without delaying the minute. It follows the last
+-- reading whatever its age; the helper still publishes "off" when it stops.
 
 local vars = require("./vars")
 
@@ -53,14 +57,17 @@ end
 
 local STALE = 150
 
-local function reading(ctx)
-    local value, old = vars.read(ctx, "mullion.menubar", STALE)
+-- Tiles whose reading is not aged (see the top of this file).
+local UNTIMED: { [string]: boolean } = table.freeze({ clock = true }) :: any
+
+local function reading(ctx, key: string)
+    local value, old = vars.read(ctx, "mullion.menubar", if UNTIMED[key] then nil else STALE)
     return if old then { off = true } else value
 end
 
 -- Whether the tile for `key` (a helper option name) shows on this bar.
 function menubar.shows(ctx, key: string): boolean
-    local menu = reading(ctx)
+    local menu = reading(ctx, key)
     if not menu or menu.off == true then
         return true
     end

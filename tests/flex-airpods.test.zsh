@@ -27,7 +27,7 @@ check "PODS runs sh" "$(grep -c '^local PODS = { "/bin/sh", "-c", \[\[' <<<$reci
 wrapper=${${recipe#*\[\[}%%\]\]*}
 # Its first line puts Homebrew first on PATH, where a real pods-control may
 # be: checked as text, then left out, so the stand-in is found.
-check "Homebrew on PATH" "${wrapper%%$'\n'*}" 'PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"'
+check "Homebrew and ~/.local/bin on PATH" "${wrapper%%$'\n'*}" 'PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"'
 body=${wrapper#*$'\n'}
 
 # pods-control stand-in: prints each argument in brackets.
@@ -50,6 +50,15 @@ rm -f $DEVICE
 check "no device file" "$(pods listening-mode set off)" '[listening-mode][set][off]'
 : >|$DEVICE
 check "empty device file" "$(pods conversation-awareness set on)" '[conversation-awareness][set][on]'
+
+# The whole wrapper, PATH line included, finds a pods-control in
+# ~/.local/bin (the helper's TOOL_DIRS) when PATH has none. The Homebrew
+# folders are taken out, so a real pods-control there is not found first.
+mkdir -p $WORK/home/.local/bin
+print -r -- '#!/bin/sh
+printf "local[%s]" "$@"' >|$WORK/home/.local/bin/pods-control
+chmod +x $WORK/home/.local/bin/pods-control
+check "~/.local/bin found" "$(HOME=$WORK/home PATH=/usr/bin:/bin /bin/sh -c ${wrapper/\/opt\/homebrew\/bin:\/usr\/local\/bin:/} pods-control status)" 'local[status]'
 
 if (( failures )); then
     print -r -- "flex-airpods: $failures failed"

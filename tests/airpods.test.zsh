@@ -165,6 +165,25 @@ print -rn -- Old >|$AIRPODS_DEVICE_FILE
 zsh -c 'source "$1"; CTL=$2; airpods_apply "{\"device\":null,\"mode\":null,\"modes\":[],\"error\":\"no-device\"}"' \
     zsh $ROOT/styles/mullion/widgets/helper/provider.zsh $WORK/omniwmctl >/dev/null
 check "leftover device file gone" "$([[ -e $AIRPODS_DEVICE_FILE ]] && print kept || print gone)" "gone"
+# Two instances share the file. One that removed it (stopping) or wrote
+# another pair: the next reading of this one writes its pair again.
+airpods_apply '{"device":"Pods","mode":"adaptive","modes":["adaptive"],"error":null}' >/dev/null
+rm -f $AIRPODS_DEVICE_FILE
+airpods_apply '{"device":"Pods","mode":"adaptive","modes":["adaptive"],"error":null}' >/dev/null
+check "device file written again" "$(cat $AIRPODS_DEVICE_FILE 2>/dev/null)" "Pods"
+# Stopping removes it only while it holds this instance's pair.
+print -rn -- Other >|$AIRPODS_DEVICE_FILE
+airpods_drop_device
+check "other instance's file kept" "$(cat $AIRPODS_DEVICE_FILE 2>/dev/null)" "Other"
+airpods_apply '{"device":"Pods","mode":"adaptive","modes":["adaptive"],"error":null}' >/dev/null
+check "own pair written over" "$(cat $AIRPODS_DEVICE_FILE 2>/dev/null)" "Pods"
+( stop ) >/dev/null
+check "own file gone on stop" "$([[ -e $AIRPODS_DEVICE_FILE ]] && print kept || print gone)" "gone"
+# Nor does a reading without a pair take another instance's file.
+print -rn -- Other >|$AIRPODS_DEVICE_FILE
+airpods_apply '{"device":null,"mode":null,"modes":[],"error":"no-device"}' >/dev/null
+check "no pair: other's file kept" "$(cat $AIRPODS_DEVICE_FILE 2>/dev/null)" "Other"
+rm -f $AIRPODS_DEVICE_FILE
 : >|$CALLS
 action airpods-refresh '{"device":"Pods"}' >/dev/null
 wait
@@ -179,6 +198,25 @@ check "set: read in the background" "$(job_running airpods || { job_result airpo
 wait
 check "set: reading handed on" "$(collect_jobs | grep -c '"state","mode"')" "1"
 check "set fails" "$(action airpods-set '{"mode":"adaptive"}' | tail -1 | $JQ -c '.[2:]')" '[false,"unsupported"]'
+# A set that worked answers with the new mode, and sends it as the "mode"
+# state and mullion.airpods before the background reading, so the orb
+# does not snap back to the old one meanwhile.
+wait
+collect_jobs >/dev/null
+airpods_apply "$STATE" >/dev/null
+: >|$PUBLISHED
+action airpods-set '{"mode":"off"}' >|$WORK/out
+check "set: new mode sent as state" "$(grep '"state","mode"' $WORK/out | $JQ -c '.[2].mode')" '"off"'
+check "set: answered with the new mode" "$(tail -1 $WORK/out | $JQ -c '.[3].mode')" '"off"'
+check "set: new mode published" "$(grep '^shell set mullion\.airpods ' $PUBLISHED | sed 's/^shell set mullion.airpods //' | $JQ -c '.mode')" '"off"'
+check "set: rest of the reading kept" "$(tail -1 $WORK/out | $JQ -c '.[3] | {device, modes}')" '{"device":"Pods","modes":["off","adaptive"]}'
+# A failed set leaves the mode as it was.
+airpods_apply "$STATE" >/dev/null
+action airpods-set '{"mode":"adaptive"}' >|$WORK/out
+check "set fails: no new state" "$(grep -c '"state","mode"' $WORK/out)" "0"
+check "set fails: mode kept" "$($JQ -c '.mode' <<<$airpods_state)" '"adaptive"'
+wait
+collect_jobs >/dev/null
 
 : >|$CALLS
 check "unknown mode" "$(action airpods-set '{"mode":"loud; rm -rf ~"}' | $JQ -c '.[2:]')" '[false,"Unknown mode: loud; rm -rf ~"]'

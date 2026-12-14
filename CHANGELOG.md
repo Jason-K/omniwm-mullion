@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+Approve **Mullion helper** again after updating: its provider changed.
+
+### Fixed
+
+- The clock no longer redraws every second, and neither does the AirPods
+  orb.
+- Control Center's Bluetooth list shows AirPods' battery.
+- A switched AirPods noise mode shows at once instead of snapping back.
+- The meeting tile, the calendar card and the join shortcut agree on the
+  current meeting: shown until 30 minutes after it starts. The join
+  shortcut opens only Meet, Zoom and Teams links.
+- Dim Inactive Windows shows "Unknown" once the helper has died.
+- Hyper hints don't stay up after the helper stops or restarts, and
+  scratchpad hints that failed to publish are retried.
+- The helper's temporary files (calendar text included) no longer pile up
+  after it is killed.
+- Two helper instances no longer drop each other's AirPods device.
+- The AirPods recipe also finds pods-control in `~/.local/bin`.
+
+### mullion-helper
+
+- Battery readings skip iPhones and iPads this Mac doesn't trust, instead
+  of asking them to "Trust This Computer?" every minute.
+- `mullion-helper-idevices` clears `OPENSSL_*` variables before loading
+  libimobiledevice, and a missing optional (weak) library no longer stops
+  it.
+
+### Development
+
+- `make install` refuses to overwrite a copy installed from OmniWM's
+  gallery.
+- Helper releases no longer become the repository's "Latest" release.
+- `workspace-hooks.luau` is split into six modules, with tests.
+
 ## 0.3.1 (2026-12-13)
 
 Approve **Mullion helper** again after updating, under **Settings > Network

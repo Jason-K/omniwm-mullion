@@ -122,6 +122,33 @@ for _, bar in BARS do
     check(name .. " scratchpad badge", scratchpad.h, 14)
 end
 
+-- The clock reads no time while drawing, as OmniWM counts any os.time()
+-- call as reading ctx.data.seconds and would redraw it every second: the
+-- date comes from ctx.data.date, and the vertical clock's weekday and day
+-- are worked out again only when that changes.
+do
+    local calls = 0
+    local counting = setmetatable({ time = function(...)
+        calls += 1
+        return os.time(...)
+    end }, { __index = os })
+    local env = getfenv(pills.clockBar) :: any
+    env.os = counting
+    local function draw(vertical: boolean, date: string): number
+        calls = 0
+        pills.clockBar(context(48, vertical), { hour = "10", minute = "42", showDate = true, date = date,
+            time = "10:42" })
+        table.clear(texts)
+        return calls
+    end
+    draw(true, "Wed 28")
+    check("vertical clock: no time read", draw(true, "Wed 28"), 0)
+    check("horizontal clock: no time read", draw(false, "Wed 28"), 0)
+    check("vertical clock: date changed", draw(true, "Thu 29"), 1)
+    check("vertical clock: then none", draw(true, "Thu 29"), 0)
+    env.os = nil
+end
+
 if failures > 0 then
     print(string.format("text-floor: %d failed", failures))
     error("text-floor tests failed")

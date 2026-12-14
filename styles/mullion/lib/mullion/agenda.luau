@@ -24,12 +24,23 @@ function agenda.tomorrowNoon(now: number): number
     return math.floor(now) - sinceMidnight + 12 * 3600 + 86400
 end
 
+-- The current meeting, one rule for everything that shows or joins one:
+-- * Shown: agenda.isNext, with joinBefore = meetings.JOIN_BEFORE (30 min).
+--   The agenda's card and the calendar widget's event (lib/calendar.luau)
+--   pass soon = 12 h, the bar's live tile (widgets/live) its meetingMinutes
+--   setting. A meeting that began over 30 minutes ago is no longer shown.
+-- * Joined: the panel's Join buttons and the "join" shortcut
+--   (widgets/controls, links.current) work from 30 minutes before a meeting
+--   until it ends, so a long call can still be joined late. Of several
+--   calls, the shortcut joins the first that isNext shows, as the card and
+--   the tile do; with none shown, the latest-starting one still on.
+--
 -- Whether an event can be the next meeting on the agenda's card and in the
 -- bar: a timed event, not yet over, that starts within `soon` seconds and
 -- began no more than `joinBefore` seconds ago (meetings.JOIN_BEFORE), so a
 -- working day or a trip still on from yesterday does not read "Now" all day
 -- and hide the call after it.
-function agenda.isNext(event: { allDay: boolean?, start: number, ["end"]: number }, now: number, soon: number, joinBefore: number): boolean
+function agenda.isNext(event: { read allDay: boolean?, read start: number, read ["end"]: number }, now: number, soon: number, joinBefore: number): boolean
     return not event.allDay and event["end"] > now and event.start - now < soon
         and now - event.start <= joinBefore
 end

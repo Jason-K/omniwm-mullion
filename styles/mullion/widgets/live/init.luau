@@ -13,6 +13,7 @@
 
 local look = require("../lib/look")
 local media = require("../lib/media")
+local agenda = require("../lib/mullion/agenda")
 local gauges = require("../lib/mullion/gauges")
 local hold = require("../lib/mullion/media-hold")
 local mediaSeek = require("../lib/mullion/media-seek")
@@ -37,7 +38,6 @@ local ALERTS: { { [string]: any } } = {
 
 local SOON = 15
 local SOON_HOT = 5
-local LATE = 5
 
 local setting, slot, captioned = util.setting, util.slot, util.captioned
 
@@ -48,6 +48,9 @@ local function alertValue(ctx: Context, key: string): number?
     return (ctx.data :: any)[key]
 end
 
+-- The meeting the tile counts down to: the agenda card's rule
+-- (agenda.isNext, see "The current meeting" in lib/mullion/agenda.luau),
+-- looking meetingMinutes ahead.
 local function nextMeeting(ctx: Context): any
     local soon = setting(ctx, "meetingMinutes", SOON)
     if soon <= 0 then
@@ -59,8 +62,7 @@ local function nextMeeting(ctx: Context): any
     end
     local now = os.time()
     for _, event in data.events do
-        if not event.allDay and event.start - now <= soon * 60 and now - event.start < LATE * 60
-            and event["end"] > now then
+        if agenda.isNext(event, now, soon * 60, meetings.JOIN_BEFORE) then
             return event
         end
     end

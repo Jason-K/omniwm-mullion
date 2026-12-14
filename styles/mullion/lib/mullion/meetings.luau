@@ -34,9 +34,8 @@ end
 -- the calendar panel's Join button does (it reads meetings.JOIN_BEFORE).
 meetings.JOIN_BEFORE = links.JOIN_BEFORE
 
--- The meeting to join now: of those with a call link that run now or start
--- within JOIN_BEFORE, the one whose start is closest. nil when none (see
--- links.luau).
+-- The meeting to join now: the one the card and the live tile show, else
+-- one still on (see links.luau, and "The current meeting" in agenda.luau).
 meetings.current = links.current
 
 -- The call link for one of OmniWM's calendar events (see links.luau).

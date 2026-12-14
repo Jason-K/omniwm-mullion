@@ -79,10 +79,48 @@ check("no end: 14 min in", current(open, NOW + 14 * MINUTE), "open")
 check("no end: 15 min in", current(open, NOW + 15 * MINUTE), nil)
 check("end before start: 15 min", current({ meeting("back", NOW, NOW - 10) }, NOW + 15 * MINUTE), nil)
 
--- Of several open ones, the one whose start is closest.
+-- Of several open ones, the first the card and the live tile show
+-- (agenda.isNext: began at most JOIN_BEFORE ago), so join opens the meeting
+-- on screen, even with the next one closer.
 local two = { meeting("running", NOW - 20 * MINUTE, NOW + 40 * MINUTE), meeting("next", NOW + 10 * MINUTE, NOW + 70 * MINUTE) }
-check("closest start", current(two, NOW), "next")
-check("closest start, later", current(two, NOW - 5 * MINUTE), "running")
+check("shown first", current(two, NOW), "running")
+check("shown first, listed later", current({ two[2], two[1] }, NOW), "running")
+check("shown first, earlier", current(two, NOW - 5 * MINUTE), "running")
+-- Once the running one began over JOIN_BEFORE ago, the card moves on, and
+-- so does join.
+local late = { meeting("long", NOW - 40 * MINUTE, NOW + 40 * MINUTE), meeting("next", NOW + 10 * MINUTE, NOW + 70 * MINUTE) }
+check("card moved on", current(late, NOW), "next")
+-- With none shown, join still opens one still on, until it ends: the
+-- latest-starting.
+check("long call: until its end", current({ late[1] }, NOW), "long")
+local both = { meeting("day", NOW - 3 * 60 * MINUTE, NOW + 60 * MINUTE), late[1] }
+check("long calls: latest start", current(both, NOW), "long")
+
+-- Agrees with the card: what agenda.isNext shows with JOIN_BEFORE is what
+-- join opens, minute by minute over a meeting and the one after it.
+do
+    local agenda = require("../styles/mullion/lib/mullion/agenda")
+    local pair = { meeting("a", NOW, NOW + 50 * MINUTE), meeting("b", NOW + 45 * MINUTE, NOW + 90 * MINUTE) }
+    for minute = -20, 75, 5 do
+        local at = NOW + minute * MINUTE
+        local card = nil
+        for _, m in pair do
+            if agenda.isNext({ start = m.start, ["end"] = m.finish }, at, links.JOIN_BEFORE, links.JOIN_BEFORE) then
+                card = m.title
+                break
+            end
+        end
+        local joined = current(pair, at)
+        if card ~= nil then
+            check(string.format("card and join agree at %d min", minute), joined, card)
+        end
+    end
+end
+
+-- A link of no known service is not opened, as links.link would not take it.
+local phish = { { title = "phish", start = NOW, finish = NOW + 600, url = "https://evilzoom.us/j/1" } }
+check("unknown service: none", current(phish, NOW), nil)
+check("unknown service skipped", current({ phish[1], meeting("ok", NOW, NOW + 600) }, NOW), "ok")
 
 -- Without a link or a start, a meeting is no call to join.
 check("no link", current({ { title = "x", start = NOW, finish = NOW + 600 } }, NOW), nil)

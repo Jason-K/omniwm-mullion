@@ -20,9 +20,10 @@
 -- that device's name to ~/Library/Caches/mullion/airpods-device; without
 -- the file pods-control chooses, as before.
 
--- pods-control from Homebrew, on Apple silicon or Intel, with --device for
--- the helper's pair when it wrote one.
-local PODS = { "/bin/sh", "-c", [[PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+-- pods-control from Homebrew, on Apple silicon or Intel, or ~/.local/bin
+-- (the helper's TOOL_DIRS), with --device for the helper's pair when it
+-- wrote one.
+local PODS = { "/bin/sh", "-c", [[PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
 device=$(cat "$HOME/Library/Caches/mullion/airpods-device" 2>/dev/null)
 if [ -n "$device" ]; then set -- --device "$device" "$@"; fi
 exec pods-control "$@"]], "pods-control" }

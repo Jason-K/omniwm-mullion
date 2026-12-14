@@ -122,6 +122,8 @@ local function inlineWifiModel(ctx)
 end
 
 -- Lightweight Bluetooth model for Control Center's inline detail view.
+-- AirPods report their buds and case instead of one battery; the level
+-- shown is the lower bud's (power.budLevel), as in the batteries panel.
 local function inlineBluetoothModel(ctx)
     local data = ctx.data.bluetooth
     if not data then
@@ -137,7 +139,7 @@ local function inlineBluetoothModel(ctx)
     }
     if data.power then
         for _, entry in data.devices or {} do
-            local battery = if entry.connected then entry.battery else nil
+            local battery = if entry.connected then power.budLevel(entry) else nil
             m.devices[#m.devices + 1] = {
                 name = entry.name,
                 connected = entry.connected == true,
@@ -160,6 +162,7 @@ local function inlineBluetoothModel(ctx)
     m.actions[#m.actions + 1] = { symbol = "gearshape", text = "Bluetooth Settings…", command = "bluetooth settings" }
     return m
 end
+controlCenter.bluetoothModel = inlineBluetoothModel
 
 -- The key OmniWM's Default Control Center (widgets/control-center/init.luau)
 -- gives each display's brightness slider, followed by the display's id.
@@ -389,8 +392,15 @@ end
 -- that until the reading changes, or for DIM_HOLD seconds at most. A changed
 -- reading ends the click, so dimming turned back another way shows.
 local DIM_HOLD = 10
+-- The helper publishes mullion.dimming only when it changes, so its age
+-- says nothing. mullion.menubar, from the same provider, goes out at least
+-- once a minute: when that is older than DIM_STALE seconds, the helper died
+-- without publishing "off", and the dimming reading counts as none. Aging
+-- reads os.time(), which Control Center's interval (60 s) already allows for.
+local DIM_STALE = 150
 local function dimming(ctx): (boolean?, (any) -> ())
-    local reading = vars.read(ctx, "mullion.dimming")
+    local _, helperGone = vars.read(ctx, "mullion.menubar", DIM_STALE)
+    local reading = if helperGone then nil else vars.read(ctx, "mullion.dimming")
     local known: boolean? = if reading and reading.off ~= true then reading.enabled == true else nil
     local on: boolean? = known
     local pending = ctx.state.ccDim
@@ -407,6 +417,7 @@ local function dimming(ctx): (boolean?, (any) -> ())
 end
 -- Public for its test (tests/control-center.test.luau).
 controlCenter.dimming = dimming
+controlCenter.DIM_STALE = DIM_STALE
 
 -- Quick toggles row: on Macs with a battery, Dark Mode, Night Shift and Dim
 -- Inactive sit as compact glass circles beside the Battery capsule (its

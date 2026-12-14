@@ -9,7 +9,8 @@
 # off or disconnected, OmniWM's paused shortcuts, and the OmniWM icon while
 # Secure Input pauses its shortcuts. Low Power Mode stays amber as macOS shows it. The keyboard
 # layout keycap is always neutral.
-# Run: zsh tests/amber.test.zsh
+# A lint of the Luau source, not a behaviour test: the tints are read from
+# the code as written. Run by make lint, or: zsh tools/lint-amber.zsh
 
 setopt no_unset pipe_fail
 STYLE=${0:A:h:h}/styles/mullion
@@ -22,12 +23,16 @@ check() { # name got want
     fi
 }
 
-code() { # file: its lines with comments cut off; fails the run if missing
-    if [[ ! -f $STYLE/$1 ]]; then
-        (( failures++ ))
-        print -r -- "FAIL missing $1" >&2
-        return
-    fi
+# Every file read below. Checked here, in this shell: code() runs in
+# command substitutions, where a failure count would be lost.
+for file in lib/mullion/control-center.luau widgets/live/init.luau widgets/omniwm/init.luau \
+    lib/mullion/pills.luau lib/mullion/batteries-panel.luau widgets/controls/init.luau; do
+    [[ -f $STYLE/$file ]] && continue
+    print -r -- "FAIL missing $file"
+    exit 1
+done
+
+code() { # file: its lines with comments cut off
     sed -E 's/--.*$//' $STYLE/$1
 }
 
@@ -60,7 +65,7 @@ layout=$(code widgets/controls/init.luau | awk '/local layout = ctx.data.inputSo
 check "layout keycap tinted" "$layout" "0"
 
 if (( failures )); then
-    print -r -- "amber: $failures failed"
+    print -r -- "lint amber: $failures failed"
     exit 1
 fi
-print -r -- "amber: ok"
+print -r -- "lint amber: ok"

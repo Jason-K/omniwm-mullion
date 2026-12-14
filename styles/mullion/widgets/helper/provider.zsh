@@ -173,8 +173,12 @@ calendar_join=
 calendar_name="''"
 calendar_item="''"
 calendar_checked=
+# The private temporary folder, $TMPDIR/mullion-helper.XXXXXXXX. Its pid
+# file names the provider that owns it, so a later start can tell a folder
+# a killed provider left (see jobs_prune) from a live instance's.
 JOBS=$(mktemp -d -t mullion-helper) || exit 1
-trap 'rm -rf $JOBS' EXIT
+print -r -- $$ >|$JOBS/pid
+trap on_exit EXIT
 ID_OUTPUT=$JOBS/idevices.out
 LG_OUTPUT=$JOBS/logitech.out
 CTL=/Applications/OmniWM.app/Contents/MacOS/omniwmctl
@@ -825,9 +829,10 @@ airpods_state='{}'
 airpods_published=
 airpods_published_at=0
 # The last mode reading without Conversation Awareness, and its value
-# ("none" when the AirPods do not report it), for airpods_read; the pair written to AIRPODS_DEVICE_FILE, at first a
-# newline, which no pair's name holds, so the first reading writes the file
-# or removes one an earlier run left.
+# ("none" when the AirPods do not report it), for airpods_read; the pair
+# this run wrote to AIRPODS_DEVICE_FILE, at first a newline, which no pair's
+# name holds, so the first reading without a pair removes one an earlier
+# run left.
 airpods_base=
 airpods_ca=
 airpods_device_saved=$'\n'
@@ -861,15 +866,28 @@ airpods_apply() {
 }
 
 # Write the pair the reading came from ($1, empty for none) to
-# AIRPODS_DEVICE_FILE when it changed, through a new private file renamed
-# over the old one, so the Flex recipe never reads half a name. With no
-# pair the file goes, and the recipe's commands leave the choice to
-# pods-control.
+# AIRPODS_DEVICE_FILE when the file does not already hold it, through a new
+# private file renamed over the old one, so the Flex recipe never reads
+# half a name. The file is compared, not what this run wrote last: a second
+# provider instance (another bar) may have removed or changed it, and the
+# next reading puts it right. With no pair the file goes when it holds what
+# this run wrote (see airpods_drop_device), or, at the first reading,
+# whatever an earlier run left; the recipe's commands then leave the choice
+# to pods-control.
 airpods_save_device() {
-    [[ $1 == "$airpods_device_saved" ]] && return 0
     if [[ -z $1 ]]; then
-        rm -f $AIRPODS_DEVICE_FILE 2>/dev/null
+        if [[ $airpods_device_saved == $'\n' ]]; then
+            rm -f $AIRPODS_DEVICE_FILE 2>/dev/null
+        else
+            airpods_drop_device
+        fi
         airpods_device_saved=
+        return 0
+    fi
+    local saved=
+    [[ -r $AIRPODS_DEVICE_FILE ]] && { saved=$(<$AIRPODS_DEVICE_FILE) } 2>/dev/null
+    if [[ $saved == "$1" ]]; then
+        airpods_device_saved=$1
         return 0
     fi
     cache_dir || return 0
@@ -882,9 +900,21 @@ airpods_save_device() {
     fi
 }
 
+# Remove AIRPODS_DEVICE_FILE only while it holds the pair this run wrote,
+# so a stopping instance does not take away another one's.
+airpods_drop_device() {
+    [[ -n $airpods_device_saved && $airpods_device_saved != $'\n' && -r $AIRPODS_DEVICE_FILE ]] || return 0
+    local saved=
+    { saved=$(<$AIRPODS_DEVICE_FILE) } 2>/dev/null
+    [[ $saved == "$airpods_device_saved" ]] && rm -f $AIRPODS_DEVICE_FILE 2>/dev/null
+    return 0
+}
+
 # An AirPods action ($1: id, $2: name, $3: mode, $4: device). A background
 # reading still running is stopped first, so it cannot hand on an older mode
-# after this one. Both answer at once with the last reading and read the
+# after this one. Both answer at once with the last reading (after a set,
+# with the new mode, also sent as the "mode" state and mullion.airpods, so
+# the orb does not snap back until the next reading) and read the
 # AirPods in the background, Conversation Awareness included, so the loop
 # waits for at most one pods-control run (airpods-set's), not two or three.
 airpods_action() {
@@ -909,6 +939,10 @@ airpods_action() {
             answer=$(pods listening-mode set "$mode" | $JQ -r \
                 'if .result == "ok" then "ok" else "error " + (.error // "" | tostring) end' 2>/dev/null)
             if [[ $answer == ok ]]; then
+                local changed
+                changed=$($JQ -c --arg mode "$mode" 'objects | select(.mode | type == "string") | .mode = $mode' \
+                    <<<"$airpods_state" 2>/dev/null)
+                [[ $changed == '{'* ]] && airpods_apply "$changed"
                 result "$id" true "$airpods_state"
             else
                 answer=${answer#error}
@@ -1418,14 +1452,19 @@ hyper_running() {
     hyper_pid=
     return 1
 }
+# hyper_announced: mullion.hyper's first value went out; tried again at
+# each check until it does.
+hyper_announced=
+# mullion.hyper with Hyper not held: whether hints are on, from the options.
+hyper_off() {
+    local on=false
+    [[ -n $hyper_enabled ]] && on=true
+    publish mullion.hyper "{\"enabled\":$on,\"hyper\":false}"
+}
 hyper_start() {
-    if [[ -z $hyper_enabled ]]; then
-        (( hyper_checked < 0 )) && publish mullion.hyper '{"enabled":false,"hyper":false}'
-        hyper_checked=$SECONDS
-        return 0
-    fi
-    (( hyper_checked < 0 )) && publish mullion.hyper '{"enabled":true,"hyper":false}'
     hyper_checked=$SECONDS
+    [[ -n $hyper_announced ]] || { hyper_off && hyper_announced=1 }
+    [[ -n $hyper_enabled ]] || return 0
     shortcuts_read
     local ctl=
     [[ $CTL == */* && -x $CTL ]] && ctl=${CTL:a}
@@ -1476,8 +1515,8 @@ scratchpad_hints_refresh() {
     [[ -n $hyper_enabled ]] || return 0
     shortcuts_read
     [[ $shortcuts_hints == "$hints_last" ]] && return 0
-    hints_last=$shortcuts_hints
-    publish mullion.scratchpadHints "$shortcuts_hints"
+    # Remembered only once sent, so a failed publish is tried again.
+    publish mullion.scratchpadHints "$shortcuts_hints" && hints_last=$shortcuts_hints
 }
 
 # Every reading that is due.
@@ -1510,6 +1549,44 @@ refresh() {
     meetings_alert
 }
 
+# Remove the temporary folders ($1: where they are) that providers which
+# are gone left behind, with what they held (calendar rows, which may hold
+# passcodes, after a SIGKILL). A folder counts as gone when the pid in its
+# pid file no longer runs; one without a pid file (an older helper's, or
+# one killed before writing it) only once it was not changed for
+# JOBS_STALE seconds, as a live provider changes its folder every minute.
+# Only the user's own folders, and never this run's.
+JOBS_STALE=3600
+jobs_prune() {
+    local dir pid
+    local -a mtime
+    for dir in $1/mullion-helper.*(N/U); do
+        [[ $dir == $JOBS ]] && continue
+        pid=
+        [[ -r $dir/pid ]] && pid=$(<$dir/pid)
+        if [[ $pid == <-> ]]; then
+            kill -0 $pid 2>/dev/null && continue
+        else
+            zstat -A mtime +mtime -- $dir 2>/dev/null || continue
+            (( EPOCHSECONDS - mtime[1] >= JOBS_STALE )) || continue
+        fi
+        rm -rf $dir
+    done
+}
+
+# Leaving: this run's temporary folder goes. When the provider ends any
+# other way than through stop (an error, or exit at start), the Hyper
+# watcher is ended and mullion.hyper set off, best effort within
+# CTL_TIMEOUT seconds, so no hint letters stay up.
+stopped=
+on_exit() {
+    if [[ -z $stopped && -n $hyper_announced ]]; then
+        hyper_running && kill $hyper_pid 2>/dev/null
+        hyper_off
+    fi
+    rm -rf $JOBS
+}
+
 # Stopping: tell the widgets, so tiles do not stay hidden on a stale reading.
 # OmniWM closes stdin, then sends SIGTERM: either way, say so first.
 # The values are set at once, each within a second, since OmniWM
@@ -1518,6 +1595,7 @@ stop() {
     # Once only: OmniWM's SIGTERM comes while the end of input is still
     # being handled, and a second run would send every value twice.
     trap '' TERM HUP INT
+    stopped=1
     local name hints_on=false
     local -a sets
     [[ -n $hyper_enabled ]] && hints_on=true
@@ -1528,7 +1606,7 @@ stop() {
     done
     # The pair goes with the readings, so the Flex recipe leaves the choice
     # to pods-control.
-    rm -f $AIRPODS_DEVICE_FILE 2>/dev/null
+    airpods_drop_device
     # Device batteries the helper no longer renews go too.
     local -A off=(
         mullion.menubar '{"off":true}'
@@ -1582,6 +1660,7 @@ main() {
         exit 1
     fi
     trap stop TERM HUP INT
+    jobs_prune ${JOBS:h}
     verify_sources
     mh_find
     hyper_start

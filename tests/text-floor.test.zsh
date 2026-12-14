@@ -108,13 +108,13 @@ scan() {
 # Each ui.text(props) call and what holds it to the floor:
 # - pills.luau rolling: the clock's digits, rendered by the Luau test;
 # - pills.luau rolling's literal (":"), the same;
-# - workspace-hooks.luau countCapsule: the badge counts, rendered by the
+# - workspace-badges.luau countCapsule: the badge counts, rendered by the
 #   Luau test;
-# - workspace-hooks.luau hintSwap: the shortcut hint, checked below.
+# - workspace-marks.luau hintSwap: the shortcut hint, checked below.
 KNOWN=$'lib/mullion/pills.luau\t(props)
 lib/mullion/pills.luau\t(props)
-lib/mullion/workspace-hooks.luau\t(hint)
-lib/mullion/workspace-hooks.luau\t(label)'
+lib/mullion/workspace-marks.luau\t(hint)
+lib/mullion/workspace-badges.luau\t(label)'
 
 found=$(scan)
 # batteries-panel.luau percent(): its size is a parameter, checked below.
@@ -124,7 +124,7 @@ check "props text calls" "$(print -r -- $found | grep $'\t(' | sort)" "$(print -
 
 # The shortcut hint (hintSwap) sets its size on the props: that expression
 # is held to the same rules as a text node's size.
-hint=$(sed -E 's/--.*$//' $STYLE/lib/mullion/workspace-hooks.luau | grep -E -A1 '^\s*hint\.size = ')
+hint=$(sed -E 's/--.*$//' $STYLE/lib/mullion/workspace-marks.luau | grep -E -A1 '^\s*hint\.size = ')
 check "hint size line" "$(print -r -- $hint | grep -c 'hint\.size = ')" "1"
 hintExpr=$(print -r -- $hint | tr '\n' ' ' | sed -E 's/^ *hint\.size = //; s/ +/ /g; s/ $//')
 probe=$(mktemp -d)

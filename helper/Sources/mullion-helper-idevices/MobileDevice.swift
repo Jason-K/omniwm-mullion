@@ -4,10 +4,10 @@
 // libimobiledevice and libplist, loaded at run time with dlopen, so the
 // binary runs (and its other commands work) without them. Only the calls
 // mullion-helper idevices makes are bound; their C types are mirrored here
-// from libimobiledevice/libimobiledevice.h, lockdown.h, companion_proxy.h
-// and plist/plist.h.
+// from libimobiledevice/libimobiledevice.h, lockdown.h, companion_proxy.h,
+// usbmuxd.h and plist/plist.h.
 
-import Darwin.membership
+import Darwin
 import MachO
 import MullionHelperCore
 
@@ -61,6 +61,13 @@ final class MobileDevice: @unchecked Sendable {
   let deviceListExtended:
     @convention(c) (UnsafeMutablePointer<DeviceList?>?, UnsafeMutablePointer<Int32>?) -> Int32
   let deviceListExtendedFree: @convention(c) (DeviceList?) -> Int32
+  /// usbmuxd_read_pair_record, from libusbmuxd, which libimobiledevice
+  /// loads (and so was checked with it): dlsym on libimobiledevice's
+  /// handle finds it there, so no other library is opened.
+  let readPairRecord:
+    @convention(c) (
+      CString?, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?, UnsafeMutablePointer<UInt32>?
+    ) -> Int32
   let deviceNew: @convention(c) (UnsafeMutablePointer<Handle?>?, CString?, Int32) -> Int32
   let deviceFree: @convention(c) (Handle?) -> Int32
   let lockdownNew: @convention(c) (Handle?, UnsafeMutablePointer<Handle?>?, CString?) -> Int32
@@ -143,6 +150,7 @@ final class MobileDevice: @unchecked Sendable {
     do {
       unsafe deviceListExtended = try unsafe bind(imd, "idevice_get_device_list_extended")
       unsafe deviceListExtendedFree = try unsafe bind(imd, "idevice_device_list_extended_free")
+      unsafe readPairRecord = try unsafe bind(imd, "usbmuxd_read_pair_record")
       unsafe deviceNew = try unsafe bind(imd, "idevice_new_with_options")
       unsafe deviceFree = try unsafe bind(imd, "idevice_free")
       unsafe lockdownNew = try unsafe bind(imd, "lockdownd_client_new_with_handshake")
@@ -166,6 +174,19 @@ final class MobileDevice: @unchecked Sendable {
     } catch {
       return nil
     }
+  }
+
+  /// Whether this Mac holds a pair record for the device, that is, the
+  /// device trusts it. lockdownd_client_new_with_handshake pairs when
+  /// there is none, which asks "Trust This Computer?" on the device; so
+  /// a device without one is not read at all.
+  func hasPairRecord(_ udid: String) -> Bool {
+    var data: UnsafeMutablePointer<CChar>?
+    var size: UInt32 = 0
+    let status = unsafe readPairRecord(udid, &data, &size)
+    // libusbmuxd allocates the record with malloc.
+    defer { unsafe free(data) }
+    return unsafe status == 0 && data != nil && size > 0
   }
 
   // ---- plist values ----
@@ -223,21 +244,25 @@ private enum LibraryCheck {
       roots: roots,
       resolve: resolvedPath,
       links: linkProblem,
-      problem: { LibraryPaths.problem(path: $0, user: user, lookup: fileStat) },
-      dependencies: dependencies
+      problem: { LibraryPaths.problem(path: $0, user: user, lookup: FileChecks.fileStat) },
+      dependencies: { FileChecks.dependencies($0, cpu: cpu) }
     )
   }
 
   /// Why a folder holding a symlink on the way from `name` to its file
   /// must not be trusted (LibraryPaths.linkProblem), or nil.
   static func linkProblem(_ name: String) -> String? {
-    LibraryPaths.linkProblem(path: name, user: getuid(), lookup: fileStat, link: linkTarget)
+    LibraryPaths.linkProblem(
+      path: name, user: getuid(), lookup: FileChecks.fileStat, link: FileChecks.linkTarget)
   }
 
   /// Every image now loaded outside /usr/lib and /System (this
   /// executable, the two libraries and all they depend on: libusbmuxd,
   /// libimobiledevice-glue, OpenSSL…) must pass LibraryPaths.problem
-  /// too. False, with a message on stderr, when one does not.
+  /// too. False, with a message on stderr, when one does not. An image
+  /// loaded later (an OpenSSL provider module its config names) is not
+  /// checked: main clears the OPENSSL_* variables that could point
+  /// OpenSSL elsewhere (OpenSSLEnvironment).
   static func loadedImages() -> Bool {
     for index in 0..<_dyld_image_count() {
       guard let raw = unsafe _dyld_get_image_name(index) else { continue }
@@ -251,7 +276,8 @@ private enum LibraryCheck {
         refuse("\(name) cannot be resolved")
         return false
       }
-      if let problem = LibraryPaths.problem(path: path, user: getuid(), lookup: fileStat) {
+      if let problem = LibraryPaths.problem(path: path, user: getuid(), lookup: FileChecks.fileStat)
+      {
         refuse(problem)
         return false
       }
@@ -268,99 +294,5 @@ private enum LibraryCheck {
   static func reportLoadError(_ path: String) {
     let reason = unsafe dlerror().map { unsafe String(cString: $0) } ?? "unknown error"
     unsafe fputs("mullion-helper: cannot load \(path): \(reason)\n", stderr)
-  }
-
-  /// The install names a library loads (MachODependencies.names), or nil.
-  static func dependencies(_ path: String) -> [String]? {
-    let fd = unsafe open(path, O_RDONLY | O_CLOEXEC)  // variadic C
-    guard fd >= 0 else { return nil }
-    defer { close(fd) }
-    return MachODependencies.names(cpu: cpu) { offset, count in
-      guard offset >= 0, count >= 0 else { return nil }
-      var bytes = [UInt8](repeating: 0, count: count)
-      let got = bytes.withUnsafeMutableBytes {
-        unsafe pread(fd, $0.baseAddress, count, off_t(offset))
-      }
-      return got == count ? bytes : nil
-    }
-  }
-
-  /// readlink: a symlink's target, or nil for anything else.
-  static func linkTarget(_ path: String) -> String? {
-    var buffer = [UInt8](repeating: 0, count: Int(PATH_MAX))
-    let count = buffer.withUnsafeMutableBytes {
-      unsafe readlink(path, $0.baseAddress, $0.count)
-    }
-    guard count >= 0 else { return nil }
-    // Bytes from a C call, not Data; decoded, not validated, so a link is
-    // never taken for a file.
-    // swiftlint:disable:next optional_data_string_conversion
-    return String(decoding: buffer[..<count], as: UTF8.self)
-  }
-
-  /// lstat: a symlink is reported as one, and so refused. With the ACL's
-  /// writers, so a file whose mode bits look safe but whose ACL lets
-  /// another account change it is refused too.
-  static func fileStat(_ path: String) -> FileStat? {
-    var info = stat()
-    guard unsafe lstat(path, &info) == 0 else { return nil }
-    return FileStat(
-      owner: info.st_uid, group: info.st_gid, mode: info.st_mode, aclWriters: aclWriters(path))
-  }
-
-  /// Permissions that let a grantee change a file or folder, or what it
-  /// holds: write and append (add a file or a folder, for a folder),
-  /// delete, delete a child, and write attributes, extended attributes,
-  /// permissions or the owner.
-  private static let changePermissions: [acl_perm_t] = [
-    ACL_WRITE_DATA, ACL_APPEND_DATA, ACL_DELETE, ACL_DELETE_CHILD, ACL_WRITE_ATTRIBUTES,
-    ACL_WRITE_EXTATTRIBUTES, ACL_WRITE_SECURITY, ACL_CHANGE_OWNER,
-  ]
-
-  /// The grantees of the allow entries in the path's own ACL (the link's,
-  /// for a symlink) that grant any of changePermissions. An ACL that
-  /// cannot be read, other than a missing one, counts as an unknown writer.
-  static func aclWriters(_ path: String) -> [ACLWriter] {
-    guard let acl = unsafe acl_get_link_np(path, ACL_TYPE_EXTENDED) else {
-      return errno == ENOENT || errno == EOPNOTSUPP ? [] : [.unknown]
-    }
-    defer { _ = unsafe acl_free(UnsafeMutableRawPointer(acl)) }
-    var writers: [ACLWriter] = []
-    var entry: acl_entry_t?
-    var which = ACL_FIRST_ENTRY.rawValue
-    while unsafe acl_get_entry(acl, which, &entry) == 0, let current = unsafe entry {
-      which = ACL_NEXT_ENTRY.rawValue
-      var tag = ACL_UNDEFINED_TAG
-      guard unsafe acl_get_tag_type(current, &tag) == 0 else {
-        writers.append(.unknown)
-        continue
-      }
-      guard tag == ACL_EXTENDED_ALLOW else { continue }
-      var permissions: acl_permset_t?
-      guard unsafe acl_get_permset(current, &permissions) == 0, let permissions = unsafe permissions
-      else {
-        writers.append(.unknown)
-        continue
-      }
-      guard changePermissions.contains(where: { unsafe acl_get_perm_np(permissions, $0) == 1 })
-      else { continue }
-      writers.append(unsafe grantee(current))
-    }
-    return writers
-  }
-
-  /// Whom an ACL entry names: its qualifier, a UUID, as a user or a group.
-  private static func grantee(_ entry: acl_entry_t) -> ACLWriter {
-    guard let qualifier = unsafe acl_get_qualifier(entry) else { return .unknown }
-    defer { _ = unsafe acl_free(qualifier) }
-    var id: id_t = 0
-    var type: Int32 = 0
-    guard unsafe mbr_uuid_to_id(qualifier.assumingMemoryBound(to: UInt8.self), &id, &type) == 0
-    else { return .unknown }
-    switch type {
-    case ID_TYPE_UID: return .user(id)
-    case ID_TYPE_GID: return .group(id)
-    default: return .unknown
-    }
   }
 }

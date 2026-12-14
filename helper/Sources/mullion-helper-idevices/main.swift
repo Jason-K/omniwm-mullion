@@ -21,4 +21,17 @@ let usage = """
 let args = Array(CommandLine.arguments.dropFirst())
 handleVersion(args, usage: usage)
 guard let options = IDevicesCommand.parse(args) else { fail(usage, Exit.usage) }
+clearOpenSSLEnvironment()
 idevices(network: options.network, deadline: options.deadline)
+
+/// Before anything loads OpenSSL: unset the variables that would point it
+/// at a config or module outside the checked libraries (OpenSSLEnvironment).
+func clearOpenSSLEnvironment() {
+  var entries: [String] = []
+  var cursor = unsafe environ
+  while let entry = unsafe cursor.pointee {
+    entries.append(unsafe String(cString: entry))
+    unsafe cursor += 1
+  }
+  for name in OpenSSLEnvironment.names(in: entries) { unsafe unsetenv(name) }
+}
