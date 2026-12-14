@@ -194,7 +194,7 @@ private let tree: [String: [MachODependencies.Dependency]] = [
 ]
 
 private func walk(
-  bad: String? = nil, badLink: String? = nil, badMissing: String? = nil,
+  bad: String? = nil, badLink: String? = nil,
   tree: [String: [MachODependencies.Dependency]] = tree
 ) -> (String?, [String]) {
   var checked: [String] = []
@@ -206,7 +206,6 @@ private func walk(
       checked.append($0)
       return $0 == bad ? "\($0) is bad" : nil
     },
-    missing: { $0 == badMissing ? "\($0) could be created" : nil },
     dependencies: { tree[$0] }
   )
   return (reason, checked)
@@ -240,19 +239,16 @@ private func walk(
       == "/h/glue.dylib loads @rpath/ssl.dylib, which cannot be checked before loading")
   let unreadable = MachODependencies.problem(
     roots: ["/h/a.dylib"], resolve: { $0 }, links: { _ in nil }, problem: { _ in nil },
-    missing: { _ in nil }, dependencies: { _ in nil }
+    dependencies: { _ in nil }
   )
   #expect(unreadable == "/h/a.dylib is not a readable Mach-O library")
 }
 
-@Test func skipsAMissingWeakDependencyButChecksAPresentOne() {
+@Test func refusesAMissingWeakDependencyAndChecksAPresentOne() {
   var weak = tree
   weak["/h/glue.dylib"] = [.init("@loader_path/ssl.dylib"), .init("/h/gone.dylib", weak: true)]
-  #expect(walk(tree: weak).0 == nil)
-  // Its links are still checked, as dyld would follow them.
-  #expect(walk(badLink: "/h/gone.dylib", tree: weak).0 == "/h/gone.dylib has a bad link")
-  // And so are the folders it would be created in.
-  #expect(walk(badMissing: "/h/gone.dylib", tree: weak).0 == "/h/gone.dylib could be created")
+  // dyld would search fallback folders for it, which are not checked.
+  #expect(walk(tree: weak).0 == "/h/gone.dylib cannot be resolved")
   weak["/h/glue.dylib"] = [.init("/h/ssl.dylib", weak: true)]
   let (reason, checked) = walk(tree: weak)
   #expect(reason == nil)

@@ -245,7 +245,6 @@ private enum LibraryCheck {
       resolve: resolvedPath,
       links: linkProblem,
       problem: { LibraryPaths.problem(path: $0, user: user, lookup: FileChecks.fileStat) },
-      missing: { LibraryPaths.missingProblem(path: $0, user: user, lookup: FileChecks.fileStat) },
       dependencies: { FileChecks.dependencies($0, cpu: cpu) }
     )
   }

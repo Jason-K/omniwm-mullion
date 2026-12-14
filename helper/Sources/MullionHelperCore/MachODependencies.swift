@@ -113,22 +113,17 @@ public enum MachODependencies {
 
   /// Why one of `roots` or a library any of them loads, at any depth,
   /// must not be loaded, or nil when all pass. System images
-  /// (LibraryPaths.isSystemImage) are not followed. A weak dependency that
-  /// does not resolve is skipped, as dyld skips it; one that does is
-  /// checked like any other. `resolve` is
+  /// (LibraryPaths.isSystemImage) are not followed. A weak dependency is
+  /// checked like any other, and refused when it does not resolve. `resolve` is
   /// realpath (nil: missing), `links` LibraryPaths.linkProblem for a
   /// path as named, before it is resolved (dyld follows its symlinks),
   /// `problem` LibraryPaths.problem for a resolved path, and
-  /// `missing` LibraryPaths.missingProblem for a weak library that does
-  /// not exist, and `dependencies` dependencies(cpu:read:) for a resolved
-  /// path. One closure per system call keeps the walk testable without
-  /// files.
-  public static func problem(  // swiftlint:disable:this function_parameter_count
+  /// `dependencies` dependencies(cpu:read:) for a resolved path.
+  public static func problem(
     roots: [String],
     resolve: (String) -> String?,
     links: (String) -> String?,
     problem: (String) -> String?,
-    missing: (String) -> String?,
     dependencies: (String) -> [Dependency]?
   ) -> String? {
     var named: Set<String> = []
@@ -137,16 +132,10 @@ public enum MachODependencies {
     while let next = queue.popLast() {
       if named.contains(next.name) { continue }
       if let reason = links(next.name) { return reason }
-      guard let path = resolve(next.name) else {
-        // Not marked as named: a library that loads it without weak
-        // still finds it missing. Skipped only when no other account
-        // could put a library there before dlopen (`missing`).
-        if next.weak {
-          if let reason = missing(next.name) { return reason }
-          continue
-        }
-        return "\(next.name) cannot be resolved"
-      }
+      // A weak library that is missing is refused too: dyld would then
+      // search its fallback folders, which this walk does not check, and
+      // another account could create it between this check and dlopen.
+      guard let path = resolve(next.name) else { return "\(next.name) cannot be resolved" }
       named.insert(next.name)
       guard seen.insert(path).inserted else { continue }
       if let reason = problem(path) { return reason }

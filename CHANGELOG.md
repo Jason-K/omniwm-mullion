@@ -26,8 +26,7 @@ Approve **Mullion helper** again after updating: its provider changed.
 - Battery readings skip iPhones and iPads this Mac doesn't trust, instead
   of asking them to "Trust This Computer?" every minute.
 - `mullion-helper-idevices` clears `OPENSSL_*` variables before loading
-  libimobiledevice, and a missing optional (weak) library no longer stops
-  it.
+  libimobiledevice.
 
 ### Development
 
