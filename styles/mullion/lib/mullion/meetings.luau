@@ -169,6 +169,17 @@ function meetings.panelAlert(ctx: Context): links.Alert?
     return links.panelAlert(cardOpener(), links.alert(ctx), os.time(), omniwm.store.get(meetings.ALERT_ANSWERED))
 end
 
+-- The published alert while its card is due (links.alertFresh), or nil:
+-- the live widget draws a meeting tile for it, so the card's panel has a
+-- tile to open from when nothing else shows.
+function meetings.freshAlert(ctx: Context): links.Alert?
+    local a = links.alert(ctx)
+    if a and links.alertFresh(a, os.time(), omniwm.store.get(meetings.ALERT_ANSWERED)) then
+        return a
+    end
+    return nil
+end
+
 -- The card for `a`. `close` is the command that closes the panel it sits
 -- in ("shell toggle live"): Join and Dismiss answer the alert, then run it;
 -- Join pauses what plays first (meetings.joinCall).

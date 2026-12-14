@@ -144,19 +144,31 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
             alertProps(color, { key = "memory", h = size, onClick = "toggle-system-stats", help = help }), ctx)
     end
 
+    -- The meeting tile: the next calendar event, or else the helper's fresh
+    -- alert (meetings.freshAlert), so the card's panel has a tile to open
+    -- from when nothing else shows (no calendar access, meetingMinutes 0).
     local event = nextMeeting(ctx)
-    if event then
+    local alert: any = if event then nil else meetings.freshAlert(ctx)
+    if event or alert then
         local soon = setting(ctx, "meetingMinutes", SOON)
-        local remaining = event.start - os.time()
+        local start = if event then event.start else alert.start
+        local remaining = start - os.time()
         local minutes = math.ceil(remaining / 60)
         local text = if minutes <= 0 then "now" else string.format("%dm", minutes)
         local hot = minutes <= SOON_HOT
-        local callUrl = meetings.link(meetings.list(ctx), event)
-        local help = event.title .. " · " .. event.time
-            .. (if event.location and event.location ~= "" then " · " .. event.location else "")
-            .. (if callUrl then " (click to join, right-click for the event)" else "")
+        local callUrl, help, openEvent
+        if event then
+            callUrl = meetings.link(meetings.list(ctx), event)
+            help = event.title .. " · " .. event.time
+                .. (if event.location and event.location ~= "" then " · " .. event.location else "")
+                .. (if callUrl then " (click to join, right-click for the event)" else "")
+            openEvent = "calendar open " .. event.id
+        else
+            callUrl = alert.url
+            help = alert.title .. (if callUrl then " (click to join, right-click for the card)" else "")
+            openEvent = "shell toggle live"
+        end
         -- With a call link, joining is the click and the event the right-click.
-        local openEvent = "calendar open " .. event.id
         local onClick: any = if callUrl then meetings.joiner(callUrl) else openEvent
         local onRightClick = if callUrl then openEvent else nil
         local liveCall = minutes <= 0 and callUrl ~= nil
@@ -170,7 +182,7 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
                 else nil
             local hover = if liveCall then "success/0.24" elseif hot then "warning/0.22" else nil
             local pressFill = if liveCall then "success/0.30" elseif hot then "warning/0.28" else nil
-            items[#items + 1] = meetingGaugeTile(ctx, size, gauges.meetingFraction(remaining, soon),
+            items[#items + 1] = meetingGaugeTile(ctx, size, gauges.meetingFraction(remaining, if soon > 0 then soon else SOON),
                 if callUrl then "video.fill" else "calendar", ringColor, {
                     fill = fill,
                     hover = hover,
