@@ -44,6 +44,24 @@ meetings.link = links.link
 -- The video service of a call link (see links.luau).
 meetings.service = links.service
 
+-- Opens the call `url`, pausing first what plays in Now Playing (music,
+-- or a video in the browser): the call needs the sound. "media pause" only
+-- while something plays, as without a player that answers it OmniWM sends
+-- the play/pause key, which would start it.
+function meetings.joinCall(ctx: Context, url: string)
+    if ctx.select("media", "playing") == true then
+        omniwm.run("media pause")
+    end
+    omniwm.open(url)
+end
+
+-- A click handler that joins the call `url` (meetings.joinCall).
+function meetings.joiner(url: string): (Context, any) -> ()
+    return function(ctx: Context)
+        meetings.joinCall(ctx, url)
+    end
+end
+
 -- A capsule with a camera, like the Join buttons of macOS meeting apps,
 -- that opens the call in the browser. Its tooltip names the service, not
 -- the link: call links often carry the meeting's passcode.
@@ -54,17 +72,13 @@ function meetings.joinButton(url: string, compact: boolean?)
         return ui.stack{ w = 24, h = 24, radius = 12, fill = "accent", hover = "accent/0.86", pressFill = "accent/0.74",
             help = if service then string.format("Join on %s", service) else "Join",
             hoverAnimate = "smooth", pressScale = 0.94, pressAnimate = look.spring, animate = look.gentle,
-            onClick = function()
-                omniwm.open(url)
-            end,
+            onClick = meetings.joiner(url),
             look.glyph{ name = "video.fill", size = 10, color = "accentForeground" } }
     end
     return ui.row{ h = 28, gap = 6, radius = 14, fill = "accent", hover = "accent/0.86", pressFill = "accent/0.74",
         help = if service then string.format("Join on %s", service) else "Join",
         hoverAnimate = "smooth", pressScale = 0.94, pressAnimate = look.spring, animate = look.gentle,
-        onClick = function()
-            omniwm.open(url)
-        end,
+        onClick = meetings.joiner(url),
         ui.box{ w = 5, h = 1 },
         look.glyph{ name = "video.fill", size = 11, color = "accentForeground" },
         look.text{ text = "Join", size = 13, weight = "semibold", color = "accentForeground" },
@@ -134,11 +148,6 @@ local function cardOpener(): links.Opener
     return opener :: links.Opener
 end
 
--- The panel drew: call it from the popout, every time.
-function meetings.panelDrawn()
-    links.panelDrawn(cardOpener(), os.time())
-end
-
 -- Opens the card for the published alert when it is due and not open yet
 -- (links.cardToggle), with `toggle`, the command that toggles the panel.
 -- From the widget's trigger: omniwm.run needs a handler.
@@ -153,17 +162,16 @@ function meetings.openCard(ctx: Context, toggle: string)
     end
 end
 
--- The alert the panel shows now, or nil for Now Playing.
-function meetings.dueAlert(ctx: Context): links.Alert?
-    local a = links.alert(ctx)
-    if a and links.alertFresh(a, os.time(), omniwm.store.get(meetings.ALERT_ANSWERED)) then
-        return a
-    end
-    return nil
+-- The alert the panel shows the card of, or nil for Now Playing
+-- (links.panelAlert). Call it from the popout, on every draw: the draws
+-- tell whether the panel is open.
+function meetings.panelAlert(ctx: Context): links.Alert?
+    return links.panelAlert(cardOpener(), links.alert(ctx), os.time(), omniwm.store.get(meetings.ALERT_ANSWERED))
 end
 
 -- The card for `a`. `close` is the command that closes the panel it sits
--- in ("shell toggle live"): Join and Dismiss answer the alert, then run it.
+-- in ("shell toggle live"): Join and Dismiss answer the alert, then run it;
+-- Join pauses what plays first (meetings.joinCall).
 function meetings.alertCard(ctx: Context, a: links.Alert, close: string)
     local now = os.time()
     local detail = timeRange(ctx, a) or ""
@@ -172,10 +180,10 @@ function meetings.alertCard(ctx: Context, a: links.Alert, close: string)
     end
     local at = a.at
     local function answer(open: string?)
-        return function()
+        return function(clicked: Context)
             omniwm.store.set(meetings.ALERT_ANSWERED, at)
             if open then
-                omniwm.open(open)
+                meetings.joinCall(clicked, open)
             end
             omniwm.run(close)
         end

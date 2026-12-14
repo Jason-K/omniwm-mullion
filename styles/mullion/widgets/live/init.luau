@@ -157,7 +157,7 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
             .. (if callUrl then " (click to join, right-click for the event)" else "")
         -- With a call link, joining is the click and the event the right-click.
         local openEvent = "calendar open " .. event.id
-        local onClick: any = if callUrl then function() omniwm.open(callUrl) end else openEvent
+        local onClick: any = if callUrl then meetings.joiner(callUrl) else openEvent
         local onRightClick = if callUrl then openEvent else nil
         local liveCall = minutes <= 0 and callUrl ~= nil
         if vertical then
@@ -356,8 +356,7 @@ end
 -- (meetings.alertCard in lib/mullion/meetings.luau), which the helper
 -- opens with "shell trigger live alert" (see trigger below).
 function popout(ctx: Context)
-    meetings.panelDrawn()
-    local due = meetings.dueAlert(ctx)
+    local due = meetings.panelAlert(ctx)
     if due then
         return meetings.alertCard(ctx, due, "shell toggle live")
     end

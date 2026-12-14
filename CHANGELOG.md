@@ -10,6 +10,8 @@ Approve **Mullion helper** again after updating: its provider changed.
   Activity capsule opens a card like a macOS Calendar notification, with
   **Join** and **Dismiss**. Signpost is no longer needed for it, and
   Mullion no longer sends Signpost alerts.
+- **Join** pauses music or a video playing in Now Playing before it opens
+  the call.
 - Two live activities at once split the Live Activity capsule, like the
   iPhone's Dynamic Island: a meeting countdown or an alert gets one
   capsule and Now Playing its own, instead of sharing one with a divider.

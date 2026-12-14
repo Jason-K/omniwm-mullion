@@ -216,9 +216,8 @@ function links.alert(ctx): Alert?
 end
 
 -- How long after the helper published it the card is still what the Live
--- Activity panel shows, unless answered: long enough for the helper's pass
--- to open it, short enough that Now Playing comes back soon after a click
--- elsewhere closed the card unanswered.
+-- Activity panel shows, unless answered or closed (panelAlert): long enough
+-- for the helper's passes to open it, while an open card left alone stays.
 links.ALERT_FRESH = 180
 
 -- Whether the Live Activity panel shows the card at `now` (Unix seconds):
@@ -254,6 +253,9 @@ export type Opener = {
     since: number, -- when `at` was opened
     drawsThen: number, -- `draws` then
     checked: boolean, -- whether that opening was checked (cardToggle)
+    toggled: number, -- when cardToggle last toggled the panel
+    shown: any, -- the alert the panel last showed the card of
+    dismissed: any, -- the alert whose card was closed unanswered (panelAlert)
 }
 
 -- A panel that drew this recently (seconds) is open.
@@ -264,7 +266,8 @@ links.CARD_CHECK = 5
 -- An Opener; `opened` is the alert opened last, as the store remembers it
 -- across reloads, which is not opened again.
 function links.opener(opened: any): Opener
-    return { at = opened, panelAt = -math.huge, draws = 0, since = 0, drawsThen = 0, checked = true }
+    return { at = opened, panelAt = -math.huge, draws = 0, since = 0, drawsThen = 0, checked = true,
+        toggled = -math.huge, shown = nil, dismissed = nil }
 end
 
 -- The panel drew at `now`.
@@ -279,21 +282,47 @@ end
 -- more if the panel has not drawn since: then it was closed after all, or
 -- the toggle closed it.
 function links.cardToggle(o: Opener, a: Alert?, now: number, answered: any): boolean
-    if not a or not links.alertFresh(a, now, answered) then
+    if not a or not links.alertFresh(a, now, answered) or o.dismissed == a.at then
         return false
     end
+    local toggle = false
     if o.at ~= a.at then
         o.at = a.at
         o.since = now
         o.drawsThen = o.draws
         o.checked = false
-        return now - o.panelAt > links.PANEL_OPEN
-    end
-    if not o.checked and now - o.since >= links.CARD_CHECK then
+        toggle = now - o.panelAt > links.PANEL_OPEN
+    elseif not o.checked and now - o.since >= links.CARD_CHECK then
         o.checked = true
-        return o.draws == o.drawsThen
+        toggle = o.draws == o.drawsThen
     end
-    return false
+    if toggle then
+        o.toggled = now
+    end
+    return toggle
+end
+
+-- How long after cardToggle toggled the panel an opening counts as its own,
+-- not the user's (panelAlert).
+links.TOGGLE_OWN = 3
+
+-- The alert the panel shows the card of as it draws at `now` (`a`: the one
+-- published, nil: none), or nil for Now Playing; records the draw. A card
+-- closed unanswered, by a click elsewhere, counts as dismissed once the
+-- user opens the panel again (it had not drawn for PANEL_OPEN seconds, and
+-- cardToggle did not just open it): that click asks for Now Playing.
+function links.panelAlert(o: Opener, a: Alert?, now: number, answered: any): Alert?
+    local reopened = now - o.panelAt > links.PANEL_OPEN and now - o.toggled > links.TOGGLE_OWN
+    links.panelDrawn(o, now)
+    if not a or not links.alertFresh(a, now, answered) or o.dismissed == a.at then
+        return nil
+    end
+    if reopened and o.shown == a.at then
+        o.dismissed = a.at
+        return nil
+    end
+    o.shown = a.at
+    return a
 end
 
 return table.freeze(links)

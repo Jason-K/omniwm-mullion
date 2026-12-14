@@ -130,6 +130,37 @@ links.panelDrawn(o, NOW + 1)
 local b = read({ at = NOW + 2, title = "Next", start = NOW + 2 * MINUTE, finish = NOW + 30 * MINUTE }) :: any
 check("second card: panel open, no toggle", links.cardToggle(o, b, NOW + 2, nil), false)
 
+-- What the panel shows (links.panelAlert). Opened for the card: the card,
+-- while it stays open.
+o = links.opener(nil)
+check("toggled open", links.cardToggle(o, a, NOW, nil), true)
+check("card shows", links.panelAlert(o, a, NOW, nil), a)
+check("card stays", links.panelAlert(o, a, NOW + 5, nil), a)
+check("card stays a while", links.panelAlert(o, a, NOW + 10, nil), a)
+-- Closed by a click elsewhere, then opened from the capsule: Now Playing,
+-- and the card does not come back, nor does the helper's check open it.
+check("reopened: now playing", links.panelAlert(o, a, NOW + 30, nil), nil)
+check("reopened: still now playing", links.panelAlert(o, a, NOW + 35, nil), nil)
+check("dismissed: no toggle", links.cardToggle(o, a, NOW + 40, nil), false)
+-- Opened by cardToggle a moment ago (its check), after the card drew in a
+-- panel the first toggle closed: that is not the user, so the card shows.
+o = links.opener(nil)
+links.panelDrawn(o, NOW - 2)
+check("looked open", links.cardToggle(o, a, NOW, nil), false)
+check("card drew", links.panelAlert(o, a, NOW, nil), a)
+check("check toggles", links.cardToggle(o, a, NOW + 10, nil), false)
+o.drawsThen = o.draws
+o.checked = false
+check("check toggles again", links.cardToggle(o, a, NOW + 10, nil), true)
+check("own opening: card", links.panelAlert(o, a, NOW + 11, nil), a)
+-- Now Playing open as the alert comes: the card replaces it in place.
+o = links.opener(nil)
+check("now playing", links.panelAlert(o, nil, NOW - 3, nil), nil)
+check("open: no toggle for it", links.cardToggle(o, a, NOW, nil), false)
+check("open: card in place", links.panelAlert(o, a, NOW, nil), a)
+-- A new alert after one dismissed still shows.
+check("next alert shows", links.panelAlert(o, b, NOW + 2, nil), b)
+
 if failures > 0 then
     error(string.format("%d meeting alert test(s) failed", failures))
 end
