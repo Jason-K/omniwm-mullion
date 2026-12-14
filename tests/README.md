@@ -1,0 +1,45 @@
+# Tests
+
+`mise exec -- make check test` runs everything; CI runs the same.
+
+- `*.test.luau`: Luau tests, one file per lib or widget. Pure libs are
+  required directly; widgets and libs that need OmniShell (`ui`, `omniwm`,
+  `look`, `json`) load through the fake host, `host.luau`.
+- `*.test.zsh`: the helper's `provider.zsh` and the tools, with a recording
+  `omniwmctl` stub.
+- `helper/Tests/`: the Swift helper (`swift test`).
+
+## The fake host
+
+```luau
+local host = require("./host")
+local live = host.widget("live")              -- render, popout, trigger
+local meetings = host.lib("mullion/meetings")
+local ctx = host.ctx({ vars = { ["mullion.alert"] = host.encode({ ... }) } })
+host.find(live.render(ctx), "meeting")        -- the node keyed "meeting"
+host.calls                                    -- { {"run", "media pause"}, {"open", url} }
+host.store, host.now, host.reset()
+```
+
+The luau CLI cannot read files, so `make test` first bundles the style into
+`.sources.luau` (`sources.zsh`, git-ignored). Run one file by hand with
+`zsh tests/sources.zsh && luau tests/<name>.test.luau`.
+
+Grow the fake only as far as a test needs: a widget that reads a new
+`look` value or OmniWM module may need a line in `host.luau`.
+
+## Rules
+
+- **A bug fix comes with a test that fails without the fix.** Check that it
+  does: undo the fix, run the test, see it fail.
+- **Test behaviour through the hooks** a user reaches: render a widget and
+  find its node by key, call its `onClick`, fire its `trigger`, and assert
+  on `host.calls` and `host.store`. Not on private helpers or styling.
+- **Time comes from `host.now`** (the fake `os.time`), never the real clock.
+- **A new widget is smoke-tested for free** (`widgets-smoke.test.luau`);
+  add a widget test when it has logic: what shows when, what a click does.
+- **What tests cannot see** (look, motion, hover, the real panel opening)
+  needs a check on screen: `tools/scenario.sh` puts the style in a state to
+  check, and the README lists what to look at after a change to the card.
+- Keep it plain: assertions on keys and calls, no snapshot files, no new
+  test framework.

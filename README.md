@@ -51,7 +51,7 @@ make install    # check and test, back up the installed copy, then update ~/.con
 make uninstall  # switch to the default style if this one is in use, then move it to ~/.config/omniwm/shell/.backups/make-mullion-<date>, and the recipes to ~/.config/omniwm/flex/.backups
 ```
 
-The Luau tests load whole widgets with a fake OmniShell (`tests/host.luau`): `make test` first bundles the style's sources into `tests/.sources.luau` (git-ignored), since the luau CLI cannot read files.
+How the tests work, the fake OmniShell they load widgets with, and the rules for new tests: [tests/README.md](tests/README.md).
 
 To check the meeting card on screen without a real meeting, `tools/scenario.sh alert` publishes one starting in 2 minutes and opens the card; `tools/scenario.sh clear` takes it away. After a change to the card or the Live widget, check by hand:
 
