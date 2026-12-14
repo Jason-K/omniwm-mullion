@@ -51,6 +51,14 @@ make install    # check and test, back up the installed copy, then update ~/.con
 make uninstall  # switch to the default style if this one is in use, then move it to ~/.config/omniwm/shell/.backups/make-mullion-<date>, and the recipes to ~/.config/omniwm/flex/.backups
 ```
 
+The Luau tests load whole widgets with a fake OmniShell (`tests/host.luau`): `make test` first bundles the style's sources into `tests/.sources.luau` (git-ignored), since the luau CLI cannot read files.
+
+To check the meeting card on screen without a real meeting, `tools/scenario.sh alert` publishes one starting in 2 minutes and opens the card; `tools/scenario.sh clear` takes it away. After a change to the card or the Live widget, check by hand:
+
+- the card opens with music playing and with nothing playing
+- Join pauses the music and opens the call; Dismiss only closes
+- a click outside closes the card, and the panel then shows Now Playing
+
 CI runs the same checks against OmniWM's own sources at the commit listed under `matrix.omniwm` in `.github/workflows/check.yml`: the OmniWM release or canary Mullion was last tested with, so move it when you install a newer one. Mullion needs 0.9.5 or later (`minOmniWM` in `styles/mullion/style.luau`): it uses shell API added after 0.9.0, and Community installs packages with programs only from 0.9.5.
 
 OmniWM runs the helper's `provider.zsh` only while it approves the script's exact contents (by its SHA-256, under `shellPermissions` in `~/.config/omniwm/settings.luau`). When an install changes the script, the helper stops until you approve it again in **Settings**, and `make install` says so. To carry your approval forward instead, run:

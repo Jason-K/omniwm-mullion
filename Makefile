@@ -89,7 +89,8 @@ test: test-scripts test-swift
 test-scripts:
 	@failed=0; \
 	for t in tests/*.test.zsh; do zsh $$t || failed=1; done; \
-	if luau -h >/dev/null 2>&1; then for t in tests/*.test.luau; do luau $$t || failed=1; done; \
+	if luau -h >/dev/null 2>&1; then zsh tests/sources.zsh || failed=1; \
+	for t in tests/*.test.luau; do luau $$t || failed=1; done; \
 	else echo "test: Luau tests skipped (luau not installed)"; fi; \
 	exit $$failed
 

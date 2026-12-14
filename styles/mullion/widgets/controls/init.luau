@@ -342,7 +342,8 @@ end
 
 -- Commands for keyboard shortcuts and scripts, run with
 -- "omniwmctl shell trigger controls <name>":
---   join      opens the call link of the meeting the card and the live
+--   join      joins (meetings.joinCall: pauses what plays, then opens)
+--             the call of the meeting the card and the live
 --             tile show, else of one still on (meetings.current; the rule
 --             is under "The current meeting" in lib/mullion/agenda.luau)
 --   mic-mute  mutes or unmutes the default input, as the mic tile does
@@ -356,7 +357,7 @@ function trigger(ctx: Context, event: any)
         end
         local meeting: any = meetings.current(ctx)
         if meeting then
-            omniwm.open(meeting.url)
+            meetings.joinCall(ctx, meeting.url)
         else
             omniwm.log("mullion: no meeting with a call link to join")
         end

@@ -1,0 +1,390 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+-- Copyright (C) 2026 olujicz
+--
+-- A fake OmniShell host, so tests can load a whole widget (render, popout,
+-- trigger) instead of only the pure libs. Every module the widget requires
+-- from styles/mullion is loaded for real, all in one environment that holds
+-- the fakes: `ui` and `look` return plain tables with their props, `omniwm`
+-- records what it is asked to do, `json.decode` reads values made with
+-- host.encode, and os.time() returns host.now. Modules from OmniWM's own
+-- default style (lib/media, lib/look's dependencies) are stubbed.
+--
+--   local host = require("./host")
+--   local live = host.widget("live")
+--   local ctx = host.ctx({ vars = { ["mullion.alert"] = host.encode({...}) } })
+--   local tree = live.render(ctx)
+--   host.find(tree, "meeting")      -- the node keyed "meeting", or nil
+--   host.calls                      -- { {"run", "media pause"}, {"open", url} }
+
+local host = {}
+
+local STYLE = "styles/mullion/"
+
+host.now = 1796652000
+host.calls = {} :: { { any } }
+host.store = {} :: { [string]: any }
+
+-- Decoded values by their token; vars.read caches by text, so each token
+-- is new.
+local decoded: { [string]: any } = {}
+local tokens = 0
+function host.encode(value: any): string
+    tokens += 1
+    local token = "json#" .. tokens
+    decoded[token] = value
+    return token
+end
+
+local function record(...)
+    table.insert(host.calls, { ... })
+end
+
+-- Clears what the last test recorded and stored.
+function host.reset()
+    table.clear(host.calls)
+    table.clear(host.store)
+end
+
+-- A callable that returns its props table tagged with `kind`.
+local function node(kind: string)
+    return function(props: any, ...)
+        local n = if type(props) == "table" then props else { value = props }
+        n.kind = kind
+        return n
+    end
+end
+
+local ui = setmetatable({ popout = "ui.popout" }, {
+    __index = function(_, name)
+        return node("ui." .. name)
+    end,
+})
+
+-- look: OmniWM's default skin is not here, so the fields widgets read as
+-- values get fixed ones, the queries plain answers, and every other call
+-- gives back a node.
+-- A look call: its arguments other than ctx, under `kind`.
+local function lookNode(kind: string)
+    return function(...)
+        local n: { [any]: any } = { kind = kind }
+        for _, arg in { ... } do
+            if not (type(arg) == "table" and type(arg.select) == "function") then
+                table.insert(n, arg)
+            end
+        end
+        return n
+    end
+end
+
+local look = setmetatable({
+    controlGlyph = 16,
+    captionlessGlyph = 16,
+    CAPTION_SIZE = 10,
+    controlTint = "foreground",
+    controlHover = "foreground/0.1",
+    gentle = { spring = "gentle" },
+    spring = { spring = "default" },
+    hover = "foreground/0.1",
+    volumeGlyph = 1,
+    panelWidth = function()
+        return 320
+    end,
+    systemStatsWidth = function()
+        return 320
+    end,
+    scale = function()
+        return 1
+    end,
+    pillWidth = function()
+        return 32
+    end,
+    barTextSize = function()
+        return 13
+    end,
+    isVertical = function(ctx)
+        return ctx.select("bar", "style", "vertical") ~= false
+    end,
+    statusFill = function(color)
+        return color .. "/0.2"
+    end,
+    modeChip = function()
+        return nil
+    end,
+    presence = function(props)
+        return props
+    end,
+    pressable = function(props)
+        return props
+    end,
+    pill = function(items)
+        -- pills.pill keys the capsule from items.capsuleKey (lib/mullion/pills).
+        items.key = items.capsuleKey
+        items.capsuleKey = nil
+        items.kind = "look.pill"
+        return items
+    end,
+}, {
+    __index = function(_, name)
+        return lookNode("look." .. name)
+    end,
+})
+
+-- OmniWM's default-style modules: lib/media reads ctx.data.mediaState;
+-- lib/notification-presentation is a function that builds the notification
+-- look, whose scale is 1.
+local presentation = setmetatable({
+    scale = function()
+        return 1
+    end,
+}, {
+    __index = function(_, name)
+        return lookNode("presentation." .. name)
+    end,
+})
+local stubs: { [string]: any } = {
+    ["notification-presentation"] = function()
+        return presentation
+    end,
+    media = {
+        state = function(ctx)
+            return ctx.data.mediaState
+        end,
+        model = function(ctx)
+            return ctx.data.mediaState or {}
+        end,
+    },
+}
+local function stub(name: string)
+    if stubs[name] then
+        return stubs[name]
+    end
+    -- Any other: its functions return nothing; called itself (a module
+    -- that returns a function), it gives back another stub.
+    local any
+    any = setmetatable({}, {
+        __index = function()
+            return function() end
+        end,
+        __call = function()
+            return any
+        end,
+    })
+    return any
+end
+
+local omniwm = {
+    run = function(command)
+        record("run", command)
+    end,
+    open = function(url)
+        record("open", url)
+    end,
+    log = function(text)
+        record("log", text)
+    end,
+    after = function() end,
+    lock = function()
+        return true
+    end,
+    store = {
+        get = function(key)
+            return host.store[key]
+        end,
+        set = function(key, value)
+            host.store[key] = value
+        end,
+    },
+}
+
+local env = setmetatable({
+    ui = ui,
+    omniwm = omniwm,
+    json = {
+        decode = function(text)
+            local value = decoded[text]
+            if value == nil then
+                error("malformed JSON: " .. tostring(text))
+            end
+            return value
+        end,
+    },
+    os = setmetatable({
+        time = function()
+            return host.now
+        end,
+    }, { __index = os }),
+}, { __index = _G })
+
+local loaded: { [string]: any } = {}
+
+-- The style's sources by path without ".luau" (tests/sources.zsh writes
+-- them: the luau CLI cannot read files).
+local ok, sources = pcall(require, "./.sources")
+if not ok then
+    error("tests/.sources.luau is missing: run zsh tests/sources.zsh (make test does)")
+end
+
+local function read(path: string): string?
+    return sources[(string.gsub(path, "%.luau$", ""))]
+end
+
+-- "a/b/../c" → "a/c".
+local function normalize(path: string): string
+    local parts = {}
+    for part in string.gmatch(path, "[^/]+") do
+        if part == ".." then
+            table.remove(parts)
+        elseif part ~= "." then
+            table.insert(parts, part)
+        end
+    end
+    return table.concat(parts, "/")
+end
+
+local load: (string) -> any
+
+-- The require each module sees: paths relative to its own folder.
+local function requirer(folder: string)
+    return function(path: string)
+        local target = normalize(folder .. "/" .. path)
+        if target == normalize(STYLE .. "lib/look") then
+            if not loaded.lookBound then
+                -- lib/look.luau hands itself to pills (pills.bind).
+                loaded.lookBound = true
+                load(STYLE .. "lib/mullion/pills").bind(look)
+            end
+            return look
+        end
+        return load(target)
+    end
+end
+
+function load(target: string): any
+    if loaded[target] ~= nil then
+        return loaded[target]
+    end
+    -- An init.luau stands for its folder: its requires are relative to the
+    -- folder's parent, as for any other module in that parent.
+    local source = read(target .. ".luau") or read(target .. "/init.luau")
+    if not source then
+        local value = stub(string.match(target, "([^/]+)$") or target)
+        loaded[target] = value
+        return value
+    end
+    local folder = string.match(target, "^(.*)/[^/]*$") or "."
+    local moduleEnv = setmetatable({ require = requirer(folder) }, { __index = env, __newindex = env })
+    local chunk = assert(loadstring(source, "@" .. target))
+    setfenv(chunk, moduleEnv)
+    local value = chunk()
+    loaded[target] = if value == nil then true else value
+    return value
+end
+
+-- A widget's hooks (render, popout, trigger), loaded once with its own
+-- globals so two widgets don't share them.
+function host.widget(name: string): { [string]: any }
+    local folder = STYLE .. "widgets/" .. name
+    local source = assert(read(folder .. "/init.luau"), "no widget " .. name)
+    -- init.luau: requires are relative to widgets/, as in OmniShell.
+    local globals = setmetatable({ require = requirer(STYLE .. "widgets") }, { __index = env })
+    local chunk = assert(loadstring(source, "@" .. folder .. "/init.luau"))
+    setfenv(chunk, globals)
+    chunk()
+    return globals
+end
+
+-- A lib of the style by its path under lib/ ("mullion/meetings"), loaded
+-- with the fake host.
+function host.lib(path: string): any
+    return load(STYLE .. "lib/" .. path)
+end
+
+-- The names of every widget, sorted.
+function host.widgets(): { string }
+    local list = {}
+    for path in sources do
+        local name = string.match(path, "^" .. STYLE .. "widgets/([^/]+)/init$")
+        if name then
+            table.insert(list, name)
+        end
+    end
+    table.sort(list)
+    return list
+end
+
+-- A Context over `data` (ctx.data). select walks the path; format gives
+-- plain strings; state is the widget's own table.
+function host.ctx(data: { [string]: any }?): any
+    local d = data or {}
+    -- What OmniWM always provides, even before any provider reports.
+    if d.clock == nil then
+        d.clock = "09:41"
+    end
+    if d.bar == nil then
+        d.bar = { style = {} }
+    end
+    local ctx = {
+        data = d,
+        state = {},
+        instance = "test",
+        select = function(...)
+            local value: any = d
+            for _, key in { ... } do
+                if type(value) ~= "table" then
+                    return nil
+                end
+                value = value[key]
+            end
+            return value
+        end,
+        format = setmetatable({
+            date = function(t)
+                return os.date("!%H:%M", t)
+            end,
+        }, {
+            __index = function()
+                return function(v)
+                    return tostring(v)
+                end
+            end,
+        }),
+    }
+    return ctx
+end
+
+-- The first node keyed `key` in `tree`, depth first.
+function host.find(tree: any, key: string): any
+    if type(tree) ~= "table" then
+        return nil
+    end
+    if tree.key == key then
+        return tree
+    end
+    for k, child in tree do
+        if k ~= "kind" then
+            local found = host.find(child, key)
+            if found then
+                return found
+            end
+        end
+    end
+    return nil
+end
+
+-- A minimal test reporter, as the other test files use.
+host.failures = 0
+function host.check(name: string, got: any, want: any)
+    if got ~= want then
+        host.failures += 1
+        print(string.format("FAIL %s: got %s, want %s", name, tostring(got), tostring(want)))
+    end
+end
+
+function host.done(file: string)
+    if host.failures > 0 then
+        error(string.format("%s: %d test(s) failed", file, host.failures))
+    end
+    print(file .. ": ok")
+end
+
+return host
