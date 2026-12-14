@@ -32,6 +32,10 @@ Approve **Mullion helper** again after updating: its provider changed.
 
 - `make install` refuses to overwrite a copy installed from OmniWM's
   gallery.
+- `make install` also installs the AirPods recipe where Community would
+  (`~/.config/omniwm/flex`), and `make uninstall` removes it. An unchanged
+  recipe is left alone; a changed one waits for **Review…** on
+  `mullion-airpods` in Community.
 - Helper releases no longer become the repository's "Latest" release.
 - `workspace-hooks.luau` is split into six modules, with tests.
 

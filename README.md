@@ -34,7 +34,7 @@ Setup for each: [docs/optional-dependencies.md](docs/optional-dependencies.md).
 
 ## Develop
 
-The style lives in `styles/mullion/`; only that folder is installed. The optional helper programs, `mullion-helper` and `mullion-helper-idevices`, live in `helper/` (Swift; see [helper/README.md](helper/README.md)) and are installed together with Homebrew.
+The style lives in `styles/mullion/`; `make install` installs that folder, and the OmniFlex recipes in `flex/` where Community would. The optional helper programs, `mullion-helper` and `mullion-helper-idevices`, live in `helper/` (Swift; see [helper/README.md](helper/README.md)) and are installed together with Homebrew.
 
 `flex/mullion-airpods/` is an OmniFlex recipe, listed in Community on its own: it puts AirPods noise control in the sound panel (see [docs/noise-control.md](docs/noise-control.md)). Raise its `version` in `package.luau` to publish a change.
 
@@ -47,8 +47,8 @@ mise exec -- make check test
 ```sh
 make check      # type-check the style, OmniWM's widgets against the libs it replaces, and the Luau tests; the Flex recipe, Swift helper build, lint
 make test       # unit tests: all of tests/ (zsh and Luau, needs luau) plus swift test for the helper
-make install    # check and test, back up the installed copy, then update ~/.config/omniwm/shell/mullion in place
-make uninstall  # switch to the default style if this one is in use, then move it to ~/.config/omniwm/shell/.backups/make-mullion-<date>
+make install    # check and test, back up the installed copy, then update ~/.config/omniwm/shell/mullion in place, and flex/ recipes in ~/.config/omniwm/flex
+make uninstall  # switch to the default style if this one is in use, then move it to ~/.config/omniwm/shell/.backups/make-mullion-<date>, and the recipes to ~/.config/omniwm/flex/.backups
 ```
 
 CI runs the same checks against OmniWM's own sources at the commit listed under `matrix.omniwm` in `.github/workflows/check.yml`: the OmniWM release or canary Mullion was last tested with, so move it when you install a newer one. Mullion needs 0.9.5 or later (`minOmniWM` in `styles/mullion/style.luau`): it uses shell API added after 0.9.0, and Community installs packages with programs only from 0.9.5.
@@ -70,6 +70,8 @@ mise exec -- make install APPROVE=unattended
 It approves without asking and prints the diff for the log. It refuses when no install backup holds the approved copy, so it never approves a script it cannot show the change for; pruning keeps that backup for this reason.
 
 Both only carry forward an approval you already gave from this install folder: the first approval, a denied helper, and a style installed from OmniWM's gallery are left to OmniWM. Only use `APPROVE=unattended` on a checkout you trust, since whatever `provider.zsh` it installs then runs with OmniWM's permissions.
+
+`make install` puts each recipe in `flex/` into `~/.config/omniwm/flex/<name>/<version>/`, with an install receipt, and lists it in `flex/recipes.json`, on unless you turned it off. OmniWM runs it only once this Mac has reviewed that exact version: after a change, `make install` says so, and you choose **Review…** in **Community** on the entry named after the folder (`mullion-airpods`, your copy), not on the catalog's **Mullion AirPods**, whose **Replace…** would swap your copy for Community's. When nothing changed it writes nothing. It never touches a recipe installed from Community.
 
 `make install` does not select the style. Choose it in **Settings > Styles & Widgets**, or run `omniwmctl shell profile mullion`.
 

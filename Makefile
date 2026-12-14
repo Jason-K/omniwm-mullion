@@ -1,6 +1,7 @@
 STYLE   := mullion
 SRC     := styles/$(STYLE)
-SHELLD  := $(HOME)/.config/omniwm/shell
+OMNIWMD := $(HOME)/.config/omniwm
+SHELLD  := $(OMNIWMD)/shell
 DEST    := $(SHELLD)/$(STYLE)
 BACKUPS := $(SHELLD)/.backups
 # Development backups get their own prefix: OmniWM's gallery names its
@@ -128,6 +129,7 @@ install: check test
 		ls -1d "$(BACKUPS)/$(PREFIX)"* 2>/dev/null | sort -r | tail -n +$$(($(KEEP) + 1)) \
 			| while read -r old; do [ "$$old" = "$$keep" ] || rm -rf "$$old"; done; \
 		sh tools/heal.sh $(STYLE) || { healed=$$?; [ "$$status" -ne 0 ] || status=$$healed; }; \
+		sh tools/install-flex.sh install flex "$(OMNIWMD)" || { flexed=$$?; [ "$$status" -ne 0 ] || status=$$flexed; }; \
 		exit $$status
 
 # Switches OmniWM to its default style first when this one is in use, as
@@ -139,3 +141,4 @@ uninstall:
 			| jq -e --arg p "$(STYLE)" '.result.payload.profile == $$p' >/dev/null 2>&1; then \
 		ctl shell profile default >/dev/null && echo "Switched OmniWM to the default style"; fi
 	@if [ -e "$(DEST)" ]; then mkdir -p "$(BACKUPS)" && mv "$(DEST)" "$(BACKUPS)/$(PREFIX)$(STAMP)" && echo "Moved to $(BACKUPS)/$(PREFIX)$(STAMP)"; fi
+	@sh tools/install-flex.sh uninstall flex "$(OMNIWMD)"
