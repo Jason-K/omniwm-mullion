@@ -2,7 +2,7 @@
 
 Design backlog for Mullion's vertical bar and popovers (recorded 2026-12-11), drawing on **iPhone Duo**, **watchOS**, **iOS/iPadOS 27**, **visionOS**, and **macOS 27 Golden Gate** Human Interface Guidelines.
 
-Some ideas below were reversed by the [December 2026 design review](design-review-2026-12.md): the brightness widget is gone, Control Center has no tabs, and rings lose their numerals. Check an item against that page before building on it.
+Some ideas below were reversed by the December 2026 design review: the brightness widget is gone, Control Center has no tabs, and rings lose their numerals. Check an item against the [changelog](../CHANGELOG.md) before building on it.
 
 ## Baseline (already in Mullion)
 
