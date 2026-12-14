@@ -4,6 +4,15 @@
 
 Approve **Mullion helper** again after updating: its provider changed.
 
+### Added
+
+- The System Stats panel shows a bar per CPU core, the user and system
+  split with the load average, the memory breakdown (app, wired,
+  compressed, swap), disk read and write speeds, fan speeds and the Mac's
+  power draw. OmniWM reads them only while the panel is open.
+- Options describe the bar with auto-hide: showing it with Hyper, the
+  reveal delays, Mouse Warp, and what stays hidden with it.
+
 ### Fixed
 
 - The clock no longer redraws every second, and neither does the AirPods

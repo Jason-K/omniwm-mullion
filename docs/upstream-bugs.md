@@ -19,6 +19,15 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
 - **Workaround:** open the panel as the clicking widget's own popout (`popout = true` with an `onClick` that names the panel in `ctx.state`).
 - **Effect on Mullion:** the controls pill shows the batteries, volume and media panels as its own popout. System Stats still opens from its hidden slot above the pill, since its panel is OmniWM's own widget.
 
+## A panel toggled while the bar is auto-hidden opens at the top right
+
+- **Seen with:** OmniWM 0.9.5 and canary 20261214-0416 (6809f789b), a bar on the left with `autoHide = true`, and `omniwmctl shell toggle clock` while the bar is hidden.
+- **What happens:** the clock's panel opens in the top-right corner of the screen, away from the bar. Shown by the pointer first, the bar opens the same panel next to the clock, as it should.
+- **Expected:** the panel opens next to the widget, where the bar shows. Either the bar shows for as long as the panel is open (it already stays up while a panel opened from it is open), or the panel opens at the bar's edge.
+- **Likely cause:** `ShellWidgetHost.togglePopout(of:on:anchor:drawer:)` takes the widget's `surface.screenAnchor`, which is nil while the bar's window is hidden (`window.isVisible` is false). It then falls back to `edgeAnchor(on:)`, the top-right corner of the visible frame, whatever the bar's position.
+- **Workaround:** none in a style. Show the bar first (pointer at the edge, or the reveal modifier), then press the shortcut.
+- **Effect on Mullion:** with auto-hide on, panel shortcuts (`shell toggle <widget>`) open their panels at the top right.
+
 ## A shown tooltip keeps its old text after the widget renders again
 
 - **Seen with:** OmniWM 0.9.0 (build e264a7037), a bar element whose `help` reports a live value, such as Mullion's volume.

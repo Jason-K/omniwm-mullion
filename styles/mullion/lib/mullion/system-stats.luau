@@ -2,15 +2,18 @@
 -- Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 -- Copyright (C) 2026 olujicz
 --
--- Modified by olujicz: 2026-12-08 to 2026-12-12. Based on the sections of
+-- Modified by olujicz: 2026-12-08 to 2026-12-14. Based on the sections of
 -- OmniWM's Default system stats widget (widgets/system-stats), changed to:
 -- Mullion's unified macOS 27 System Stats popover, through OmniWM's
 -- look.systemStatsSection hook: single smoky Liquid Glass sheet with hairline
 -- dividers (added in look.systemStatsPanel), 28×28 circular host badge, full-
 -- width meters, network sparkline with colour key and stable tabular rates,
--- and accurate "Not charging" battery status.
+-- accurate "Not charging" battery status, and OmniWM 0.9.5's detail feeds
+-- (stats-detail.luau): a bar per CPU core, the CPU time split, the memory
+-- breakdown, disk speeds, fans and power.
 
 local glass = require("./glass")
+local detail = require("./stats-detail")
 
 local stats = {}
 
@@ -20,14 +23,13 @@ local GRAPH = 42
 local BAR_H = 6
 local DOWN_COLOR, UP_COLOR = "accent", "secondaryForeground"
 
+-- The per-core strip under the CPU meter, as in Activity Monitor's CPU
+-- History: one bar per core, filled from the bottom.
+local CORES_H = 16
+local CORES_GAP = 2
+
 local function speed(ctx, rate: number?): string
-    local bytes: number = rate or 0
-    if bytes <= 0 then
-        return "0 KB/s"
-    elseif bytes < 1000 then
-        return "< 1 KB/s"
-    end
-    return ctx.format.bytes(bytes, "file") .. "/s"
+    return detail.rate(ctx.format, rate)
 end
 
 local function hostSymbol(host, hasBattery: boolean?): string
@@ -69,6 +71,20 @@ local function header(look, ctx, m, width: number)
         look.text{ text = m.host.uptime, size = 11, color = "secondaryForeground", maxWidth = 68 } }
 end
 
+local function cores(ctx, values: { number }, width: number)
+    local count = #values
+    local bar = math.max((width - CORES_GAP * (count - 1)) / count, 1)
+    local track = glass.emptyTrack(ctx)
+    local row = { w = width, h = CORES_H, gap = CORES_GAP, decorative = true }
+    for index, value in values do
+        local fill = math.max(value * CORES_H, 1)
+        row[index] = ui.stack{ w = bar, h = CORES_H, radius = math.min(bar / 2, 2), fill = track,
+            ui.box{ align = "bottom", w = bar, h = fill, radius = math.min(bar / 2, 2),
+                fill = if value >= 0.9 then "warning" else "accent" } }
+    end
+    return ui.row(row)
+end
+
 local function meter(look, ctx, metric, width: number)
     local title = { w = width, gap = 8,
         look.glyph{ name = metric.symbol, w = 15, h = 15, color = "secondaryForeground" },
@@ -81,17 +97,18 @@ local function meter(look, ctx, metric, width: number)
     local barColor = if metric.hot or metric.pressure == "critical" then "error"
         elseif metric.warn or metric.pressure == "warning" then "warning"
         else "accent"
-    return ui.column{ w = width, gap = 5, center = false,
+    local rows = { w = width, gap = 5, center = false,
         ui.row(title),
         ui.progress{ value = metric.value or 0, w = width, h = BAR_H, radius = BAR_H / 2, fill = glass.emptyTrack(ctx),
-            color = barColor },
-        look.text{ text = metric.detail, size = 11, color = "secondaryForeground", maxWidth = width, lines = 2 } }
-end
-
-local function metrics(look, ctx, m, width: number)
-    local rows = { w = width, gap = 10, center = false }
-    for _, metric in m.metrics do
-        rows[#rows + 1] = meter(look, ctx, metric, width)
+            color = barColor } }
+    if metric.cores then
+        rows[#rows + 1] = cores(ctx, metric.cores, width)
+    end
+    rows[#rows + 1] = look.text{ text = metric.detail, size = 11, color = "secondaryForeground", maxWidth = width,
+        lines = 2 }
+    if metric.more then
+        rows[#rows + 1] = look.text{ text = metric.more, size = 11, color = "secondaryForeground", maxWidth = width,
+            lines = 2 }
     end
     return ui.column(rows)
 end
@@ -101,6 +118,44 @@ local function line(look, symbol: string, label: string, value: string, width: n
         look.glyph{ name = symbol, w = 15, h = 15, color = color or "secondaryForeground" },
         look.text{ text = label, size = 13, grow = 1 },
         look.text{ text = value, size = 12, weight = "medium", style = "mono" } }
+end
+
+-- The widget's metrics with the detail feeds' lines added. Reading the feeds
+-- here, in the popout, is what makes OmniWM sample them: only while the
+-- panel is open.
+local function detailed(ctx, m)
+    local data = ctx.data
+    local list = table.create(#m.metrics)
+    for index, metric in m.metrics do
+        local copy = table.clone(metric)
+        if metric == m.cpu then
+            copy.detail = detail.cpu(data.cpuDetail) or metric.detail
+            copy.cores = detail.cores(data.cpuDetail)
+        elseif metric == m.memory then
+            copy.more = detail.memory(data.memoryDetail, ctx.format)
+        elseif metric == m.disk then
+            copy.more = detail.disk(data.diskActivity, ctx.format)
+        end
+        list[index] = copy
+    end
+    return list
+end
+
+local function metrics(look, ctx, m, width: number)
+    local rows = { w = width, gap = 10, center = false }
+    for _, metric in detailed(ctx, m) do
+        rows[#rows + 1] = meter(look, ctx, metric, width)
+    end
+    local sensors = ctx.data.sensors
+    local fans = detail.fans(sensors, ctx.format)
+    if fans then
+        rows[#rows + 1] = line(look, "fan", "Fans", fans, width)
+    end
+    local power = detail.power(sensors, ctx.format)
+    if power then
+        rows[#rows + 1] = line(look, "bolt", "Power", power, width)
+    end
+    return ui.column(rows)
 end
 
 -- The top of the network graph's scale, as the widget's sparklines take it:

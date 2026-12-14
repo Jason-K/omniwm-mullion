@@ -72,3 +72,22 @@ profiles = { mullion = { workspaceBar = { position = "right" } } },
 ```
 
 For another width on one display, see [Bar size per display](bar-size.md).
+
+## Auto-hide
+
+The bar can hide at the screen edge and show when the pointer touches it. Turn it on in your profile in `~/.config/omniwm/shell/shell.luau`. Holding Hyper then shows the bar too, with its shortcut hints:
+
+```lua
+profiles = { mullion = { workspaceBar = {
+    autoHide = true,
+    -- Hold Hyper to show the bar; leave out for the edge only.
+    revealModifier = "controlOptionCommandShift",
+} } },
+```
+
+A hidden bar reserves no space, so windows take the full width, and a shown bar covers their edge. OmniWM's **Auto-Hide Reveal Delay** and **Auto-Hide Hide Delay** settings keep the bar from flashing when the pointer only passes the edge; 150 ms and 400 ms suit the left edge. With **Mouse Warp** taking the same edge to another display, pause at the edge to show the bar and keep pushing to cross. That needs an OmniWM canary from 2026-12-14 or later; 0.9.5 crosses at once.
+
+While the bar is hidden:
+
+- Panels opened by a shortcut or `omniwmctl shell toggle` show at the screen's top right instead of next to the bar ([OmniWM bugs to report](upstream-bugs.md#a-panel-toggled-while-the-bar-is-auto-hidden-opens-at-the-top-right)).
+- The Live Activity zone (microphone in use, meeting countdown, alerts) is hidden with the bar. macOS still shows its own microphone and camera dots in the menu bar.
