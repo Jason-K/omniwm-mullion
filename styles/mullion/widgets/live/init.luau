@@ -7,7 +7,8 @@
 -- Workspaces and System/Clock. Morphs in only while a live activity or alert
 -- is active: window/keyboard mode, high CPU/temperature/disk, memory pressure,
 -- upcoming meeting, Wi-Fi outage (when Wi-Fi isn't shown in the System
--- capsule), Keep Awake, Secure Input, or Now Playing.
+-- capsule), Keep Awake, Secure Input, or Now Playing. Its panel is Now
+-- Playing, or the meeting card a minute before a call.
 -- Settings (widgets/live/settings.luau): systemAlerts, meetingMinutes,
 -- wifiAlert, keepAwake, secureInput.
 
@@ -334,7 +335,14 @@ function render(ctx: Context)
     return look.pill(items, ctx)
 end
 
+-- Now Playing, or a minute before a meeting with a call the meeting card
+-- (meetings.alertCard in lib/mullion/meetings.luau), which the helper
+-- opens here with "shell toggle live".
 function popout(ctx: Context)
+    local due = meetings.dueAlert(ctx)
+    if due then
+        return meetings.alertCard(ctx, due, "shell toggle live")
+    end
     return look.mediaPanel(ctx, media.model(ctx :: any))
 end
 

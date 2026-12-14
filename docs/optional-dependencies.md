@@ -7,7 +7,7 @@ Mullion needs nothing besides OmniWM. A few extras light up only when you have t
 | AirPods | [pods-control](https://github.com/raulgg/pods-control) | Noise control on the bar while AirPods are the sound output |
 | iPhone, iPad or Apple Watch | [mullion-helper](../helper/README.md) and [libimobiledevice](https://libimobiledevice.org) | Their batteries in the Batteries panel |
 | Logitech mouse or keyboard | [OpenLogi](https://github.com/AprilNEA/OpenLogi) | Their batteries in the Batteries panel |
-| Meetings with a call link | [terminal-notifier](https://github.com/julienXX/terminal-notifier) | Click the meeting notification to join (only without Signpost) |
+| Meetings with a call link | [terminal-notifier](https://github.com/julienXX/terminal-notifier) | Click the meeting notification to join, when OmniWM can't show the meeting card |
 | Want shortcut hints while holding Hyper | [mullion-helper](../helper/README.md) | Workspace and scratchpad shortcut keys on Hyper hold |
 
 Mullion has one helper that OmniWM asks you to approve under **Settings > Network & Permissions > Programs**: **Mullion helper**. The approval covers one Mullion version, so OmniWM asks again after each Mullion update. It reads what the menu bar shows (see [Mullion helper](options.md#mullion-helper-helper)), meetings' call links from macOS Calendar, and the iPhone, iPad, Apple Watch and Logitech batteries. It also runs AirPods noise control and watches the Hyper key for shortcut hints. Without a tool, its part stays idle and nothing else changes. Install a tool later and Mullion picks it up by itself, with no restart: within five minutes for pods-control, a minute for the others.
@@ -48,7 +48,7 @@ Open OpenLogi once and grant **Accessibility** and **Input Monitoring** when mac
 brew install terminal-notifier
 ```
 
-A minute before each meeting with a call, Mullion shows [Signpost](https://github.com/olujicz/omniwm-signpost)'s alert when Signpost is installed. Without Signpost it posts a macOS notification instead. Plain notifications come from Script Editor and only tell; with terminal-notifier, clicking one opens the call. Allow notifications for Script Editor or terminal-notifier in **System Settings > Notifications** if none show.
+A minute before each meeting with a call, Mullion shows its meeting card with **Join** beside the Live Activity capsule. When OmniWM can't show the card, Mullion posts a macOS notification instead. Plain notifications come from Script Editor and only tell; with terminal-notifier, clicking one opens the call. Allow notifications for Script Editor or terminal-notifier in **System Settings > Notifications** if none show.
 
 ## Shortcut hints (mullion-helper)
 

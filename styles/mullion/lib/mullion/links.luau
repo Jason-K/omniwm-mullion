@@ -4,8 +4,8 @@
 --
 -- Video-call links: which service a link belongs to, which helper
 -- meeting's link goes with one of OmniWM's calendar events, when a helper
--- meeting is over, and which one to join now (meetings.luau hands these
--- on). Plain Luau that requires only vars.luau and agenda.luau (plain
+-- meeting is over, which one to join now, and the meeting alert
+-- (meetings.luau hands these on). Plain Luau that requires only vars.luau and agenda.luau (plain
 -- too), so tests/links.test.luau and tests/meetings.test.luau can run it
 -- without OmniWM.
 
@@ -172,6 +172,80 @@ function links.current(ctx, now: number?): any
         end
     end
     return shown or running
+end
+
+-- The meeting alert: when the meeting card (meetings.alertCard) shows and
+-- what it says. A minute before a meeting with a call, the helper
+-- (widgets/helper, meeting_alert in provider.zsh) publishes the meeting as
+-- the shell value mullion.alert, { at, title, start, finish, url }, then
+-- runs "shell toggle live": the Live Activity capsule's panel opens beside
+-- it, and shows the card instead of Now Playing while the alert is fresh.
+-- Tested by tests/meeting-alert.test.luau. (Here and not in a file of its
+-- own: every widget loads every lib file, up to OmniWM's 64.)
+
+export type Alert = {
+    at: number, -- when the helper published it: which alert this is
+    title: string,
+    start: number,
+    finish: number, -- when it is over: its end, or 15 minutes in without one (links.ends)
+    url: string?, -- a call link of a known service (links.service), else nil
+    service: string?, -- "Google Meet", "Zoom" or "Microsoft Teams"
+}
+
+-- The alert the helper published, or nil when there is none or it is not
+-- one. A link of an unknown service is dropped, as everywhere else: Join
+-- opens only the calls the calendar panel would.
+function links.alert(ctx): Alert?
+    local value = vars.read(ctx, "mullion.alert")
+    if not value or type(value.at) ~= "number" or type(value.start) ~= "number"
+        or type(value.finish) ~= "number" then
+        return nil
+    end
+    local title = if type(value.title) == "string" and value.title ~= "" then value.title else "Meeting"
+    local url = if type(value.url) == "string" then value.url else nil
+    local service = if url then links.service(url) else nil
+    return {
+        at = value.at,
+        title = title,
+        start = value.start,
+        finish = links.ends({ start = value.start, finish = value.finish }),
+        url = if service then url else nil,
+        service = service,
+    }
+end
+
+-- How long after the helper published it the card is still what the Live
+-- Activity panel shows, unless answered: long enough for the helper's pass
+-- to open it, short enough that Now Playing comes back soon after a click
+-- elsewhere closed the card unanswered.
+links.ALERT_FRESH = 180
+
+-- Whether the Live Activity panel shows the card at `now` (Unix seconds):
+-- an alert published under ALERT_FRESH seconds ago, for a meeting not yet over,
+-- that Join or Dismiss has not answered (`answered`: the `at` of the last
+-- alert answered).
+function links.alertFresh(a: Alert, now: number, answered: any): boolean
+    return answered ~= a.at and now - a.at < links.ALERT_FRESH and now >= a.at - 5 and now < a.finish
+end
+
+-- Whether the meeting is over at `now`: the card then says so and drops Join.
+function links.alertOver(a: Alert, now: number): boolean
+    return now >= a.finish
+end
+
+-- The line under the title at `now`, as macOS Calendar words its alerts.
+-- Minutes are rounded, so a card shown 61 seconds early says "in 1 min".
+function links.alertLead(a: Alert, now: number): string
+    if links.alertOver(a, now) then
+        return "Ended"
+    end
+    local minutes = math.floor((a.start - now) / 60 + 0.5)
+    if minutes >= 1 then
+        return string.format("Starts in %d min", minutes)
+    elseif minutes <= -1 then
+        return string.format("Started %d min ago", -minutes)
+    end
+    return "Starting now"
 end
 
 return table.freeze(links)

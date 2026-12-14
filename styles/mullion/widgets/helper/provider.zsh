@@ -65,11 +65,14 @@
 #   start, finish: Unix seconds, as OmniWM's calendar events give them; end:
 #   when the meeting is over (finish, or ENDLESS after start without a
 #   valid finish, see meetings.jq). A
-#   minute before each one starts, the helper shows Signpost's alert, a
-#   large card with Join in the middle of every display (needs a Signpost
-#   with alerts: github.com/olujicz/omniwm-signpost), or without it a macOS
-#   notification (click to join with terminal-notifier). The card shows one
-#   meeting: others starting at the same time get a notification. url: see
+#   minute before each one starts, the helper shows Mullion's meeting card,
+#   like a Calendar notification with Join, beside the Live Activity capsule
+#   of the focused display (it publishes the meeting as mullion.alert and
+#   opens the capsule's panel with "shell toggle live"; see
+#   lib/mullion/meetings.luau), or when
+#   OmniWM cannot show it, a macOS notification (click to join with
+#   terminal-notifier). The card shows one meeting: others starting at the
+#   same time get a notification. url: see
 #   meetings.jq (the running and soonest meetings that fit in 3,800 bytes,
 #   under OmniWM's 4,096-byte limit for a shell value; at most 50). item:
 #   the event's identifier, so Join goes with that event alone (see
@@ -163,7 +166,7 @@ ALERT_AFTER=60
 ALERT_KEEP=86400 # how long an alerted meeting is remembered
 ENDLESS=900 # how long a meeting without an end counts as on (for meetings.jq)
 CALENDAR_TIMEOUT=5 # sqlite3 waits up to 2 s for Calendar's lock itself
-SIGNPOST_TRIES=3 # passes that try Signpost's card before a notification
+CARD_TRIES=3 # passes that try the meeting card before a notification
 meeting_reading='{"meetings":[]}'
 typeset -a meeting_starts
 typeset -A alerted alert_tries job_pid job_run
@@ -182,7 +185,6 @@ trap on_exit EXIT
 ID_OUTPUT=$JOBS/idevices.out
 LG_OUTPUT=$JOBS/logitech.out
 CTL=/Applications/OmniWM.app/Contents/MacOS/omniwmctl
-SIGNPOST_DIR=$HOME/.config/omniwm/shell/widgets/signpost
 [[ -x $CTL ]] || CTL=${commands[omniwmctl]:-omniwmctl}
 SETTINGS=$HOME/.config/omniwm/settings.luau
 HERE=${0:A:h}
@@ -1116,19 +1118,10 @@ meetings_refresh() {
         .meetings[] | loud | "\(.start) \(.end) \(.url // "")"' <<<"$reading" 2>/dev/null)"})
 }
 
-# Whether the installed Signpost has the alert: its handler, alert.luau, is
-# in every Signpost that has it (from 0.1.0 of its current numbering; the
-# numbering restarted, so the version cannot tell). One without it answers
-# the trigger as done without showing anything, so its exit code cannot
-# tell either.
-signpost_alerts() {
-    [[ -r $SIGNPOST_DIR/alert.luau ]]
-}
-
 # Alert once per meeting, from ALERT_BEFORE seconds before a meeting with a
 # call until ALERT_AFTER seconds after it starts, unless it is over by then.
 # alerted is keyed by start and a digest of start and link (see alert_key),
-# so meetings starting at the same time each get one. Signpost's card holds
+# so meetings starting at the same time each get one. The meeting card holds
 # one meeting: the first gets it, the others a notification. jq runs only
 # when a meeting not yet alerted is in that window, once for all due
 # meetings: four lines each (start, end, link, title on one line). The
@@ -1284,9 +1277,24 @@ call_service() {
     esac
 }
 
+# The meeting card ($1: start, $2: end, $3: link, $4: title): publishes
+# the meeting as mullion.alert, then opens the Live Activity capsule's
+# panel, which shows the card while the alert is fresh: it counts down to
+# the start, opens the call from Join and says when it is over. OmniWM
+# answers the toggle "not_found" (on stdout) when the live widget is not on
+# the bar; meeting_alert tells that apart from other failures. Fails
+# without showing the card.
+meeting_card() {
+    local card
+    card=$($JQ -cn --arg title "$4" --arg url "$3" --argjson start $1 --argjson finish $2 \
+        --argjson at $EPOCHSECONDS '{at: $at, title: $title, start: $start, finish: $finish, url: $url}') || return
+    publish mullion.alert "$card" || return
+    TOOL_TIMEOUT=$CTL_TIMEOUT TIMED_ERR=$JOBS/trigger.err timed $JOBS/trigger.out \
+        "$CTL" shell toggle live
+}
+
 # One meeting's alert ($1: start, $2: end, as meetings.jq works it out, $3:
-# link, $4: title, $5: 1 to use Signpost's card). Signpost counts down to the start, opens the call
-# from Join, and drops the alert when it ends.
+# link, $4: title, $5: 1 to use the meeting card).
 meeting_alert() {
     local start=$1 finish=$2 url=$3 title=$4
     [[ $start == <-> && $finish == <-> ]] || return
@@ -1294,36 +1302,30 @@ meeting_alert() {
     alert_key $start "$url" || return
     key=$REPLY
     alerted[$key]=1
+    if (( $5 )); then
+        : >|$JOBS/trigger.out >|$JOBS/trigger.err
+        meeting_card $start $finish "$url" "$title" && return
+        local answer
+        answer=$(<$JOBS/trigger.out)$'\n'$(<$JOBS/trigger.err)
+        # No Live Activity capsule: notify. Any other failure (OmniWM busy, a
+        # timeout) may still have shown the card, so try again on the next
+        # pass instead of notifying as well, up to CARD_TRIES passes: a card
+        # that did show is not opened over and over, and an OmniWM that
+        # keeps failing still leaves a notification.
+        if [[ $answer != *not_found* ]]; then
+            alert_tries[$key]=$(( ${alert_tries[$key]:-0} + 1 ))
+            if (( alert_tries[$key] < CARD_TRIES )); then
+                alerted[$key]=0
+                return
+            fi
+        fi
+    fi
     local detail from to
     strftime -s from %H:%M $start
     strftime -s to %H:%M $finish
     detail="$from–$to"
     call_service $url
     [[ -n $REPLY ]] && detail+=" · $REPLY"
-    if (( $5 )) && signpost_alerts; then
-        local answer card
-        card=$($JQ -cn --arg title "$title" --arg detail "$detail" \
-            --arg url "$url" --argjson start $start --argjson until $finish \
-            '{title: $title, detail: $detail, url: $url, button: "Join", symbol: "video.fill",
-              start: $start, until: $until}')
-        TOOL_TIMEOUT=$CTL_TIMEOUT TIMED_ERR=$JOBS/trigger.err timed $JOBS/trigger.out \
-            "$CTL" shell trigger signpost alert "$card" && return
-        # omniwmctl prints OmniWM's answer on stdout ("error: not_found",
-        # or its JSON with --json); stderr only for its own failures.
-        answer=$(<$JOBS/trigger.out)$'\n'$(<$JOBS/trigger.err)
-        # Signpost not loaded: notify. Any other failure (OmniWM busy, a
-        # timeout) may still have shown the card, so try Signpost again on
-        # the next pass instead of notifying as well, up to SIGNPOST_TRIES
-        # passes: a card that did show is not shown over and over, and a
-        # Signpost that keeps failing still leaves a notification.
-        if [[ $answer != *not_found* ]]; then
-            alert_tries[$key]=$(( ${alert_tries[$key]:-0} + 1 ))
-            if (( alert_tries[$key] < SIGNPOST_TRIES )); then
-                alerted[$key]=0
-                return
-            fi
-        fi
-    fi
     meetings_notify "$title" "$url" "$detail"
 }
 
@@ -1344,9 +1346,9 @@ notifier_text() {
     fi
 }
 
-# Without Signpost, a macOS notification instead ($1: title, $2: link, $3:
-# detail). With terminal-notifier installed, clicking it opens the call;
-# otherwise it only tells.
+# Without the meeting card, a macOS notification instead ($1: title, $2:
+# link, $3: detail). With terminal-notifier installed, clicking it opens the
+# call; otherwise it only tells.
 meetings_notify() {
     local title=$1 url=$2 notifier
     if notifier=$(find_notifier); then

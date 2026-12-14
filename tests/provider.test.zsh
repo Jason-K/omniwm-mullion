@@ -480,7 +480,7 @@ check "job: done despite a live pid" "$(job_running logitech && print running ||
 # ---- Two instances alert a meeting once ----
 
 meetings_notify() { print -r -- "notify $1" >>$WORK/notes }
-signpost_alerts() { return 1 }
+meeting_card() { print -r -- 'error: not_found' >|$JOBS/trigger.out; return 1 }
 now=$EPOCHSECONDS
 meeting_reading="{\"meetings\":[{\"start\":$(( now + 30 )),\"finish\":$(( now + 600 )),\"end\":$(( now + 600 )),\"title\":\"Sync\",\"url\":\"https://zoom.us/j/1\"}]}"
 meeting_starts=("$(( now + 30 )) $(( now + 600 )) https://zoom.us/j/1")

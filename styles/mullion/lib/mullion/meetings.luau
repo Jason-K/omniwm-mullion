@@ -3,8 +3,8 @@
 -- Copyright (C) 2026 olujicz
 --
 -- Meetings with a video call, as the Mullion helper reads them from macOS
--- Calendar (widgets/helper, the mullion.meetings value), and the Join button
--- the calendar panel and the meeting alert share.
+-- Calendar (widgets/helper, the mullion.meetings value), the Join button
+-- the calendar panel and its agenda rows share, and the meeting card.
 
 local look = require("../look")
 local links = require("./links")
@@ -69,6 +69,110 @@ function meetings.joinButton(url: string, compact: boolean?)
         look.glyph{ name = "video.fill", size = 11, color = "accentForeground" },
         look.text{ text = "Join", size = 13, weight = "semibold", color = "accentForeground" },
         ui.box{ w = 5, h = 1 } }
+end
+
+-- The meeting card: a minute before a meeting with a call, the Live
+-- Activity capsule (widgets/live) opens it beside its meeting tile, like a
+-- macOS Calendar notification with Join and Dismiss. When it shows and
+-- what it says: "The meeting alert" in links.luau. Like any popover, a
+-- click elsewhere closes it; the meeting tile keeps the countdown and its
+-- Join meanwhile.
+--
+-- Sizes from the macOS 27 UI Kit's notification: 344 pt wide, 20 pt
+-- corners, a 32 pt app icon 14 pt in, the text 58 pt in, the title SF Pro
+-- Bold 13 and the body Regular 13. Its buttons are the kit's over-glass
+-- push buttons a step taller (28 pt), the default one in solid accent.
+local WIDTH = 344 - 2 * 14 -- the notification's width inside look.panel's padding
+local ICON = 32
+local GAP = 12
+local TEXT = WIDTH - ICON - GAP
+local BUTTON_H = 28
+local BUTTON_GAP = 8
+local BUTTON_W = (WIDTH - BUTTON_GAP) / 2
+
+-- The store key that remembers the last alert answered (its `at`), so the
+-- panel goes back to Now Playing once Join or Dismiss was clicked.
+meetings.ALERT_ANSWERED = "meetingAnswered"
+
+-- "15:00–15:45" in the user's 12- or 24-hour clock ("jmm" follows it).
+local function timeRange(ctx: Context, a: links.Alert): string?
+    local from = ctx.format.date(a.start, "jmm")
+    local to = ctx.format.date(a.finish, "jmm")
+    if from and to then
+        return from .. "–" .. to
+    end
+    return from
+end
+
+local function cardButton(key: string, label: string, symbol: string?, primary: boolean, onClick: any, help: string?)
+    local color = if primary then "accentForeground" else "foreground"
+    local props = { key = key, w = BUTTON_W, h = BUTTON_H, gap = 6, radius = BUTTON_H / 2, help = help,
+        fill = if primary then "accent" else "foreground/0.12",
+        hover = if primary then "accent/0.86" else "foreground/0.18",
+        pressFill = if primary then "accent/0.74" else "foreground/0.24",
+        onClick = onClick, ui.box{ key = "lead", grow = 1, h = 1 } }
+    if symbol then
+        props[#props + 1] = look.glyph{ name = symbol, size = 11, color = color }
+    end
+    props[#props + 1] = look.text{ text = label, size = 13, weight = "medium", color = color, lines = 1,
+        maxWidth = BUTTON_W - 40 }
+    -- Spacers on both sides centre the label, as in a push button.
+    props[#props + 1] = ui.box{ key = "trail", grow = 1, h = 1 }
+    return ui.row(look.pressable(props, 0.96))
+end
+
+-- The alert the panel shows now, or nil for Now Playing.
+function meetings.dueAlert(ctx: Context): links.Alert?
+    local a = links.alert(ctx)
+    if a and links.alertFresh(a, os.time(), omniwm.store.get(meetings.ALERT_ANSWERED)) then
+        return a
+    end
+    return nil
+end
+
+-- The card for `a`. `close` is the command that closes the panel it sits
+-- in ("shell toggle live"): Join and Dismiss answer the alert, then run it.
+function meetings.alertCard(ctx: Context, a: links.Alert, close: string)
+    local now = os.time()
+    local over = links.alertOver(a, now)
+    local detail = timeRange(ctx, a) or ""
+    if a.service then
+        detail = if detail ~= "" then detail .. " · " .. a.service else a.service
+    end
+    local at = a.at
+    local function answer(open: string?)
+        return function()
+            omniwm.store.set(meetings.ALERT_ANSWERED, at)
+            if open then
+                omniwm.open(open)
+            end
+            omniwm.run(close)
+        end
+    end
+
+    local text = { key = "text", w = TEXT, gap = 1, center = false,
+        look.text{ key = "title", text = a.title, size = 13, weight = "bold", lines = 2, maxWidth = TEXT },
+        look.text{ key = "lead", text = links.alertLead(a, now), size = 13, maxWidth = TEXT } }
+    if detail ~= "" then
+        text[#text + 1] = look.text{ key = "detail", text = detail, size = 13, color = "secondaryForeground",
+            lines = 1, maxWidth = TEXT }
+    end
+
+    local buttons = { key = "buttons", w = WIDTH, gap = BUTTON_GAP,
+        cardButton("dismiss", "Dismiss", nil, false, answer()) }
+    if a.url and not over then
+        buttons[#buttons + 1] = cardButton("join", "Join", "video.fill", true, answer(a.url),
+            if a.service then string.format("Join on %s", a.service) else "Join")
+    else
+        -- One button sits on the right, where the default button would be.
+        table.insert(buttons, 1, ui.box{ key = "space", grow = 1, h = 1 })
+    end
+
+    return look.panel(ctx, { w = WIDTH + 28, gap = 12,
+        ui.row{ key = "body", w = WIDTH, gap = GAP, center = false,
+            ui.icon{ app = "com.apple.iCal", w = ICON, h = ICON, placeholder = "calendar" },
+            ui.column(text) },
+        ui.row(buttons) })
 end
 
 return table.freeze(meetings)

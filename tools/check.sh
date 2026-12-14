@@ -91,6 +91,23 @@ for widget in "$style"/widgets/*/init.luau; do
     fi
 done
 
+# OmniWM loads a widget with every Luau file of its own folder and of every
+# lib folder (the style's, the shell folder's and the default style's, one
+# per name), and refuses one with more than 64: each lib file added counts
+# against every widget. Counted without the shell folder's own lib, which
+# only a user adds to. Skipped without OmniWM's default style.
+if [ -d "$shell/default/lib" ] && [ -d "$style/lib" ]; then
+    libs=$(( $( { (cd "$style/lib" && find . -name '*.luau'); (cd "$shell/default/lib" && find . -name '*.luau'); } | sort -u | wc -l) ))
+    for folder in "$style"/widgets/*/; do
+        [ -f "$folder/init.luau" ] || continue
+        own=$(( $(find "$folder" -name '*.luau' | wc -l) ))
+        if [ $((libs + own)) -gt 64 ]; then
+            echo "check: widgets/$(basename "$folder") loads $((libs + own)) Luau files ($libs from lib); OmniWM refuses more than 64"
+            status=1
+        fi
+    done
+fi
+
 tests_checked=
 
 # The seconds feed redraws whatever reads it on every timed update, so the

@@ -6,6 +6,10 @@ Approve **Mullion helper** again after updating: its provider changed.
 
 ### Added
 
+- Mullion draws its own meeting alert: a minute before a call, the Live
+  Activity capsule opens a card like a macOS Calendar notification, with
+  **Join** and **Dismiss**. Signpost is no longer needed for it, and
+  Mullion no longer sends Signpost alerts.
 - The System Stats panel shows a bar per CPU core, the user and system
   split with the load average, the memory breakdown (app, wired,
   compressed, swap), disk read and write speeds, fan speeds and the Mac's

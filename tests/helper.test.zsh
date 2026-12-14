@@ -135,7 +135,9 @@ source $HELPER_DIR/provider.zsh
 # Sourcing set its own EXIT trap; clean up both folders.
 trap 'rm -rf $JOBS $WORK' EXIT
 [[ $HERE == $HELPER_DIR ]] || { print "FAIL sourcing: HERE is $HERE"; exit 1 }
-real_signpost_alerts=$functions[signpost_alerts]
+real_meeting_card=$functions[meeting_card]
+# No live widget: OmniWM answers the toggle "not_found".
+no_card() { meeting_card() { print -r -- 'error: not_found' >|$JOBS/trigger.out; return 1 } }
 real_meetings_notify=$functions[meetings_notify]
 
 # ---- The files the provider loads: checked by their SHA-256 ----
@@ -238,42 +240,45 @@ calendar_checked=
 meetings_refresh >/dev/null
 check "old database" "$($JQ -r '[.meetings[].title] | join(",")' <<<"$meeting_reading")" "Standup"
 
-# Alerts: once per meeting; Signpost's card for the first, a notification
-# for others at the same time, and a notification when Signpost is missing.
+# Alerts: once per meeting; the meeting card for the first, a notification
+# for others at the same time, and a notification without the card.
 CALENDAR_DB=$DB
 calendar_checked=
 meetings_refresh >/dev/null
 NOTES=$WORK/notes
 meetings_notify() { print -r -- "notify $1" >>$NOTES }
-signpost_alerts() { return 0 }
+functions[meeting_card]=$real_meeting_card
 reset_alerts() { alerted=(); alert_tries=(); rm -f $ALERTED }
 reset_alerts
 : >|$CALLS
 : >|$NOTES
 meetings_alert
 meetings_alert
-check "card once" "$(grep -c 'shell trigger signpost alert' $CALLS)" "1"
+check "card once" "$(grep -c 'shell toggle live' $CALLS)" "1"
+check "card published first" "$(grep -E 'mullion.alert|toggle live' $CALLS | cut -c1-30 | paste -sd, -)" \
+    "shell set mullion.alert {\"at\":,shell toggle live"
+check "card reading" "$(grep 'shell set mullion.alert' $CALLS | sed 's/^shell set mullion.alert //' | $JQ -r '[.title, .url, (.finish > .start)] | map(tostring) | join(" ")')" \
+    "Accepted https://zoom.us/j/4 true"
 check "notification once" "$(wc -l <$NOTES | tr -d ' ')" "2"
 
-signpost_alerts() { return 1 }
+no_card
 reset_alerts
 : >|$NOTES
 meetings_alert
-check "notify without Signpost" "$(sort $NOTES | paste -sd, -)" "notify Accepted,notify Standup,notify Standup"
+check "notify without the card" "$(sort $NOTES | paste -sd, -)" "notify Accepted,notify Standup,notify Standup"
 
-# Signpost not loaded: OmniWM answers "not_found", which omniwmctl prints
-# on stdout: notify at once.
+# No live widget: OmniWM answers "not_found", which omniwmctl prints on
+# stdout: notify at once.
 CTL=$WORK/omniwmctl-missing
 print -r -- '#!/bin/sh
-echo "error: not_found"
-exit 1' >|$CTL
+case "$*" in "shell toggle "*) echo "error: not_found"; exit 1 ;; esac' >|$CTL
 chmod +x $CTL
-signpost_alerts() { return 0 }
+functions[meeting_card]=$real_meeting_card
 reset_alerts
 : >|$NOTES
 meetings_alert
-check "signpost missing: notify" "$(sort $NOTES | paste -sd, -)" "notify Accepted,notify Standup,notify Standup"
-check "signpost missing: not tried again" "${#alert_tries}" "0"
+check "card missing: notify" "$(sort $NOTES | paste -sd, -)" "notify Accepted,notify Standup,notify Standup"
+check "card missing: not tried again" "${#alert_tries}" "0"
 
 # Any other failure: the card's meeting gets no notification, and its card
 # is tried again on the next pass.
@@ -283,19 +288,19 @@ exit 1' >|$CTL
 reset_alerts
 : >|$NOTES
 meetings_alert
-check "signpost busy: no notification" "$(sort $NOTES | paste -sd, -)" "notify Standup,notify Standup"
+check "card busy: no notification" "$(sort $NOTES | paste -sd, -)" "notify Standup,notify Standup"
 alert_key $(( soon + APPLE_EPOCH )) https://zoom.us/j/4
 card_key=$REPLY
-check "signpost busy: tried again" "${alerted[$card_key]:-none}" "0"
-# After SIGNPOST_TRIES passes it stops trying and notifies once.
+check "card busy: tried again" "${alerted[$card_key]:-none}" "0"
+# After CARD_TRIES passes it stops trying and notifies once.
 meetings_alert
 meetings_alert
 meetings_alert
-check "signpost busy: tries capped" "${alert_tries[$card_key]:-none}" "$SIGNPOST_TRIES"
-check "signpost busy: notified at last" "$(sort $NOTES | paste -sd, -)" "notify Accepted,notify Standup,notify Standup"
-check "signpost busy: done" "${alerted[$card_key]:-none}" "1"
+check "card busy: tries capped" "${alert_tries[$card_key]:-none}" "$CARD_TRIES"
+check "card busy: notified at last" "$(sort $NOTES | paste -sd, -)" "notify Accepted,notify Standup,notify Standup"
+check "card busy: done" "${alerted[$card_key]:-none}" "1"
 CTL=$WORK/omniwmctl
-signpost_alerts() { return 1 }
+no_card
 
 # Quiet calendars: no alert, but the meeting stays for its Join button.
 quiet='["holidays"]'
@@ -418,17 +423,6 @@ default
 -group
 mullion.meeting.https://zoom.us/j/5'
 TOOL_DIRS=($saved_dirs) TOOL_USE_PATH=$saved_use_path
-signpost_alerts() { return 1 }
-
-# ---- Signpost: alerts when it has its alert handler ----
-
-SIGNPOST_DIR=$WORK/signpost
-functions[signpost_alerts]=$real_signpost_alerts
-mkdir -p $SIGNPOST_DIR
-print -r -- 'return "0.1.0"' >|$SIGNPOST_DIR/version.luau
-check "signpost: without alert.luau" "$(signpost_alerts && print yes || print no)" "no"
-: >|$SIGNPOST_DIR/alert.luau
-check "signpost: 0.1.0 with alerts" "$(signpost_alerts && print yes || print no)" "yes"
 
 # ---- Call services: the same hosts as links.luau (tests/links.test.luau) ----
 

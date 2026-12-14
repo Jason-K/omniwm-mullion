@@ -77,7 +77,7 @@ return {
             choices = { "auto", "always", "never" },
         },
         -- Meetings in these calendars keep their Join button but get no
-        -- alert (Signpost's card or a notification). A list, so a name may
+        -- alert (the meeting card or a notification). A list, so a name may
         -- hold a comma; the provider still reads the comma-separated
         -- string earlier versions stored.
         quietCalendars = {

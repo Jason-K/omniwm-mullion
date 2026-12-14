@@ -13,9 +13,8 @@ None of these ship with Mullion. Each is installed separately and keeps its own 
 - [pods-control](https://github.com/raulgg/pods-control) by raulgg (MIT): AirPods noise-control modes.
 - [libimobiledevice](https://libimobiledevice.org) and [libplist](https://github.com/libimobiledevice/libplist) by the libimobiledevice project (LGPL-2.1-or-later): iPhone, iPad and Apple Watch batteries. `mullion-helper-idevices` loads them at run time when they are installed; it neither includes nor links them. They load their own dependencies: [libusbmuxd](https://github.com/libimobiledevice/libusbmuxd) (LGPL-2.1-or-later; its tools GPL-2.0-or-later) and [libimobiledevice-glue](https://github.com/libimobiledevice/libimobiledevice-glue) (LGPL-2.1-or-later) from the same project, and [OpenSSL](https://openssl-library.org) (Apache-2.0).
 - [OpenLogi](https://github.com/AprilNEA/OpenLogi) by AprilNEA (Apache-2.0): Logitech batteries.
-- [terminal-notifier](https://github.com/julienXX/terminal-notifier) by Eloy Durán and Julien Blanchard (MIT): meeting notifications you click to join, when Signpost is not installed.
+- [terminal-notifier](https://github.com/julienXX/terminal-notifier) by Eloy Durán and Julien Blanchard (MIT): meeting notifications you click to join, when OmniWM can't show the meeting card.
 - [jq](https://github.com/jqlang/jq) by the jq project (MIT), which macOS ships: the helpers build and read JSON with it.
-- [Signpost](https://github.com/olujicz/omniwm-signpost) (MIT), a sister OmniWM widget by the same author: the large meeting alert with **Join**.
 
 ## Tools Mullion is built with
 
