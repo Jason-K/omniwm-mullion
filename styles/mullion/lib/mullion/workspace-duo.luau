@@ -133,22 +133,30 @@ local function duoMiniCluster(apps, w: number, m)
         row1, second }, totalH
 end
 
--- Extra bottom clearance inside an occupied active capsule so the bottom-most
--- squircle app icon sits comfortably clear of the 16 pt bottom curve.
-local ACTIVE_BOTTOM_PAD = 3
+-- Extra top and bottom clearance inside an occupied active capsule so both the
+-- workspace symbol and the bottom-most squircle app icon sit balanced inside
+-- the 18 pt capsule curves.
+local ACTIVE_TOP_PAD, ACTIVE_BOTTOM_PAD = 2, 3
 
-local function padActiveBottom(pill, cell)
+local function padActiveEnds(pill, cell)
     if not (cell and cell.occupied and cell.workspace and cell.workspace.focused) then
         return cell
+    end
+    local added = 0
+    local head = pill[1]
+    if type(head) == "table" and type(head.h) == "number" then
+        head.h += ACTIVE_TOP_PAD
+        added += ACTIVE_TOP_PAD
     end
     local tail = pill[#pill]
     if type(tail) == "table" and type(tail.h) == "number" then
         tail.h += ACTIVE_BOTTOM_PAD
-        if type(cell.length) == "number" then
-            local updated = table.clone(cell)
-            updated.length = cell.length + ACTIVE_BOTTOM_PAD
-            return updated
-        end
+        added += ACTIVE_BOTTOM_PAD
+    end
+    if added > 0 and type(cell.length) == "number" then
+        local updated = table.clone(cell)
+        updated.length = cell.length + added
+        return updated
     end
     return cell
 end
@@ -182,7 +190,7 @@ function duo.group(ctx, pills, cells, m)
 
         if focused then
             duoPills[#duoPills + 1] = pill
-            duoCells[#duoCells + 1] = padActiveBottom(pill, cell)
+            duoCells[#duoCells + 1] = padActiveEnds(pill, cell)
         else
             local mark = pill[2]
             local help = if type(mark) == "table" then mark.help else nil

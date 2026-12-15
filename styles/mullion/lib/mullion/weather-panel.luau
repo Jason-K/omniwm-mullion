@@ -27,7 +27,8 @@ local MIN_TRACK = 36
 local RANGE_SLICES = 12
 
 -- Apple Weather temperature spectrum stops in °C (cool blue -> mint -> amber ->
--- orange -> coral red), interpolated smoothly along each day's low..high span.
+-- orange -> coral red), paired for Dark and Light Mode (HIG › Liquid Glass ›
+-- Rule 11: every custom color ships as a light/dark pair).
 local TEMP_STOPS = table.freeze({
     table.freeze({ c = -5, r = 90, g = 200, b = 250 }),
     table.freeze({ c = 6, r = 56, g = 189, b = 248 }),
@@ -35,6 +36,14 @@ local TEMP_STOPS = table.freeze({
     table.freeze({ c = 23, r = 251, g = 191, b = 36 }),
     table.freeze({ c = 31, r = 251, g = 146, b = 60 }),
     table.freeze({ c = 38, r = 248, g = 113, b = 113 }),
+})
+local TEMP_STOPS_LIGHT = table.freeze({
+    table.freeze({ c = -5, r = 0, g = 122, b = 255 }),
+    table.freeze({ c = 6, r = 10, g = 132, b = 214 }),
+    table.freeze({ c = 15, r = 16, g = 152, b = 104 }),
+    table.freeze({ c = 23, r = 217, g = 130, b = 0 }),
+    table.freeze({ c = 31, r = 224, g = 92, b = 16 }),
+    table.freeze({ c = 38, r = 215, g = 55, b = 55 }),
 })
 
 function weather.toCelsius(value: number, unit: string?): number
@@ -44,13 +53,14 @@ function weather.toCelsius(value: number, unit: string?): number
     return value
 end
 
-function weather.tempColor(celsius: number): string
-    local first = TEMP_STOPS[1]
+function weather.tempColor(celsius: number, light: boolean?): string
+    local stops = if light then TEMP_STOPS_LIGHT else TEMP_STOPS
+    local first = stops[1]
     if celsius <= first.c then
         return string.format("#%02X%02X%02XFF", first.r, first.g, first.b)
     end
-    for index = 2, #TEMP_STOPS do
-        local lo, hi = TEMP_STOPS[index - 1], TEMP_STOPS[index]
+    for index = 2, #stops do
+        local lo, hi = stops[index - 1], stops[index]
         if celsius <= hi.c then
             local t = (celsius - lo.c) / (hi.c - lo.c)
             local r = math.round(lo.r + (hi.r - lo.r) * t)
@@ -59,7 +69,7 @@ function weather.tempColor(celsius: number): string
             return string.format("#%02X%02X%02XFF", r, g, b)
         end
     end
-    local last = TEMP_STOPS[#TEMP_STOPS]
+    local last = stops[#stops]
     return string.format("#%02X%02X%02XFF", last.r, last.g, last.b)
 end
 
@@ -79,7 +89,7 @@ end
 
 -- Capsule range bar coloured by temperature span (HIG › Gauges: colour-coded
 -- temperature gradient), masked cleanly to a 4 pt pill.
-local function rangeBar(day: any, unit: string?, barX: number, barW: number): Element
+local function rangeBar(day: any, unit: string?, barX: number, barW: number, light: boolean?): Element
     local reading = day.reading
     if type(reading) ~= "table" or type(reading.low) ~= "number" or type(reading.high) ~= "number" then
         return ui.box{ align = "leading", dx = barX, w = barW, h = 4, radius = 2, fill = "accent", decorative = true }
@@ -88,14 +98,14 @@ local function rangeBar(day: any, unit: string?, barX: number, barW: number): El
     local highC = weather.toCelsius(reading.high, unit)
     if barW < 12 or math.abs(highC - lowC) < 2 then
         return ui.box{ align = "leading", dx = barX, w = barW, h = 4, radius = 2,
-            fill = weather.tempColor((lowC + highC) / 2), decorative = true }
+            fill = weather.tempColor((lowC + highC) / 2, light), decorative = true }
     end
     local slices: { [any]: any } = { w = barW, h = 4, gap = 0, decorative = true }
     local sliceW = barW / RANGE_SLICES
     for index = 1, RANGE_SLICES do
         local frac = (index - 0.5) / RANGE_SLICES
         local c = lowC + (highC - lowC) * frac
-        slices[#slices + 1] = ui.box{ w = sliceW, h = 4, fill = weather.tempColor(c), decorative = true }
+        slices[#slices + 1] = ui.box{ w = sliceW, h = 4, fill = weather.tempColor(c, light), decorative = true }
     end
     local maskD = string.format("M2 0 H%.2f A2 2 0 0 1 %.2f 4 H2 A2 2 0 0 1 2 0 Z", barW - 2, barW - 2)
     return ui.stack{
@@ -150,7 +160,10 @@ function weather.panel(L: any, ctx: Context, m: any, width: number)
         details[#details + 1] = m.feels
     end
     if m.rain then
-        details[#details + 1] = m.rain
+        -- Tighten "0% chance of rain" -> "0% rain" so the details line fits
+        -- cleanly on one line without orphan-wrapping "Wind 8 km/h".
+        local rain = if type(m.rain) == "string" then string.gsub(m.rain, " chance of rain", " rain") else m.rain
+        details[#details + 1] = rain
     end
     if m.wind then
         details[#details + 1] = m.wind
@@ -203,6 +216,7 @@ function weather.panel(L: any, ctx: Context, m: any, width: number)
         local unit = if reading and type(reading.unit) == "string" then reading.unit else nil
         local currentTemp = if reading and type(reading.temp) == "number" then reading.temp else nil
         local daily = { w = width, gap = DAY_GAP, center = false }
+        local light = glass.isLight(ctx)
         for index = 1, shown do
             local day = m.days[index]
             local row = { w = width, gap = DAY_GAP,
@@ -219,7 +233,7 @@ function weather.panel(L: any, ctx: Context, m: any, width: number)
             local barX = math.clamp(day.from * track, 0, track - barW)
             local trackStack: { [any]: any } = { w = track, h = 6,
                 ui.box{ w = track, h = 4, radius = 2, fill = glass.emptyTrack(ctx), decorative = true },
-                rangeBar(day, unit, barX, barW) }
+                rangeBar(day, unit, barX, barW, light) }
             if index == 1 then
                 local dotPos = weather.todayDot(day, currentTemp)
                 if dotPos then

@@ -75,9 +75,9 @@ local function row(ctx: Context, item: any, when: string, overdue: boolean, list
         local titleRoom = math.max(24, room - markW - 4)
         titleNode = ui.row{ gap = 4,
             look.text{ text = mark, size = 13, weight = "semibold", color = item.color },
-            look.text{ text = item.title, size = 13, weight = "medium", maxWidth = titleRoom } }
+            look.text{ text = item.title, size = 13, weight = "medium", maxWidth = titleRoom, lines = 2 } }
     else
-        titleNode = look.text{ text = item.title, size = 13, weight = "medium", maxWidth = room }
+        titleNode = look.text{ text = item.title, size = 13, weight = "medium", maxWidth = room, lines = 2 }
     end
     local whenRoom = room
     local listNode = nil
@@ -122,9 +122,9 @@ function reminders.section(ctx: any, width: number): Element?
         return nil
     end
     if data.access == "notDetermined" then
-        return look.promptRow("Allow Reminders Access", "reminders authorize", width, "checklist")
+        return look.promptRow("Allow Reminders access", "reminders authorize", width, "checklist")
     elseif data.access ~= "full" then
-        return look.promptRow("Open Reminders Privacy Settings", "reminders settings", width, "lock.fill")
+        return look.promptRow("Open Reminders Privacy Settings…", "reminders settings", width, "lock.fill")
     end
     local now = os.time()
     local today = ctx.format.date(now, "yyyyMMdd") or ""
@@ -182,7 +182,7 @@ function reminders.section(ctx: any, width: number): Element?
         list[#list + 1] = ui.row(look.pressable({ key = "reminders-more", w = width, h = 24, gap = 0, pad = 0,
             radius = look.radius(8), hover = look.hover, onClick = openApp,
             ui.box{ w = 6, h = 1 },
-            look.text{ text = string.format("%d more in Reminders", #due - shown), size = 12, weight = "medium",
+            look.text{ text = string.format("%d more in Reminders…", #due - shown), size = 13, weight = "medium",
                 color = "secondaryForeground", grow = 1, maxWidth = width - 26 },
             look.glyph{ name = "chevron.right", size = 10, weight = "semibold", color = "secondaryForeground/0.65",
                 w = 8 },

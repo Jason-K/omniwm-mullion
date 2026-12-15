@@ -57,7 +57,7 @@ local PANEL_WIDTH = 280
 -- media: the least Now Playing's content takes beside its 104 pt artwork
 -- (media-panel.luau); batteries: the Batteries panel (batteries-panel.luau).
 local PANEL_WIDTHS = table.freeze({
-    ["control-center"] = 280,
+    ["control-center"] = 308,
     ["system-stats"] = 280,
     batteries = 280,
     media = 304,
@@ -318,12 +318,11 @@ local hooks = {
     end,
     -- Bar scale is 1.5 at the default 48 pt (48 / 32): icon 16.5 -> 24.75 pt
     -- (~59% of the 42 pt glass capsule, matching the macOS 27 Dock's ~62%
-    -- icon-to-glass ratio) in a 27.75 pt slot (18.5), keeping multi-app active
-    -- workspaces compact while leaving clean breathing room for the focused-app
-    -- Dock dot. The same ratio holds at 40, 44 and 50 pt. barSymbol and symbol:
-    -- OmniWM widgets' bar glyphs, the controls pill's 12 pt (18 pt on the
-    -- 48 pt bar) instead of the Default skin's larger ones.
-    size = { icon = 16.5, slot = 18.5, barSymbol = 12, symbol = 12 },
+    -- icon-to-glass ratio) in a 29.25 pt slot (19.5, giving ~26% inter-icon
+    -- breathing room matching the Dock's 25% 9 pt gap at 36 pt icons).
+    -- barSymbol and symbol: OmniWM widgets' bar glyphs, the controls pill's
+    -- 12 pt (18 pt on the 48 pt bar) instead of the Default skin's larger ones.
+    size = { icon = 16.5, slot = 19.5, barSymbol = 12, symbol = 12 },
 
     bar = pills.barButton,
     barSymbolProps = function(ctx, props)

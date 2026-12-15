@@ -99,7 +99,8 @@ local function block(ctx: Context, band: { [any]: any }, inner: number, title: s
     for _, entry in entries do
         local on = entry.id == current
         local key = field .. ":" .. entry.id
-        band[#band + 1] = ui.row(glass.menuRow(ctx, { key = key, w = inner, gap = 0, pad = 0,
+        band[#band + 1] = ui.row(glass.pressable({ key = key, w = inner, h = glass.MENU.rowH, gap = 0, pad = 0,
+            radius = glass.MENU.rowRadius, hover = glass.HOVER,
             appear = entrance(#band),
             onClick = function(next)
                 if type(next.state.listeningPending) ~= "table" then
@@ -121,7 +122,7 @@ local function block(ctx: Context, band: { [any]: any }, inner: number, title: s
                     color = "foreground", opacity = if on then 1 else 0 },
                 look.glyph{ name = entry.symbol, w = 16, h = 14, color = "secondaryForeground" },
                 look.text{ text = entry.name, size = 13, weight = "medium", grow = 1, maxWidth = inner - 56 } },
-            ui.box{ w = 6, h = 1 } }, key))
+            ui.box{ w = 6, h = 1 } }, 0.98))
     end
 end
 

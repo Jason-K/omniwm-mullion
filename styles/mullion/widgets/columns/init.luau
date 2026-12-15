@@ -23,7 +23,7 @@ local util = require("../lib/mullion/util")
 
 local setting = util.setting
 
-local CELL_HEIGHT = 18
+local CELL_HEIGHT = 20
 local GAP = 2
 
 -- A column of the focused workspace: its index and its windows.

@@ -111,7 +111,7 @@ local function inlineWifiModel(ctx)
         if data.power and data.location ~= "authorized" then
             m.actions[#m.actions + 1] = {
                 symbol = "location.fill",
-                text = "Allow Location Access to show the network name",
+                text = "Allow location access to show the network name",
                 command = "wifi authorize",
                 wrap = true,
                 prompt = true,
@@ -322,23 +322,23 @@ local function floatingModule(props)
     return props
 end
 
--- The 36 pt round badge holding a module's icon, `fill` behind it.
+-- The 34 pt round badge holding a module's icon, `fill` behind it.
 local function badgeDisc(fill: string, icon)
-    return ui.stack{ w = 36, h = 36, radius = 18, fill = fill, animate = glass.GENTLE, icon }
+    return ui.stack{ w = 34, h = 34, radius = 17, fill = fill, animate = glass.GENTLE, icon }
 end
 
 local function capsuleTile(L, opts)
     local w: number = opts.w
-    local h: number = opts.h or 56
-    local textW = math.max(40, w - 70)
+    local h: number = opts.h or 54
+    local textW = math.max(40, w - 58)
     local badgeFill, iconColor = activeBadgeColors(opts.active, opts.tint)
     local icon = if opts.rune
-        then ui.path{ w = 18, h = 18, viewBox = { 0, 0, 24, 24 }, d = glass.BT_RUNE,
+        then ui.path{ w = 17, h = 17, viewBox = { 0, 0, 24, 24 }, d = glass.BT_RUNE,
             border = iconColor, borderWidth = 1.8 }
-        else L.glyph{ name = opts.symbol, w = 17, h = 17, color = iconColor, pulse = opts.pulse }
+        else L.glyph{ name = opts.symbol, w = 16, h = 16, color = iconColor, pulse = opts.pulse }
     return ui.row(floatingModule({
         key = opts.key,
-        w = w, h = h, radius = h / 2, pad = 10, gap = 9,
+        w = w, h = h, radius = h / 2, pad = 8, gap = 8,
         onClick = opts.onClick, onRightClick = opts.onRightClick, help = opts.help,
         opacity = if opts.disabled then 0.55 else nil,
         badgeDisc(badgeFill, icon),
@@ -561,15 +561,14 @@ local function togglesRow(L, ctx, outerW: number)
         }) }
 end
 
--- A module's title that opens its detail: the title and a chevron, 16 pt
--- high, the whole row a plain click. No hover fill, which would hug the
--- text: on hover the chevron brightens and steps 2 pt right, the way a
--- disclosure answers on macOS. The hover is kept in ctx.state.ccTitleHover,
--- since a hover fill cannot recolour a child.
-local TITLE_H = 16
+-- A module's title that opens its detail: the title and a chevron, 22 pt
+-- high (>= 20 pt macOS minimum hit target), with press feedback for both
+-- pointer and touch. On hover the chevron brightens and steps 2 pt right,
+-- the way a disclosure answers on macOS.
+local TITLE_H = 22
 local function openingTitle(L, ctx, title: string, width: number, detail: string)
     local hovered = ctx.state.ccTitleHover == detail
-    return ui.row{ w = width, h = TITLE_H, gap = 4, help = "Show " .. title,
+    return ui.row(glass.pressable({ w = width, h = TITLE_H, gap = 4, radius = 6, help = "Show " .. title,
         onHover = function(owner, event)
             if event.phase == "began" then
                 owner.state.ccTitleHover = detail
@@ -585,7 +584,7 @@ local function openingTitle(L, ctx, title: string, width: number, detail: string
         ui.box{ grow = 1 },
         L.glyph{ key = "cc-open-" .. detail, name = "chevron.right", w = 10, h = 10,
             color = if hovered then "foreground" else "secondaryForeground",
-            dx = if hovered then 2 else 0, animate = glass.GENTLE } }
+            dx = if hovered then 2 else 0, animate = glass.GENTLE } }, 0.98))
 end
 
 -- A floating pill with a title over a slider row: 12 pt padding, a 16 pt
@@ -653,6 +652,7 @@ local function displayPill(L, ctx, outerW: number)
             color = "accent",
             value = level,
             dragging = dragging,
+            help = "Display brightness",
             onChange = drag.handler(dragKey, apply),
         }) },
         controls.trailingValue(L, ctx, { key = "cc-display", symbol = "sun.max", size = 16,
@@ -689,15 +689,18 @@ local function overviewModules(L, ctx, outerW: number, nowPlaying)
     return items
 end
 
--- The Overview's height with music playing, which every detail keeps
--- (controlCenter.panel), so the popover, centred on its bar button, does not
--- move when a detail opens. It changes only with the Mac: a battery puts
--- the toggles on one row.
-local function overviewHeight(ctx): number
+-- The Overview's height, adapting to whether Now Playing is active so an
+-- idle sheet doesn't carry ~100 pt of empty void below Sound (HIG › Popovers:
+-- make a popover only big enough to display its contents). Exact sum of the
+-- 8 items (hero, divider, title, media, divider, toggles, Display, Sound) and
+-- the 7 gaps between them. Details keep the same height and scroll if taller
+-- so opening a detail never jumps the sheet.
+local IDLE_MEDIA_H = 16
+local function overviewHeight(ctx, hasMedia: boolean): number
     local hairline = glass.hairlineFor(ctx)
     local toggles = if ctx.data.battery ~= nil then PILL_H else PILL_H * 2 + GAP
-    return PILL_H + 2 * GAP + hairline + TITLE_H + GAP + media.ART + 2 * GAP + hairline + GAP + toggles
-        + 2 * (GAP + SLIDER_PILL_H)
+    local mediaH = if hasMedia then media.ART else IDLE_MEDIA_H
+    return PILL_H + hairline + TITLE_H + mediaH + hairline + toggles + 2 * SLIDER_PILL_H + 7 * GAP
 end
 
 -- Native macOS 27 Golden Gate Control Center: one smoky Liquid Glass sheet
@@ -706,12 +709,12 @@ end
 -- under a Back button. Every view has the Overview's height, top-aligned,
 -- and scrolls if it is taller, so opening a detail never moves the popover.
 function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: number)
-    local outerW: number = props.w or 308
+    local outerW: number = props.w or glass.panelOuter(L.panelWidth("control-center"))
     local innerW = outerW - 2 * glass.PANEL_PAD
     local detail: string? = props.detail
     keepAlive(ctx)
-    local bodyH = overviewHeight(ctx)
-    local function sheet(rows)
+    local function sheet(rows, hasMedia: boolean)
+        local bodyH = overviewHeight(ctx, hasMedia)
         local body: { [any]: any } = { key = "cc-body-" .. (detail or "overview"), w = innerW, h = bodyH,
             gap = GAP, center = false, scroll = true }
         for _, row in ipairs(rows) do
@@ -720,15 +723,17 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
         return L.panel(ctx, { w = outerW, gap = GAP, open = panelOpen, close = panelClose, ui.column(body) })
     end
     if detail == nil then
-        return sheet(overviewModules(L, ctx, innerW, props.media))
+        local rows = overviewModules(L, ctx, innerW, props.media)
+        return sheet(rows, ctx.state.panelTrack ~= nil)
     end
+    local hasMedia = ctx.state.panelTrack ~= nil
     local function back(owner)
         owner.state.overviewDetail = nil
     end
     if detail == "wifi" then
-        return sheet(networkPanels.wifiRows(L, ctx, inlineWifiModel(ctx), innerW, back))
+        return sheet(networkPanels.wifiRows(L, ctx, inlineWifiModel(ctx), innerW, back), hasMedia)
     elseif detail == "bluetooth" then
-        return sheet(networkPanels.bluetoothRows(L, ctx, inlineBluetoothModel(ctx), innerW, back))
+        return sheet(networkPanels.bluetoothRows(L, ctx, inlineBluetoothModel(ctx), innerW, back), hasMedia)
     end
     local header = networkPanels.backHeader(L, "cc-" .. detail .. "-back", back, DETAILS[detail], innerW)
     if detail == "media" then
@@ -736,17 +741,17 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
         for _, row in ipairs(media.rows(L, ctx, props.media, innerW, { title = false })) do
             rows[#rows + 1] = row
         end
-        return sheet(rows)
+        return sheet(rows, ctx.state.panelTrack ~= nil)
     end
     local content = props[2]
     if detail == "sound" and type(content) == "table" and type(content[1]) == "table"
         and content[1].key == "sound-header" then
         -- audio.content's own "Sound" title becomes the Back header.
         content[1][1] = header
-        return sheet({ content })
+        return sheet({ content }, hasMedia)
     end
     upgradeControlCenterNode(ctx, content, 6)
-    return sheet({ header, content })
+    return sheet({ header, content }, hasMedia)
 end
 
 return table.freeze(controlCenter)

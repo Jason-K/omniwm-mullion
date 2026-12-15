@@ -37,6 +37,8 @@ check("at mild stop", weather.tempColor(15), "#34D399FF")
 check("at warm stop", weather.tempColor(23), "#FBBF24FF")
 check("above ceiling clamps to red", weather.tempColor(50), "#F87171FF")
 check("interpolated stop valid hex", string.match(weather.tempColor(19), "^#%x%x%x%x%x%xFF$") ~= nil, true)
+check("light mode uses darker stops", weather.tempColor(23, true) ~= weather.tempColor(23, false), true)
+check("light mode valid hex", string.match(weather.tempColor(19, true), "^#%x%x%x%x%x%xFF$") ~= nil, true)
 
 -- ---- todayDot ----
 

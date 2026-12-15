@@ -131,11 +131,11 @@ local function addConnectivityAndInput(ctx: Context, items: { any }, size: numbe
         local pillW = if vertical
             then math.min(size - 2, math.max(math.round(pillH * 1.48), textW))
             else math.max(26, math.round(pillH * 1.45), textW)
-        local radius = math.min(5, math.round(pillH * 0.28))
+        local radius = math.min(4, math.round(pillH * 0.24))
         items[#items + 1] = slot(size,
             ui.stack{ w = pillW, h = pillH, radius = radius,
-                border = "foreground/0.36",
-                borderWidth = 1.1,
+                border = "foreground/0.32",
+                borderWidth = 1,
                 ui.text{ text = layout.short, size = fontSize, weight = "semibold", style = "rounded",
                     color = glass.IDLE_SYMBOL, maxWidth = pillW - 2 } },
             opens({ key = "layout", w = if vertical then nil else pillW + 4, help = layout.name }, "layout"), ctx)
@@ -273,7 +273,10 @@ local function addVolume(ctx: Context, items: { any }, size: number, glyph: numb
                 color = if rounded == 0 then "secondaryForeground" else look.controlTint } }
     elseif volume.muted then
         volumeProps.help = if isBluetooth then volumeHelp("Muted", output.name) else volumeHelp("Muted")
-        icon = look.speakerIcon(0, true, volumeGlyph, look.controlTint, "secondaryForeground")
+        volumeProps.fill = look.statusFill("error", "muted")
+        volumeProps.hover = "error/0.26"
+        volumeProps.pressFill = "error/0.32"
+        icon = look.speakerIcon(0, true, volumeGlyph, look.controlTint, "error")
     elseif isBluetooth then
         volumeProps.help = volumeHelp(if volume.percent then ("Volume " .. volume.percent) else "Volume", output.name)
         icon = look.barGlyph(ctx, { key = "bt-volume-glyph",
@@ -376,7 +379,18 @@ end
 
 -- Commands for keyboard shortcuts and scripts, run with
 -- "omniwmctl shell trigger controls <name>":
---   mic-mute  mutes or unmutes the default input, as the mic tile does
+--   mic-mute   mutes or unmutes the default input, as the mic tile does
+--   wifi       opens or closes the Wi-Fi panel next to the controls capsule
+--   bluetooth  opens or closes the Bluetooth panel
+--   batteries  opens or closes the Batteries panel
+--   volume     opens or closes the Sound panel
+local TRIGGER_PANELS: { [string]: boolean } = table.freeze({
+    wifi = true,
+    bluetooth = true,
+    batteries = true,
+    volume = true,
+}) :: any
+
 function trigger(ctx: Context, event: any)
     if event.source == "host" then
         return
@@ -384,6 +398,11 @@ function trigger(ctx: Context, event: any)
     if event.name == "mic-mute" then
         if util.once("mic-mute", 0.5) then
             omniwm.run("microphone mute")
+        end
+    elseif TRIGGER_PANELS[event.name] then
+        ctx.state.panel = event.name
+        if util.once("controls-panel", 0.25) then
+            omniwm.run("shell toggle controls")
         end
     end
 end

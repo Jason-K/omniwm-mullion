@@ -155,10 +155,10 @@ do
     check("duo: on the panel", group._kind, "column")
     local lens = find(group, "selection")
     check("duo: lens", lens ~= nil, true)
-    -- The active workspace keeps its pill, the bottom padded by 3 pt.
+    -- The active workspace keeps its pill, top padded by 2 pt and bottom by 3 pt.
     check("duo: active pill kept", find(group, "ws-1"), pills[1])
     check("duo: active padded", pills[1][2].h, 19)
-    check("duo: lens over the padded active", lens and lens.h, 83)
+    check("duo: lens over the padded active", lens and lens.h, 85)
     -- An inactive occupied workspace: a tile keeping the pill's click, with
     -- its apps in the help and its unread badge as a dot.
     local tile = find(group, "ws-2")

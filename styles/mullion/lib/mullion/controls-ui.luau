@@ -21,9 +21,10 @@ local SLIDER_MOTION = table.freeze({ response = 0.18, bounce = 0 })
 local THUMB_MORPH = table.freeze({ response = 0.22, bounce = 0.16 })
 local controls = {}
 
--- The height of a panel's slider row (the Sound and Display sliders); the
--- track and knob keep controls.slider's Regular sizes.
-controls.SLIDER_H = 24
+-- The height of a panel's slider row (the Sound and Display sliders): 28 pt
+-- matches macOS's default control hit target (and enlarges touch reach without
+-- growing the 4/6 pt track or 20x16 thumb).
+controls.SLIDER_H = 28
 
 local emptyTrack = glass.emptyTrack
 
@@ -241,6 +242,7 @@ function controls.volumeRow(L, ctx, opts)
         controls.slider(ctx, { key = key .. "-volume", w = opts.sliderW, h = controls.SLIDER_H,
             value = level, muted = muted,
             dragging = dragging,
+            help = "Output volume",
             onChange = drag.handler(dragKey, drag.setPercent("volume"), true) }),
         controls.trailingValue(L, ctx, { key = key, symbol = "speaker.wave.3.fill", size = 13,
             level = level, muted = muted, dragging = dragging }) }

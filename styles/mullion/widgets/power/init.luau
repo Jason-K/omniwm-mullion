@@ -38,7 +38,7 @@ function render(ctx: Context)
     if not menubar.shows(ctx, "power") then
         return ui.box{ w = 1, h = 1 }
     end
-    return look.bar(ctx, { onClick = ui.popout, help = "Power",
+    return look.bar(ctx, { onClick = ui.popout, help = "Open Power menu",
         look.barGlyph(ctx, { name = "power", size = look.controlGlyph * look.scale(ctx) * look.captionlessGlyph,
             weight = "semibold", color = look.controlTint }) })
 end

@@ -20,17 +20,13 @@
 interval = 60
 
 local look = require("../lib/look")
+local actions = require("../lib/actions")
 local audio = require("../lib/audio")
 local media = require("../lib/media")
 local controlCenter = require("../lib/mullion/control-center")
 local sliderDrag = require("../lib/mullion/slider-drag")
 
 local CONTENT = look.panelWidth("control-center")
-local INNER = CONTENT - 24
-local function card(props)
-    props.w = CONTENT
-    return look.group(props)
-end
 
 -- Each display's slider holds its own drag and released level
 -- (lib/mullion/slider-drag.luau), so the thumb stays where it was let go
@@ -43,23 +39,23 @@ local function brightnessSlider(ctx, display)
     local function apply(value: number)
         controlCenter.setBrightness(state, display, value * 100)
     end
-    return ui.row{ w = INNER, gap = 8,
+    return ui.row{ w = CONTENT, gap = 8,
         look.glyph{ name = "sun.max", w = 18, h = 18 },
-        ui.slider{ key = "display-brightness-" .. id, value = level, w = INNER - 76, h = 16,
-            color = "accent", help = display.name,
+        ui.slider{ key = "display-brightness-" .. id, value = level, w = CONTENT - 76, h = 24,
+            color = "accent", help = display.name .. " brightness",
             onChange = sliderDrag.handler(dragKey, apply) },
         look.text{ text = ctx.format.percent(level), size = 12, w = 42, reserve = ctx.format.percent(1) } }
 end
 
-local function brightnessCard(ctx, unavailable: string)
+local function brightnessSection(ctx, unavailable: string)
     -- OmniWM's displays, plus those Dimmerly sets when its option is on.
     local displays = controlCenter.brightnessDisplays(ctx)
-    local rows = { w = INNER, gap = 8, center = false }
+    local rows = { w = CONTENT, gap = 8, center = false }
     for _, display in displays do
         local control = if display.available then brightnessSlider(ctx, display) else
             look.text{ text = unavailable, size = 13, color = "secondaryForeground" }
-        rows[#rows + 1] = ui.column{ w = INNER, gap = 4, center = false,
-            look.text{ text = display.name, size = 13, maxWidth = INNER }, control }
+        rows[#rows + 1] = ui.column{ w = CONTENT, gap = 4, center = false,
+            look.text{ text = display.name, size = 13, weight = "medium", maxWidth = CONTENT }, control }
     end
     if #displays == 0 then
         rows[#rows + 1] = look.text{ text = unavailable, size = 13, color = "secondaryForeground" }
@@ -67,58 +63,61 @@ local function brightnessCard(ctx, unavailable: string)
         rows.h = 240
         rows.scroll = true
     end
-    return card{ look.heading("Brightness"), ui.column(rows) }
+    return ui.column{ w = CONTENT, gap = 6, center = false, look.sectionLabel("Brightness", CONTENT), ui.column(rows) }
 end
 
--- Adds a card about connecting Dimmerly to `cards`: what is going on, and a
+-- Adds Dimmerly connection rows to `sections`: what is going on, and a
 -- click that asks Dimmerly for approval when that is what is missing. While
--- OmniWM doesn't let Control Center connect to 127.0.0.1, one more card
+-- OmniWM doesn't let Control Center connect to 127.0.0.1, one more row
 -- opens its Settings. Nothing once Dimmerly's displays are there.
-local function addDimmerly(ctx, cards)
+local function addDimmerly(ctx, sections)
     local status = controlCenter.dimmerlyStatus(ctx)
     if not status then
         return
     end
     local connect = if status.connect then controlCenter.connectDimmerly else nil
-    local textW = INNER - 48
-    cards[#cards + 1] = card{ key = "dimmerly-status", hover = if connect then look.hover else nil, onClick = connect,
-        ui.row{ w = INNER, gap = 8,
+    local textW = CONTENT - 48
+    sections[#sections + 1] = look.divider(ctx, CONTENT)
+    sections[#sections + 1] = ui.column(look.pressable({ key = "dimmerly-status", w = CONTENT, pad = 4,
+        radius = look.radius(8), center = false, hover = if connect then look.hover else nil, onClick = connect,
+        ui.row{ w = CONTENT - 8, gap = 8,
             look.glyph{ name = "sun.max", w = 22, h = 16, color = "secondaryForeground" },
             ui.column{ grow = 1, gap = 2, center = false,
-                look.text{ text = status.title, size = 13, maxWidth = textW },
+                look.text{ text = status.title, size = 13, weight = "medium", maxWidth = textW },
                 look.text{ text = status.text, size = 11, lines = 3, color = "secondaryForeground", maxWidth = textW } },
             if connect then look.glyph{ name = "chevron.right", w = 10, h = 10, color = "secondaryForeground" }
-                else ui.box{ w = 10, h = 10 } } }
+                else ui.box{ w = 10, h = 10 } } }, 0.98))
     if status.permission then
-        cards[#cards + 1] = card{ key = "dimmerly-permission", hover = look.hover, onClick = "open-settings",
-            ui.row{ w = INNER, gap = 8,
-                look.glyph{ name = "gearshape", w = 22, h = 16 },
-                look.text{ text = "OmniWM Settings…", size = 13, grow = 1 },
-                look.glyph{ name = "chevron.right", w = 10, h = 10, color = "secondaryForeground" } } }
+        sections[#sections + 1] = ui.row(look.pressable({ key = "dimmerly-permission", w = CONTENT, pad = 4,
+            radius = look.radius(8), gap = 8, hover = look.hover, onClick = "open-settings",
+            look.glyph{ name = "gearshape", w = 22, h = 16, color = "secondaryForeground" },
+            look.text{ text = "OmniWM Settings…", size = 13, weight = "medium", grow = 1 },
+            look.glyph{ name = "chevron.right", w = 10, h = 10, color = "secondaryForeground" } }, 0.98))
     end
 end
 
+-- Unified hairline-divided Displays detail matching Sound, Wi-Fi and Bluetooth.
 local function displays(ctx)
     local unavailable = "Unavailable"
     local nightShift = ctx.data.nightShift
     local available = nightShift and nightShift.available
     local enabled = available and nightShift.enabled
     local nightShiftStatus = if not available then unavailable elseif enabled then "On" else "Off"
-    local cards = { w = CONTENT, gap = 8, center = false, brightnessCard(ctx, unavailable) }
-    addDimmerly(ctx, cards)
-    cards[#cards + 1] = card{ hover = if available then look.hover else nil,
+    local nightShiftHelp = if not available then "Night Shift: Unavailable"
+        elseif enabled then "Turn off Night Shift" else "Turn on Night Shift"
+    local sections = { w = CONTENT, gap = 8, center = false, brightnessSection(ctx, unavailable) }
+    addDimmerly(ctx, sections)
+    sections[#sections + 1] = look.divider(ctx, CONTENT)
+    sections[#sections + 1] = ui.column(look.pressable({ w = CONTENT, pad = 4, radius = look.radius(8), center = false,
+        hover = if available then look.hover else nil, help = nightShiftHelp,
         onClick = if not available then nil elseif enabled then "night-shift off" else "night-shift on",
-        ui.row{ w = INNER, gap = 8,
+        ui.row{ w = CONTENT - 8, gap = 8,
             look.glyph{ name = "sun.horizon", w = 22, h = 16,
                 color = if enabled then "accent" else "secondaryForeground" },
-            look.text{ text = "Night Shift", size = 13, grow = 1 },
-            look.text{ text = nightShiftStatus, size = 13, color = "secondaryForeground" } } }
-    cards[#cards + 1] = card{ hover = look.hover, onClick = "brightness settings",
-        ui.row{ w = INNER, gap = 8,
-            look.glyph{ name = "display", w = 22, h = 16 },
-            look.text{ text = "Displays Settings…", size = 13, grow = 1 },
-            look.glyph{ name = "chevron.right", w = 10, h = 10, color = "secondaryForeground" } } }
-    return ui.column(cards)
+            look.text{ text = "Night Shift", size = 13, weight = "medium", grow = 1 },
+            look.text{ text = nightShiftStatus, size = 13, color = "secondaryForeground" } } }, 0.98))
+    sections[#sections + 1] = actions.row("display", "Displays Settings…", "brightness settings", CONTENT)
+    return ui.column(sections)
 end
 
 -- The body under the heading: Overview, or the detail opened from it.
@@ -133,7 +132,7 @@ local DETAILS = {
 
 function render(ctx: Context)
     local state = { symbol = "switch.2" }
-    local behaviour = { onClick = ui.popout, onPress = controlCenter.reset, help = "Control Center" }
+    local behaviour = { onClick = ui.popout, onPress = controlCenter.reset, help = "Open Control Center" }
     local button = look.controlCenterBar(ctx, state)
     for key, value in behaviour do
         button[key] = value

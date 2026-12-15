@@ -217,9 +217,10 @@ local function microphoneRow(ctx, width: number)
         local micLevel = drag.level(ctx.state, "micDrag", mic.volume / 100)
         local micDragging = drag.active(ctx.state, "micDrag")
         -- 22 pt button + two 8 pt gaps + 34 pt trailing mono percentage box.
-        row[#row + 1] = look.slider(ctx, { key = "mic-volume", w = math.max(80, width - 72), h = 24,
+        row[#row + 1] = look.slider(ctx, { key = "mic-volume", w = math.max(80, width - 72), h = 28,
             value = micLevel, muted = muted,
             dragging = micDragging,
+            help = "Microphone input volume",
             onChange = drag.handler("micDrag", drag.setPercent("microphone"), true) })
         row[#row + 1] = ui.row{ w = 34, gap = 0,
             ui.box{ grow = 1 },
@@ -307,10 +308,11 @@ function audio.content(ctx, requested: number?, m)
                     look.text{ text = ctx.format.percent(level), size = 11, weight = "semibold",
                         style = "mono", w = 78, color = "foreground", decorative = true,
                         opacity = if dragging then 1 else 0, animate = look.gentle } },
-                look.slider(ctx, { key = "app-slider:" .. app.id, w = math.max(60, width - 142), h = 22,
+                look.slider(ctx, { key = "app-slider:" .. app.id, w = math.max(60, width - 142), h = 24,
                     trackH = 4, thumbW = 16, thumbH = 12,
                     value = level, muted = app.muted,
                     dragging = dragging,
+                    help = app.name .. " volume",
                     onChange = drag.handler(key, drag.setPercent(app.command), true) }),
                 look.muteButton(app.muted, app.mute, { key = "app-mute:" .. app.id, w = 22, h = 22 }, app.symbol) }
         end
@@ -340,14 +342,14 @@ local VOLUME_STEP = 2
 -- volume, click opens the sound panel (its mute button mutes).
 -- inPlace: the click opens the panel as the pill's own popout, next to the
 -- button (the widget's popout shows it when ctx.state.panel is "volume");
--- otherwise "shell toggle volume" opens the volume widget's.
+-- otherwise "shell trigger controls volume" opens it through controls.
 -- hudKey: optional ctx.state key for transient scroll-HUD feedback (scroll-hud.luau).
 function audio.volumeControls(props: { [any]: any }, inPlace: boolean?, hudKey: string?): { [any]: any }
     props.onClick = function(next)
         if inPlace then
             next.state.panel = "volume"
         else
-            omniwm.run("shell toggle volume")
+            omniwm.run("shell trigger controls volume")
         end
     end
     props.popout = inPlace == true

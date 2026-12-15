@@ -92,9 +92,10 @@ end
 -- pill row. text nil: the symbol alone, larger (look.captionlessGlyph),
 -- centred in a plain tile.
 function pills.captionedTile(ctx, size: number, glyph: number, symbol: string, text: string?, color: string?, props)
+    local idle = glass.idleSymbol(ctx)
     if not text then
         return pills.tile(size, L.barGlyph(ctx, { name = symbol, size = glyph * L.captionlessGlyph,
-            color = color or IDLE_SYMBOL }), props, ctx)
+            color = color or idle }), props, ctx)
     end
     props = props or {}
     if props.onClick or props.onRightClick or props.onScroll then
@@ -110,7 +111,7 @@ function pills.captionedTile(ctx, size: number, glyph: number, symbol: string, t
         local side = math.max(3, math.round(size * 0.24) - gap)
         props.gap = gap
         props[1] = ui.box{ w = side, h = 1 }
-        props[2] = L.barGlyph(ctx, { name = symbol, size = glyph, color = color or IDLE_SYMBOL })
+        props[2] = L.barGlyph(ctx, { name = symbol, size = glyph, color = color or idle })
         props[3] = ui.text{ text = text, size = math.max(11, glass.barTextSize(ctx) - 1),
             weight = "semibold", color = color or "secondaryForeground" }
         props[4] = ui.box{ w = side, h = 1 }
@@ -122,7 +123,7 @@ function pills.captionedTile(ctx, size: number, glyph: number, symbol: string, t
     props.center = true
     props.radius = size / 2
     props[1] = ui.box{ w = 1, h = 2 }
-    props[2] = L.barGlyph(ctx, { name = symbol, size = glyph, color = color or IDLE_SYMBOL })
+    props[2] = L.barGlyph(ctx, { name = symbol, size = glyph, color = color or idle })
     props[3] = ui.text{ text = text, size = glass.CAPTION_SIZE, weight = "semibold",
         color = color or "secondaryForeground", maxWidth = size - 2 }
     props[4] = ui.box{ w = 1, h = 2 }
@@ -195,14 +196,15 @@ end
 -- since that is when calls start to break up.
 function pills.wifiIcon(ctx, state)
     local glyph = L.controlGlyph * L.scale(ctx)
+    local idle = glass.idleSymbol(ctx)
     if state.wired then
-        return L.barGlyph(ctx, { name = "network", size = glyph * 1.15, color = IDLE_SYMBOL })
+        return L.barGlyph(ctx, { name = "network", size = glyph * 1.15, color = idle })
     elseif not state.power then
         return L.barGlyph(ctx, { name = "wifi.slash", size = glyph * 1.15, color = IDLE_HINT })
     end
     local level = pills.steadyWifiLevel(ctx, state)
     local weak = state.connected and level == 0
-    return glass.wifiFan(level, glyph * 1.15, if weak then "warning" else IDLE_SYMBOL,
+    return glass.wifiFan(level, glyph * 1.15, if weak then "warning" else idle,
         if weak then "warning/0.3" else nil)
 end
 
@@ -213,8 +215,9 @@ end
 function pills.bluetoothIcon(ctx, state)
     local size = L.controlGlyph * L.scale(ctx) * 1.12
     local rune = size * 0.85
+    local idle = glass.idleSymbol(ctx)
     local connected = state.power and state.connected > 0
-    local runeColor = if connected then IDLE_SYMBOL
+    local runeColor = if connected then idle
         elseif state.power then "foreground/0.68"
         else IDLE_HINT
     local stack = { w = size, h = size,
@@ -223,14 +226,14 @@ function pills.bluetoothIcon(ctx, state)
     if connected then
         local dot = math.max(3.5, size * 0.22)
         stack[#stack + 1] = ui.box{ align = "bottomTrailing", w = dot, h = dot, radius = dot / 2,
-            fill = IDLE_SYMBOL, shadow = glass.BADGE_SHADOW, shadowRadius = 1.5, decorative = true }
+            fill = idle, shadow = glass.BADGE_SHADOW, shadowRadius = 1.5, decorative = true }
     end
     return ui.stack(stack)
 end
 
 function pills.controlCenterBar(ctx, state)
     local glyph = L.controlGlyph * L.scale(ctx) * L.captionlessGlyph
-    return menuBarTile(ctx, "controlCenter", L.barGlyph(ctx, { name = state.symbol, size = glyph, color = IDLE_SYMBOL }))
+    return menuBarTile(ctx, "controlCenter", L.barGlyph(ctx, { name = state.symbol, size = glyph, color = glass.idleSymbol(ctx) }))
 end
 
 -- Weather tile: the condition symbol and the temperature, beside each
@@ -239,17 +242,18 @@ function pills.weatherBar(ctx, state)
     local vertical = glass.isVertical(ctx)
     local w = pillWidth(ctx)
     local glyph = L.controlGlyph * L.scale(ctx)
+    local idle = glass.idleSymbol(ctx)
     if not vertical then
         return pills.barButton(ctx, {
             hover = HOVER,
             gap = 5,
-            L.barGlyph(ctx, { name = state.symbol, size = glyph, color = IDLE_SYMBOL }),
-            ui.text{ text = state.temp, size = glass.barTextSize(ctx), weight = "semibold", color = "foreground/0.9" },
+            L.barGlyph(ctx, { name = state.symbol, size = glyph, color = idle }),
+            ui.text{ text = state.temp, size = glass.barTextSize(ctx), weight = "semibold", color = idle },
         })
     end
     return pills.barButton(ctx, {
         hover = HOVER,
-        L.barGlyph(ctx, { name = state.symbol, size = glyph, color = IDLE_SYMBOL }),
+        L.barGlyph(ctx, { name = state.symbol, size = glyph, color = idle }),
         ui.text{ text = state.temp, size = glass.CAPTION_SIZE, weight = "semibold",
             color = IDLE_HINT, maxWidth = w - 2 },
     })
@@ -286,7 +290,7 @@ end
 function pills.barButton(ctx, props)
     if props.symbol then
         table.insert(props, 1, L.barGlyph(ctx, { name = props.symbol, size = L.px(ctx, "symbol"),
-            color = props.tint or IDLE_SYMBOL }))
+            color = props.tint or glass.idleSymbol(ctx) }))
     end
     local fit = props.fit == true
     local explicitSide = props.side

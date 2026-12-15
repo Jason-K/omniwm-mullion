@@ -168,7 +168,7 @@ local function hero(ctx: Context, mac: any, width: number)
     end
     return ui.row(look.pressable({ w = width, gap = 12, pad = 3, radius = 12,
         onClick = mac.settings, hover = look.controlHover,
-        help = "Battery Settings…",
+        help = "Open Battery Settings",
         ring("laptopcomputer", mac.level, ringColor, HERO),
         ui.column(lines),
         look.glyph{ name = "chevron.right", size = 11, color = "secondaryForeground" } }, 0.98))

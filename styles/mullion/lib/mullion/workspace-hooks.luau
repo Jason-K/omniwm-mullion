@@ -160,7 +160,8 @@ function hooks.windowIcon(icon, glyph, item, style, m)
     -- No pressScale here: on this inner node it takes the click, so the
     -- slot's "window focus" never ran. OmniWM's slot has no press motion.
     icon.radius = 7
-    icon.hoverScale = 1
+    icon.hoverScale = 1.06
+    icon.hoverAnimate = "smooth"
     local cross = inner(m)
     if style.vertical then
         icon.w = cross
@@ -172,10 +173,11 @@ function hooks.windowIcon(icon, glyph, item, style, m)
         -- so they don't swell toward the lens edges.
         glyph.w = m.icon / 1.1
         glyph.h = m.icon / 1.1
-        -- Center a 2.2 pt dot (2.42 pt at 1.1x focus scale) in the gutter
-        -- between the selection lens border and the centered app icon,
-        -- compensating for OmniWM's 1.1x scale around the slot center.
-        local dotSize = 2.2
+        -- Center a 3.0 pt dot (3.3 pt at 1.1x focus scale, closer to the
+        -- macOS 27 Dock's 4 pt indicator) in the gutter between the selection
+        -- lens border and the centered app icon, compensating for OmniWM's
+        -- 1.1x scale around the slot center.
+        local dotSize = 3.0
         local gutter = math.max(2, (cross - m.icon) / 2)
         local unscaledCenter = cross / 2 - (cross / 2 - gutter / 2) / 1.1
         local dotInset = math.max(if style.vertical then 1.5 else 1.0, unscaledCenter - dotSize / 2)

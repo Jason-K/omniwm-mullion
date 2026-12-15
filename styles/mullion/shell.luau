@@ -38,43 +38,39 @@ return {
     center = {
         -- Vertical Live Activity zone (hidden at rest, iPhone Duo Dynamic
         -- Island model): active mic/camera, meeting countdown, Now Playing,
-        -- window mode, and system alerts without shifting the top or bottom
-        -- capsules.
+        -- window mode, system alerts, and the helper's AirPods noise control
+        -- orb without shifting the top or bottom capsules.
         "mic",
         "live",
+        -- Mullion's helper, one approval. Reads what the macOS menu bar shows,
+        -- reads iPhone/iPad/Watch and Logitech batteries, and draws the
+        -- AirPods noise control orb here while AirPods play. Otherwise draws
+        -- nothing.
+        "helper",
     },
     trailing = {
-        -- Hidden widgets that draw nothing: their panels open from
-        -- "shell toggle <name>" (keyboard shortcuts), and System Stats from
-        -- Live Activity alerts. The System capsule (controls) draws Wi-Fi,
-        -- Bluetooth, batteries and volume itself, next to the tile clicked;
-        -- Live Activity draws Now Playing. Listed first so their anchor
-        -- spacing sits above the pill, not under it.
+        -- Hidden 1x1 anchor for OmniWM's own System Stats panel (opened from
+        -- Live Activity alerts or "shell toggle system-stats"). Wi-Fi,
+        -- Bluetooth, Batteries and Sound open through controls' triggers
+        -- ("shell trigger controls <name>") and Now Playing through live
+        -- ("shell trigger live media"), so they need no anchor widgets here.
         "system-stats",
-        -- Batteries panel (Mac and Bluetooth devices).
-        "batteries",
+        -- Lock, sleep, log out, restart, shut down (kept away from the bottom
+        -- corner so the Clock keeps the Fitts's Law corner anchor).
+        "power",
         -- Hidden menu bar items, while OmniWM's Hidden Bar is on.
         "tray",
-        "wifi",
-        "bluetooth",
-        "control-center",
+        -- Notifications bell (hidden while in the macOS menu bar; kept above
+        -- controls so its hidden anchor never widens the gap above Clock).
         "notifications",
-        "media",
-        "volume",
-        -- Mullion's helper, one approval. It reads what the macOS menu bar
-        -- shows, so tiles that repeat it show only while it doesn't (its
-        -- options set each to auto, always or never), draws the AirPods noise
-        -- control orb (pods-control) on the bar while AirPods play, and reads
-        -- iPhone, iPad, Apple Watch (libimobiledevice) and Logitech (OpenLogi)
-        -- batteries. Otherwise it draws nothing.
-        "helper",
         -- Unified System & Connectivity capsule (Wi-Fi, Bluetooth, keyboard
-        -- layout, batteries, volume).
+        -- layout, batteries, volume), flowing into Control Center and Clock
+        -- with even spacing, matching macOS's menu bar order.
         "controls",
-        -- Hours over minutes and the date; click for the calendar.
+        "control-center",
+        -- Hours over minutes and the date; click for the calendar. Owns the
+        -- bottom corner anchor.
         "clock",
-        -- Lock, sleep, log out, restart, shut down.
-        "power",
     },
     -- On a crowded bar the last ones give way first.
     priority = {
@@ -89,8 +85,6 @@ return {
         "notifications",
         "power",
         "control-center",
-        "wifi",
-        "bluetooth",
         "weather",
         "tray",
         "columns",

@@ -53,8 +53,10 @@ To add in **Add Widget…**, on the same glass tile: **Weather**, the **Column m
 Bind these to keys (in `init.luau` or a launcher such as Raycast), or run them from a script:
 
 ```sh
-omniwmctl shell trigger live join           # join the meeting the Live Activity shows, else one on now
-omniwmctl shell trigger controls mic-mute   # mute or unmute the microphone
+omniwmctl shell trigger live join        # join the current meeting
+omniwmctl shell trigger live media       # toggle Now Playing
+omniwmctl shell trigger controls mic-mute # mute/unmute microphone
+omniwmctl shell trigger controls volume  # toggle Sound (or wifi, bluetooth, batteries)
 ```
 
 `join` opens the same call link as the calendar's **Join** button, so it needs the Mullion helper. A style installed from GitHub or Community opens links by itself only after you allow it (**Settings > Network & Permissions > Opening Links**). Each runs once, however many displays show the bar.

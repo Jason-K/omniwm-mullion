@@ -84,10 +84,10 @@ function meetings.joinButton(url: string, compact: boolean?)
         help = if service then string.format("Join on %s", service) else "Join",
         hoverAnimate = "smooth", pressScale = 0.94, pressAnimate = look.spring, animate = look.gentle,
         onClick = meetings.joiner(url),
-        ui.box{ w = 5, h = 1 },
+        ui.box{ w = 10, h = 1 },
         look.glyph{ name = "video.fill", size = 11, color = "accentForeground" },
-        look.text{ text = "Join", size = 13, weight = "semibold", color = "accentForeground" },
-        ui.box{ w = 5, h = 1 } }
+        look.text{ text = "Join", size = 13, weight = "medium", color = "accentForeground" },
+        ui.box{ w = 10, h = 1 } }
 end
 
 -- The meeting card: a minute before a meeting with a call, the Live
@@ -126,9 +126,9 @@ end
 local function cardButton(key: string, label: string, symbol: string?, primary: boolean, onClick: any, help: string?)
     local color = if primary then "accentForeground" else "foreground"
     local props = { key = key, w = BUTTON_W, h = BUTTON_H, gap = 6, radius = BUTTON_H / 2, help = help,
-        fill = if primary then "accent" else "foreground/0.12",
-        hover = if primary then "accent/0.86" else "foreground/0.18",
-        pressFill = if primary then "accent/0.74" else "foreground/0.24",
+        fill = if primary then "accent" else "foreground/0.17",
+        hover = if primary then "accent/0.86" else "foreground/0.21",
+        pressFill = if primary then "accent/0.74" else "foreground/0.25",
         onClick = onClick, ui.box{ key = "lead", grow = 1, h = 1 } }
     if symbol then
         props[#props + 1] = look.glyph{ name = symbol, size = 11, color = color }

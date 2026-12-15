@@ -136,7 +136,7 @@ function palette.add(hooks, theme)
         if m.browseModes then
             row[#row + 1] = ui.stack(pressable({ w = CONTROL, h = CONTROL, radius = CONTROL / 2,
                 onClick = "palette menu modes", help = "Browse modes",
-                ui.symbol{ name = "ellipsis.circle", size = 17, color = "secondaryForeground" } }, theme.hover, theme.press))
+                ui.symbol{ name = "square.grid.2x2", size = 16, color = "secondaryForeground" } }, theme.hover, theme.press))
         end
         if m.query ~= "" then
             row[#row + 1] = ui.stack(pressable({ w = 22, h = 22, radius = 11,

@@ -98,8 +98,9 @@ local function cover(m)
             fill = "background/0.88", shadow = glass.BADGE_SHADOW, shadowRadius = glass.BADGE_SHADOW_RADIUS,
             ui.icon{ app = m.bundle, w = 14, h = 14, placeholder = "music.note" } }
     end
+    local openHelp = if m.app and m.app ~= "" then "Open " .. m.app else "Open media player"
     return ui.stack(glass.pressable({ w = ART, h = ART, radius = 12,
-        onClick = media.openPlayer(m.bundle, m.open), help = "Open", ui.stack(inner) }, 0.96))
+        onClick = media.openPlayer(m.bundle, m.open), help = openHelp, ui.stack(inner) }, 0.96))
 end
 
 -- Mini 3-bar equalizer button in the title row: reacts to live system audio
@@ -164,7 +165,7 @@ local function equalizerButton(ctx, m)
         radius = 11,
         hover = glass.HOVER,
         onClick = media.openPlayer(m.bundle, m.open),
-        help = "Open",
+        help = if m.app and m.app ~= "" then "Open " .. m.app else "Open media player",
         eq,
     }))
 end
@@ -261,8 +262,8 @@ local function scrubRow(L, ctx, m, rightW: number)
     local timeColor = if dragging then "foreground" else "secondaryForeground"
     local timeWeight = if dragging then "semibold" else "regular"
     return ui.column{ key = "panel-scrub", w = rightW, h = RIGHT_SLOT_H, gap = 1, center = false,
-        controls.scrubBar(ctx, { key = "media-scrub", w = rightW, h = 18, trackH = 4,
-            value = fraction, dragging = dragging, onChange = onSeek }),
+        controls.scrubBar(ctx, { key = "media-scrub", w = rightW, h = 20, trackH = 4,
+            value = fraction, dragging = dragging, help = "Playback position", onChange = onSeek }),
         ui.row{ w = rightW,
             L.text{ text = media.formatClock(position), size = 11, weight = timeWeight, style = "mono",
                 color = timeColor, animate = glass.GENTLE },
@@ -402,7 +403,7 @@ local function playerRows(L, ctx, contentW: number): { any }
             help = (if p.playing then "Pause " else "Play ") .. p.app,
             ui.icon{ app = p.bundle, w = 26, h = 26, placeholder = "music.note" },
             ui.column{ grow = 1, gap = 0, center = false,
-                L.text{ text = p.app .. (if p.playing then " · playing" else " · paused"), size = 11,
+                L.text{ text = p.app .. (if p.playing then " · Playing" else " · Paused"), size = 11,
                     color = "secondaryForeground" },
                 L.text{ text = song, size = 13, weight = "medium", maxWidth = contentW - 84 } },
             L.glyph{ name = if p.playing then "pause.fill" else "play.fill", size = 15, w = 24, h = 24,

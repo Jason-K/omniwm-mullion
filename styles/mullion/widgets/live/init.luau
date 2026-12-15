@@ -492,6 +492,14 @@ function trigger(ctx: Context, event: any)
                 omniwm.log("mullion: no meeting with a call link to join")
             end
         end
+    elseif event.name == "media" then
+        if event.source == "host" then
+            return
+        end
+        ctx.state.panel = nil
+        if util.once("live-media", 0.25) then
+            omniwm.run("shell toggle live")
+        end
     elseif event.name == "seek" then
         local target = tonumber(event.value)
         if target then

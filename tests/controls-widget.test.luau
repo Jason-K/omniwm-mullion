@@ -65,4 +65,21 @@ do
     host.check("volume hud: short", #shown.help <= MAX, true)
 end
 
+-- Triggers select the panel on every bar and toggle controls once.
+do
+    host.reset()
+    host.clock = 100
+    for _, panel in { "wifi", "bluetooth", "batteries", "volume" } do
+        local barA, barB = host.ctx({}), host.ctx({})
+        controls.trigger(barA, { name = panel })
+        controls.trigger(barB, { name = panel })
+        host.check("trigger " .. panel .. ": bar A panel", barA.state.panel, panel)
+        host.check("trigger " .. panel .. ": bar B panel", barB.state.panel, panel)
+        host.check("trigger " .. panel .. ": toggles once", #host.calls, 1)
+        host.check("trigger " .. panel .. ": command", host.calls[1][2], "shell toggle controls")
+        host.reset()
+        host.clock += 1
+    end
+end
+
 host.done("controls-widget")

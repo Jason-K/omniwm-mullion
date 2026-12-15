@@ -18,20 +18,23 @@ local glass = {}
 -- so the glass stays luminous while remaining readable even over bright white
 -- wallpapers in Dark Mode. The tall workspace column crosses the most
 -- wallpaper and takes a slightly steadier tint.
-local TINT = table.freeze({ light = "background/0.08", dark = "background/0.24" })
-local COLUMN_TINT = table.freeze({ light = "background/0.09", dark = "background/0.25" })
+-- Over-wallpaper Liquid Glass tint modeled on the macOS 27 UI Kit's Dark Dock
+-- (#3A3A3C ~45% dark, #ECECEC ~40% light) so capsules keep a luminous frosted
+-- silhouette over both pitch-black wallpapers and bright streaks.
+local TINT = table.freeze({ light = "#ECECEC66", dark = "#3A3A3C73" })
+local COLUMN_TINT = table.freeze({ light = "#ECECEC6E", dark = "#3A3A3C7A" })
 local POPOVER_TINT = table.freeze({ light = "background/0.10", dark = "background/0.28" })
 local SELECTION_TINT = table.freeze({ light = "accent/0.82", dark = "accent/0.58" })
--- Active workspace lens over Liquid Glass (Option B: subtle accent-tinted
--- glass): a translucent accent wash with a crisp accent hairline rim on the
--- keyboard-focused display, clearly readable from peripheral vision without
--- turning into an opaque block. Displays without keyboard focus keep a calm
+-- Active workspace lens over Liquid Glass: in Dark Mode a translucent accent
+-- wash with a crisp accent hairline rim; in Light Mode a neutral glass lens
+-- with an accent symbol (matching the macOS 27 Sidebar kit) so warm wallpapers
+-- never muddy an accent wash. Displays without keyboard focus keep a calm
 -- neutral lens so accent color always marks where keyboard input goes.
-local SIDEBAR_TINT = table.freeze({ light = "accent/0.22", dark = "accent/0.22" })
-local SIDEBAR_AWAY_TINT = table.freeze({ light = "foreground/0.09", dark = "foreground/0.11" })
-local SIDEBAR_RIM = table.freeze({ light = "accent/0.40", dark = "accent/0.34" })
+local SIDEBAR_TINT = table.freeze({ light = "foreground/0.09", dark = "accent/0.22" })
+local SIDEBAR_AWAY_TINT = table.freeze({ light = "foreground/0.07", dark = "foreground/0.11" })
+local SIDEBAR_RIM = table.freeze({ light = "foreground/0.14", dark = "accent/0.34" })
 local SIDEBAR_AWAY_RIM = table.freeze({ light = "foreground/0.08", dark = "foreground/0.07" })
-local SIDEBAR_ACTIVE_SYMBOL = table.freeze({ light = "foreground", dark = "foreground" })
+local SIDEBAR_ACTIVE_SYMBOL = table.freeze({ light = "accent", dark = "foreground" })
 
 -- Whether the widget draws in Light Mode. Without a context or a reported
 -- appearance it is Dark Mode, the look Mullion's glass is tuned for.
@@ -58,8 +61,13 @@ end
 -- Primary bar symbols in monochrome foreground vibrancy; captions and hints
 -- step down to secondaryForeground for clear two-level hierarchy.
 -- The macOS 27 UI Kit's toolbar symbols on glass are white 96% in Dark Mode
--- and #363636 (black about 79%) in Light; 90% sits between the two.
+-- and #363636 (black ~79%) in Light Mode.
+local IDLE_SYMBOL_PAIR = table.freeze({ light = "foreground/0.80", dark = "foreground/0.96" })
 glass.IDLE_SYMBOL, glass.IDLE_HINT = "foreground/0.9", "secondaryForeground"
+
+function glass.idleSymbol(ctx: Context?): string
+    return tint(ctx, IDLE_SYMBOL_PAIR)
+end
 
 -- Motion, after the taut Liquid Glass feel of macOS 27 Control Center and Dock:
 -- crisp springs instead of fixed fades; buttons dip slightly while held.
@@ -83,7 +91,7 @@ function glass.hairlineFor(ctx: Context?): number
 end
 
 -- Hairline dividers between sections of a panel, and in the bottom pills.
-glass.SEPARATOR = "foreground/0.12"
+glass.SEPARATOR = "foreground/0.16"
 
 -- The subtle fill of a card or module inside a glass popover (look.group,
 -- Control Center's modules and tab bar). Nested Liquid Glass would double
@@ -95,10 +103,11 @@ function glass.divider(ctx: Context?, width: number)
     return ui.box{ w = width, h = glass.hairlineFor(ctx), fill = glass.SEPARATOR, decorative = true }
 end
 
--- The length of an inset hairline across a capsule `size` thick: 6 pt short
--- of each side, and never under 10 pt.
+-- The length of an inset hairline across a capsule `size` thick: 4 pt short
+-- of each side (~67% of the 42 pt capsule, matching the macOS 27 Dock's 71%
+-- separator proportion), and never under 10 pt.
 function glass.insetSpan(size: number): number
-    return math.max(10, size - 12)
+    return math.max(10, size - 8)
 end
 
 -- An inset hairline across a capsule `size` thick (glass.insetSpan long):
@@ -510,7 +519,7 @@ end
 -- (plus-lighter) in Dark Mode, black 20% + 7% in Light. Plain foreground at a
 -- little more stands in for the plus-lighter blend.
 function glass.emptyTrack(ctx: Context?): string
-    return if glass.isLight(ctx) then "foreground/0.24" else "foreground/0.11"
+    return if glass.isLight(ctx) then "foreground/0.24" else "foreground/0.16"
 end
 
 -- Menus, after the macOS 27 UI Kit's Regular menu (Menus/Dark/Regular): 24 pt
