@@ -146,8 +146,6 @@ export type Shown = {
     url: string?,
     eventId: string?, -- OmniWM's calendar event, for "calendar open"
     alertAt: number?, -- the fresh alert (freshAlert) of this meeting
-    time: string?, -- the event's time as OmniWM words it
-    location: string?,
 }
 
 -- The meeting the Live Activity's tile shows, or nil for no tile:
@@ -170,7 +168,7 @@ function meetings.shown(ctx: Context): Shown?
                     alertAt = if same then fresh.at else nil
                 end
                 return { title = event.title, start = event.start, finish = event["end"], url = url,
-                    eventId = event.id, alertAt = alertAt, time = event.time, location = event.location }
+                    eventId = event.id, alertAt = alertAt }
             end
         end
     end

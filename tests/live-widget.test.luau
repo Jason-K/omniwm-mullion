@@ -252,20 +252,26 @@ check("alerted: manual Join answers the alert", host.store[meetings.ALERT_ANSWER
 T = later(600)
 local routed = host.ctx(linked(T))
 clickTile(routed)
-local dueData = linked(T)
-dueData.vars["mullion.alert"] = host.encode({ at = T, title = "Standup", start = T + 120, finish = T + 1800, url = URL_B })
-local dueCtx = host.ctx(dueData)
-dueCtx.state = routed.state
 local function title(tree): string?
     local node = find(tree, "title")
     return node and node.text
 end
-check("due over manual: the due card", title(live.popout(dueCtx)), "Standup")
+local routedCard = live.popout(routed)
+check("due over manual: the manual card is open first", title(routedCard), "Review")
+check("due over manual: manual, not an alert", find(routedCard, "open-event") ~= nil, true)
+local dueData = linked(T)
+dueData.vars["mullion.alert"] = host.encode({ at = T, title = "Standup", start = T + 120, finish = T + 1800, url = URL_B })
+local dueCtx = host.ctx(dueData)
+dueCtx.state = routed.state
 host.reset()
 live.trigger(dueCtx, { name = "alert" })
 check("due over manual: no toggle", #host.calls, 0)
+check("due over manual: the due card", title(live.popout(dueCtx)), "Standup")
 later(3)
 check("due over manual: still the due card", title(live.popout(dueCtx)), "Standup")
+later(3)
+live.trigger(dueCtx, { name = "alert" })
+check("due over manual: the retry does not toggle", #host.calls, 0)
 
 -- The media orb after a manual card: Now Playing.
 T = later(600)
