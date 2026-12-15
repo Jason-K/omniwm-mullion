@@ -98,6 +98,7 @@ batteries, meetings and noise control stay idle.
 
 ### Changed
 
+- The join shortcut is now `shell trigger live join` and joins the meeting the Live Activity shows.
 - Control Center is one page. Wi-Fi, Bluetooth, Sound, Now Playing and
   Displays open in place from their module, with a Back button.
 - Rings show how much is left or done, with no numeral. Amber means "needs

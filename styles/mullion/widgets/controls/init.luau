@@ -33,7 +33,6 @@ local power = require("../lib/mullion/power")
 local scrollHud = require("../lib/mullion/scroll-hud")
 local util = require("../lib/mullion/util")
 local batteriesPanel = require("../lib/mullion/batteries-panel")
-local meetings = require("../lib/mullion/meetings")
 
 local slot, captioned = util.slot, util.captioned
 
@@ -342,26 +341,12 @@ end
 
 -- Commands for keyboard shortcuts and scripts, run with
 -- "omniwmctl shell trigger controls <name>":
---   join      joins (meetings.joinCall: pauses what plays, then opens)
---             the call of the meeting the card and the live
---             tile show, else of one still on (meetings.current; the rule
---             is under "The current meeting" in lib/mullion/agenda.luau)
 --   mic-mute  mutes or unmutes the default input, as the mic tile does
 function trigger(ctx: Context, event: any)
     if event.source == "host" then
         return
     end
-    if event.name == "join" then
-        if not util.once("join", 0.5) then
-            return
-        end
-        local meeting: any = meetings.current(ctx)
-        if meeting then
-            meetings.joinCall(ctx, meeting.url)
-        else
-            omniwm.log("mullion: no meeting with a call link to join")
-        end
-    elseif event.name == "mic-mute" then
+    if event.name == "mic-mute" then
         if util.once("mic-mute", 0.5) then
             omniwm.run("microphone mute")
         end

@@ -6,7 +6,7 @@
 -- from styles/mullion is loaded for real, all in one environment that holds
 -- the fakes: `ui` and `look` return plain tables with their props, `omniwm`
 -- records what it is asked to do, `json.decode` reads values made with
--- host.encode, and os.time() returns host.now. Modules from OmniWM's own
+-- host.encode, os.time() returns host.now and os.clock() host.clock. Modules from OmniWM's own
 -- default style (lib/media, lib/look's dependencies) are stubbed.
 --
 --   local host = require("./host")
@@ -21,6 +21,9 @@ local host = {}
 local STYLE = "styles/mullion/"
 
 host.now = 1796652000
+-- os.clock() reads this; util.once guards a shortcut by it, so a test that
+-- fires one twice advances it (host.clock += 1).
+host.clock = 0
 host.calls = {} :: { { any } }
 host.store = {} :: { [string]: any }
 
@@ -211,6 +214,9 @@ local env = setmetatable({
     os = setmetatable({
         time = function()
             return host.now
+        end,
+        clock = function()
+            return host.clock
         end,
     }, { __index = os }),
 }, { __index = _G })

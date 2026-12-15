@@ -7,7 +7,9 @@
 -- the calendar panel and its agenda rows share, and the meeting card.
 
 local look = require("../look")
+local agenda = require("./agenda")
 local links = require("./links")
+local util = require("./util")
 local vars = require("./vars")
 
 local meetings = {}
@@ -133,6 +135,50 @@ local function cardButton(key: string, label: string, symbol: string?, primary: 
     -- Spacers on both sides centre the label, as in a push button.
     props[#props + 1] = ui.box{ key = "trail", grow = 1, h = 1 }
     return ui.row(look.pressable(props, 0.96))
+end
+
+-- What the Live Activity's meeting tile shows: the meeting the tile counts
+-- down to, which `join` and the tile's card act on.
+export type Shown = {
+    title: string,
+    start: number,
+    finish: number,
+    url: string?,
+    eventId: string?, -- OmniWM's calendar event, for "calendar open"
+    alertAt: number?, -- the fresh alert (freshAlert) of this meeting
+    time: string?, -- the event's time as OmniWM words it
+    location: string?,
+}
+
+-- The meeting the Live Activity's tile shows, or nil for no tile:
+-- 1. with Live's meetingMinutes above 0 and full calendar access, the first
+--    calendar event the agenda's rule accepts (agenda.isNext, see "The
+--    current meeting" in agenda.luau), looking meetingMinutes ahead;
+-- 2. else the fresh helper alert (freshAlert), so the card has a tile.
+function meetings.shown(ctx: Context): Shown?
+    local minutes = util.setting(ctx, "meetingMinutes", 15)
+    local fresh = meetings.freshAlert(ctx)
+    local data = ctx.data.calendar
+    if minutes > 0 and data and data.access == "full" then
+        local now = os.time()
+        for _, event in data.events do
+            if agenda.isNext(event, now, minutes * 60, meetings.JOIN_BEFORE) then
+                local url = meetings.link(meetings.list(ctx), event :: any)
+                local alertAt = nil
+                if fresh and fresh.start == event.start then
+                    local same = if url ~= nil and fresh.url ~= nil then fresh.url == url else fresh.title == event.title
+                    alertAt = if same then fresh.at else nil
+                end
+                return { title = event.title, start = event.start, finish = event["end"], url = url,
+                    eventId = event.id, alertAt = alertAt, time = event.time, location = event.location }
+            end
+        end
+    end
+    if fresh then
+        return { title = fresh.title, start = fresh.start, finish = fresh.finish, url = fresh.url,
+            alertAt = fresh.at }
+    end
+    return nil
 end
 
 -- The store key that remembers the last alert opened (its `at`), so a

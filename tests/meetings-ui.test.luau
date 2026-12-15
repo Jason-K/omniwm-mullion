@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 olujicz
 --
 -- Tests for joining a call and the meeting card's buttons
--- (styles/mullion/lib/mullion/meetings.luau), and the controls widget's
+-- (styles/mullion/lib/mullion/meetings.luau), and the live widget's
 -- "join" trigger, with the fake host (tests/host.luau). Run: make test, or
 -- zsh tests/sources.zsh && luau tests/meetings-ui.test.luau
 
@@ -77,11 +77,11 @@ host.reset()
 meetings.openCard(alertCtx({ at = NOW, title = "x", start = NOW - 1800, finish = NOW - 1 }), "shell toggle live")
 check("open: not for a meeting over", commands(), "")
 
--- "omniwmctl shell trigger controls join" pauses like the Join button.
-local controls = host.widget("controls")
+-- "omniwmctl shell trigger live join" pauses like the Join button.
+local live = host.widget("live")
 local meetingsVar = host.encode({ at = NOW, meetings = { { start = NOW + 60, finish = NOW + 1800, title = "Standup", url = URL } } })
 host.reset()
-controls.trigger(host.ctx({ vars = { ["mullion.meetings"] = meetingsVar }, media = { playing = true } }), { name = "join" })
-check("controls join: pauses then opens", commands(), "run media pause, open " .. URL)
+live.trigger(host.ctx({ vars = { ["mullion.meetings"] = meetingsVar }, media = { playing = true } }), { name = "join" })
+check("live join: pauses then opens", commands(), "run media pause, open " .. URL)
 
 host.done("meetings-ui")

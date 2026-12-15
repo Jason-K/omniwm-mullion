@@ -80,4 +80,61 @@ check("popout: card while due", find(card, "buttons") ~= nil, true)
 local panel = live.popout(host.ctx({ mediaState = PLAYING }))
 check("popout: Now Playing without an alert", panel and panel.kind, "look.mediaPanel")
 
+-- "shell trigger live join" joins what the tile shows. Each case loads its
+-- own widget: util.once guards a shortcut for half a second.
+local URL_A, URL_B = "https://meet.google.com/aaa-bbbb-ccc", "https://meet.google.com/ddd-eeee-fff"
+local function event(id: string, title: string, start: number)
+    return { id = id, title = title, start = start, ["end"] = start + 1800, time = "10:00", location = "" }
+end
+local function calendar(events)
+    return { access = "full", events = events }
+end
+local function helper(list)
+    return host.encode({ at = NOW, meetings = list })
+end
+
+-- Two calls at the same start: the tile and join pick the same one, the
+-- calendar's first, though the helper lists them the other way round.
+local tie = {
+    calendar = calendar({ event("A@" .. NOW + 120, "Alpha", NOW + 120), event("B@" .. NOW + 120, "Beta", NOW + 120) }),
+    vars = { ["mullion.meetings"] = helper({
+        { start = NOW + 120, finish = NOW + 1920, title = "Beta", url = URL_B, item = "B" },
+        { start = NOW + 120, finish = NOW + 1920, title = "Alpha", url = URL_A, item = "A" },
+    }) },
+}
+host.reset()
+local tieLive = host.widget("live")
+find(tieLive.render(host.ctx(tie)), "meeting").onClick(host.ctx(tie))
+check("tie: tile opens A", (host.calls[#host.calls] or {})[2], URL_A)
+host.reset()
+tieLive.trigger(host.ctx(tie), { name = "join" })
+check("tie: join opens A", (host.calls[#host.calls] or {})[2], URL_A)
+check("tie: join opens once", #host.calls, 1)
+
+host.clock += 1
+-- A tile meeting without a link: join opens its event, never another call.
+local linkless = {
+    calendar = calendar({ event("L@" .. NOW + 120, "Lunch", NOW + 120) }),
+    vars = { ["mullion.meetings"] = helper({ { start = NOW - 60, finish = NOW + 1800, title = "Other", url = URL_B } }) },
+}
+host.reset()
+host.widget("live").trigger(host.ctx(linkless), { name = "join" })
+check("linkless: opens the event", host.calls[1] and host.calls[1][2], "calendar open L@" .. NOW + 120)
+check("linkless: nothing else", #host.calls, 1)
+
+host.clock += 1
+-- No tile (meetingMinutes 0): join keeps the helper rule, pausing first.
+host.reset()
+local noTile = host.ctx({ settings = { meetingMinutes = 0 }, media = { playing = true },
+    vars = { ["mullion.meetings"] = helper({ { start = NOW + 60, finish = NOW + 1800, title = "Standup", url = URL_A } }) } })
+host.widget("live").trigger(noTile, { name = "join" })
+check("no tile: pauses", host.calls[1] and host.calls[1][2], "media pause")
+check("no tile: opens the call", host.calls[2] and host.calls[2][2], URL_A)
+
+host.clock += 1
+-- A trigger from the host does nothing.
+host.reset()
+host.widget("live").trigger(host.ctx(tie), { name = "join", source = "host" })
+check("host source: nothing", #host.calls, 0)
+
 host.done("live-widget")

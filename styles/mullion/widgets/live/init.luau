@@ -15,7 +15,6 @@
 
 local look = require("../lib/look")
 local media = require("../lib/media")
-local agenda = require("../lib/mullion/agenda")
 local gauges = require("../lib/mullion/gauges")
 local hold = require("../lib/mullion/media-hold")
 local mediaSeek = require("../lib/mullion/media-seek")
@@ -48,27 +47,6 @@ local function alertValue(ctx: Context, key: string): number?
         return ctx.select("thermal", "cpu")
     end
     return (ctx.data :: any)[key]
-end
-
--- The meeting the tile counts down to: the agenda card's rule
--- (agenda.isNext, see "The current meeting" in lib/mullion/agenda.luau),
--- looking meetingMinutes ahead.
-local function nextMeeting(ctx: Context): any
-    local soon = setting(ctx, "meetingMinutes", SOON)
-    if soon <= 0 then
-        return nil
-    end
-    local data = ctx.data.calendar
-    if not data or data.access ~= "full" then
-        return nil
-    end
-    local now = os.time()
-    for _, event in data.events do
-        if agenda.isNext(event, now, soon * 60, meetings.JOIN_BEFORE) then
-            return event
-        end
-    end
-    return nil
 end
 
 -- The meeting countdown on the vertical bar: a closed ring draining to the
@@ -144,28 +122,25 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
             alertProps(color, { key = "memory", h = size, onClick = "toggle-system-stats", help = help }), ctx)
     end
 
-    -- The meeting tile: the next calendar event, or else the helper's fresh
-    -- alert (meetings.freshAlert), so the card's panel has a tile to open
+    -- The meeting tile (meetings.shown): the next calendar event, or else
+    -- the helper's fresh alert, so the card's panel has a tile to open
     -- from when nothing else shows (no calendar access, meetingMinutes 0).
-    local event = nextMeeting(ctx)
-    local alert: any = if event then nil else meetings.freshAlert(ctx)
-    if event or alert then
+    local meeting = meetings.shown(ctx)
+    if meeting then
         local soon = setting(ctx, "meetingMinutes", SOON)
-        local start = if event then event.start else alert.start
-        local remaining = start - os.time()
+        local remaining = meeting.start - os.time()
         local minutes = math.ceil(remaining / 60)
         local text = if minutes <= 0 then "now" else string.format("%dm", minutes)
         local hot = minutes <= SOON_HOT
-        local callUrl, help, openEvent
-        if event then
-            callUrl = meetings.link(meetings.list(ctx), event)
-            help = event.title .. " · " .. event.time
-                .. (if event.location and event.location ~= "" then " · " .. event.location else "")
+        local callUrl = meeting.url
+        local help, openEvent
+        if meeting.eventId then
+            help = meeting.title .. " · " .. (meeting.time or "")
+                .. (if meeting.location and meeting.location ~= "" then " · " .. meeting.location else "")
                 .. (if callUrl then " (click to join, right-click for the event)" else "")
-            openEvent = "calendar open " .. event.id
+            openEvent = "calendar open " .. meeting.eventId
         else
-            callUrl = alert.url
-            help = alert.title .. (if callUrl then " (click to join, right-click for the card)" else "")
+            help = meeting.title .. (if callUrl then " (click to join, right-click for the card)" else "")
             openEvent = "shell toggle live"
         end
         -- With a call link, joining is the click and the event the right-click.
@@ -379,9 +354,29 @@ end
 -- (lib/mullion/media-seek), so the ring follows it before the player
 -- reports it, which some never do. "shell trigger live alert": the helper
 -- published a meeting alert, so open the card (meetings.openCard).
+-- "shell trigger live join": joins the meeting the tile shows (see
+-- meetings.shown), else opens its event when it has no call link, else
+-- joins one still on (meetings.current).
 function trigger(ctx: Context, event: any)
     if event.name == "alert" then
         meetings.openCard(ctx, "shell toggle live")
+    elseif event.name == "join" then
+        if event.source == "host" or not util.once("join", 0.5) then
+            return
+        end
+        local shown = meetings.shown(ctx)
+        if shown and shown.url then
+            meetings.joinCall(ctx, shown.url)
+        elseif shown and shown.eventId then
+            omniwm.run("calendar open " .. shown.eventId)
+        else
+            local meeting: any = if shown then nil else meetings.current(ctx)
+            if meeting then
+                meetings.joinCall(ctx, meeting.url)
+            else
+                omniwm.log("mullion: no meeting with a call link to join")
+            end
+        end
     elseif event.name == "seek" then
         local target = tonumber(event.value)
         if target then

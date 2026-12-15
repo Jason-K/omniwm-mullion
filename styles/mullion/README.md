@@ -51,7 +51,7 @@ To add in **Add Widget…**, on the same glass tile: **Weather**, the **Column m
 Bind these to keys (in `init.luau` or a launcher such as Raycast), or run them from a script:
 
 ```sh
-omniwmctl shell trigger controls join       # join the meeting running now or starting within 30 minutes
+omniwmctl shell trigger live join           # join the meeting the Live Activity shows, else one on now
 omniwmctl shell trigger controls mic-mute   # mute or unmute the microphone
 ```
 
