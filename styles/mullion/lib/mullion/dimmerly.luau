@@ -10,11 +10,14 @@
 -- for that when the user clicks Connect in Control Center, never by itself,
 -- and keeps the key it gets in omniwm.store. OmniWM writes that store
 -- unencrypted under ~/.local/state/omniwm/shell, so the key is as safe as
--- the user's own files. Never log the key or a request's id.
+-- the user's own files. Dimmerly refuses other user accounts, even with the
+-- key. Never log the key or a request's id.
 --
--- Requests happen only while Control Center is drawn: one at a time and at
--- most every POLL seconds, and none at all without a key or a request the
--- user started. A click on Connect or a set level goes out at once.
+-- Polls (reading the displays, or how a request is coming along) happen only
+-- while Control Center is drawn: one at a time and at most every POLL
+-- seconds, and none at all without a key or a request the user started. The
+-- limit is for polls only: a click on Connect and every set level go out at
+-- once, also while a poll is open.
 
 local dimmerly = {}
 
@@ -36,9 +39,21 @@ local function savedKey(): string?
     return if isToken(key) then key else nil
 end
 
+-- A display as Dimmerly last reported it, and the number of the request
+-- (nextRequest) that answer belongs to.
+export type Display = { uuid: string, name: string, value: number, request: number? }
+
+-- Numbers requests for displays in the order they go out. Polls and set
+-- levels overlap, so an answer can come after the one to a later request;
+-- it is older then, and must not replace it.
+local function nextRequest(state): number
+    state.dimmerlyRequests = (state.dimmerlyRequests or 0) + 1
+    return state.dimmerlyRequests
+end
+
 -- Dimmerly's displays by upper-cased UUID, or nil for an answer that isn't
 -- a list of displays.
-local function parse(list): { [string]: { uuid: string, name: string, value: number } }?
+local function parse(list): { [string]: Display }?
     if type(list) ~= "table" then
         return nil
     end
@@ -82,6 +97,7 @@ local function refused(state, result, key: string): boolean
 end
 
 local function pollDisplays(state, key: string)
+    local request = nextRequest(state)
     state.dimmerlyRequest = omniwm.http({ url = URL .. "displays", headers = { Authorization = "Bearer " .. key },
         response = "json", timeout = 2, maxBytes = 65536 }, function(result)
         state.dimmerlyRequest = nil
@@ -90,6 +106,14 @@ local function pollDisplays(state, key: string)
         end
         local displays = result.ok and type(result.json) == "table" and parse(result.json.displays)
         if displays then
+            local shown = state.dimmerlyDisplays or {}
+            for id, display in displays do
+                display.request = request
+                -- A level set since this went out, and already answered.
+                if shown[id] and shown[id].request > request then
+                    displays[id] = shown[id]
+                end
+            end
             state.dimmerlyDisplays = displays
             state.dimmerlySeenAt = os.clock()
             state.dimmerlyNote = nil
@@ -153,7 +177,7 @@ end
 
 -- Dimmerly's displays, or nil when it isn't connected or hasn't answered for
 -- STALE seconds. Called while Control Center is drawn, which is what polls.
-function dimmerly.displays(state): { [string]: { uuid: string, name: string, value: number } }?
+function dimmerly.displays(state): { [string]: Display }?
     poll(state)
     local seen = state.dimmerlySeenAt
     if not savedKey() or type(seen) ~= "number" or os.clock() - seen > STALE then
@@ -192,22 +216,28 @@ function dimmerly.connect(state)
 end
 
 -- Sets a display to value (0-100). The answer (Dimmerly keeps displays at
--- 10 % or more) becomes its level at once, so a released slider settles.
+-- 10 % or more) becomes its level at once, so a released slider settles,
+-- unless the key has changed or a later request was answered meanwhile.
 function dimmerly.set(state, uuid: string, value: number)
     local key = savedKey()
     if not key then
         return
     end
+    local request = nextRequest(state)
     omniwm.http({ url = URL .. "displays/" .. uuid, method = "PUT",
         headers = { ["Content-Type"] = "application/json", Authorization = "Bearer " .. key },
         body = string.format('{"brightness":%d}', value), response = "json", timeout = 2, maxBytes = 4096 },
         function(result)
-            if refused(state, result, key) then
+            if refused(state, result, key) or savedKey() ~= key then
                 return
             end
             local shown = type(state.dimmerlyDisplays) == "table" and state.dimmerlyDisplays[string.upper(uuid)]
-            if shown and result.ok and type(result.json) == "table" and type(result.json.brightness) == "number" then
+            if not shown or shown.request > request then
+                return
+            end
+            if result.ok and type(result.json) == "table" and type(result.json.brightness) == "number" then
                 shown.value = math.clamp(result.json.brightness, 0, 100)
+                shown.request = request
             end
         end)
 end

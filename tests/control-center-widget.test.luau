@@ -237,6 +237,58 @@ do
     host.check("401 on PUT: says so", words(), CONNECT .. "Mullion was removed in Dimmerly.")
 end
 
+-- Answers out of order: the one to the latest request stays.
+do
+    local server, ctx = connecting(650)
+    host.store.dimmerlyKey = KEY
+    server.keys[KEY] = true
+    local function level(): number
+        host.clock += 1.9 -- past the released level's hold, before the next poll
+        return slider(ctx, PHILIPS).value
+    end
+    local function put(brightness: number)
+        return { ok = true, status = 200, json = { uuid = PHILIPS, brightness = brightness } }
+    end
+    local function list(brightness: number)
+        return { ok = true, status = 200, json = { version = 1, displays = {
+            { uuid = PHILIPS, name = "PHL 276E8V", brightness = brightness, builtIn = false } } } }
+    end
+    widget.popout(ctx)
+    server.serve()
+    local node = slider(ctx, PHILIPS)
+    release(node, ctx, 0.3)
+    release(node, ctx, 0.5)
+    local first, second = host.http[2], host.http[3]
+    second(put(50))
+    first(put(30))
+    host.check("order: late answer to the first level dropped", level(), 0.5)
+
+    -- A level set while a poll is open: the poll's answer is the older one.
+    host.clock += 2
+    node = slider(ctx, PHILIPS)
+    host.check("order: polls", count("http"), 4)
+    release(node, ctx, 0.7)
+    host.http[5](put(70))
+    host.http[4](list(50))
+    host.check("order: older list doesn't undo a level", level(), 0.7)
+
+    -- The other way round: a level answered after a later poll.
+    release(slider(ctx, PHILIPS), ctx, 0.8)
+    host.clock += 2
+    widget.popout(ctx)
+    host.check("order: polls again", count("http"), 7)
+    host.http[7](list(90))
+    host.http[6](put(80))
+    host.check("order: newer list kept", level(), 0.9)
+
+    -- A level answered after the key changed.
+    release(slider(ctx, PHILIPS), ctx, 0.4)
+    local late = host.http[#host.http]
+    host.store.dimmerlyKey = string.rep("ef", 32)
+    late(put(40))
+    host.check("order: answer for an old key dropped", level(), 0.9)
+end
+
 -- Denied, then paused, then offered again once the pause is over.
 do
     local server, _, card, words, click = connecting(700)
