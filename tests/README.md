@@ -5,8 +5,9 @@
 - `*.test.luau`: Luau tests, one file per lib or widget. Pure libs are
   required directly; widgets and libs that need OmniShell (`ui`, `omniwm`,
   `look`, `json`) load through the fake host, `host.luau`.
-- `*.test.zsh`: the helper's `provider.zsh` and the tools, with a recording
-  `omniwmctl` stub.
+- `*.test.zsh`: the helper's `provider.zsh`, the tools and source lints,
+  with a recording `omniwmctl` stub. They share `check` and `finish` from
+  `lib.zsh`.
 - `helper/Tests/`: the Swift helper (`swift test`).
 
 ## The fake host

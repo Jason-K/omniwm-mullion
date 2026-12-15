@@ -10,18 +10,11 @@
 # Secure Input pauses its shortcuts. Low Power Mode stays amber as macOS shows it. The keyboard
 # layout keycap is always neutral.
 # A lint of the Luau source, not a behaviour test: the tints are read from
-# the code as written. Run by make lint, or: zsh tools/lint-amber.zsh
+# the code as written. Run by make test, or: zsh tests/amber.test.zsh
 
 setopt no_unset pipe_fail
 STYLE=${0:A:h:h}/styles/mullion
-failures=0
-
-check() { # name got want
-    if [[ $2 != $3 ]]; then
-        (( failures++ ))
-        print -r -- "FAIL $1: got [$2], want [$3]"
-    fi
-}
+source ${0:A:h}/lib.zsh
 
 # Every file read below. Checked here, in this shell: code() runs in
 # command substitutions, where a failure count would be lost.
@@ -64,8 +57,4 @@ check "layout keycap present" "$(code widgets/controls/init.luau | grep -c 'loca
 layout=$(code widgets/controls/init.luau | awk '/local layout = ctx.data.inputSource/ { on = 1 } on { print } on && /^end/ { exit }' | grep -c -E 'warning|success|error|accent|tint|#[0-9A-Fa-f]')
 check "layout keycap tinted" "$layout" "0"
 
-if (( failures )); then
-    print -r -- "lint amber: $failures failed"
-    exit 1
-fi
-print -r -- "lint amber: ok"
+finish amber

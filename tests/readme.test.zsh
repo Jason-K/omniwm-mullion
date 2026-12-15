@@ -6,7 +6,7 @@
 # for the bar, and no widget options (they live in docs/options.md, which
 # names every option a widget or the helper offers). The table's
 # right-click column is filled for exactly the tiles that have a right-click
-# (tools/lint-gestures.zsh keeps each one a plain click away), and every
+# (tests/gestures.test.zsh keeps each one a plain click away), and every
 # link into this repository points at a file that exists.
 # Run: zsh tests/readme.test.zsh
 
@@ -16,14 +16,7 @@ STYLE=$ROOT/styles/mullion
 README=$STYLE/README.md
 OPTIONS=$ROOT/docs/options.md
 WORDS=1000
-failures=0
-
-check() { # name got want
-    if [[ $2 != $3 ]]; then
-        (( failures++ ))
-        print -r -- "FAIL $1: got [$2], want [$3]"
-    fi
-}
+source ${0:A:h}/lib.zsh
 
 words=$(wc -w < $README | tr -d ' ')
 check "README at most $WORDS words" $(( words <= WORDS )) 1
@@ -61,8 +54,4 @@ done
 grep -qF 'blob/main/docs/options.md' $README ||
     { (( failures++ )); print -r -- "FAIL README does not link docs/options.md"; }
 
-if (( failures )); then
-    print -r -- "readme: $failures failed"
-    exit 1
-fi
-print -r -- "readme: ok"
+finish readme

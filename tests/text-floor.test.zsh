@@ -22,14 +22,7 @@
 
 setopt no_unset pipe_fail
 STYLE=${0:A:h:h}/styles/mullion
-failures=0
-
-check() { # name got want
-    if [[ $2 != $3 ]]; then
-        (( failures++ ))
-        print -r -- "FAIL $1: got [$2], want [$3]"
-    fi
-}
+source ${0:A:h}/lib.zsh
 
 # Prints "file<TAB>expression" for each text size under the floor, and
 # "file<TAB>(props)" for each ui.text called with a variable.
@@ -179,8 +172,4 @@ check "scan catches" "$(STYLE=$probe/styles/mullion scan | cut -f2 | tr '\n' '|'
     "6|9|math.max(7, w)|mystery|math.max(10, w) - 4|math.max(10, w) * 0.5|small - 2|9|size|low(w)|(table.clone(x))|"
 rm -r $probe
 
-if (( failures > 0 )); then
-    print -r -- "text-floor: $failures failed"
-    exit 1
-fi
-print "text-floor: ok"
+finish text-floor

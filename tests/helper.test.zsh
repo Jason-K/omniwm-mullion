@@ -14,14 +14,7 @@ ROOT=${0:A:h:h}
 HELPER_DIR=$ROOT/styles/mullion/widgets/helper
 WORK=$(mktemp -d -t mullion-test) || exit 1
 trap 'rm -rf $WORK' EXIT
-failures=0
-
-check() { # name got want
-    if [[ $2 != $3 ]]; then
-        (( failures++ ))
-        print -r -- "FAIL $1: got [$2], want [$3]"
-    fi
-}
+source ${0:A:h}/lib.zsh
 
 # ---- meetings.jq: call links ----
 
@@ -359,7 +352,7 @@ check "alerted: digests" "$(grep -cvE '^[0-9]+ [0-9a-f]{64}$' $ALERTED)" "0"
 check "alerted: private folder" "$(stat -f %Lp $CACHE)" "700"
 check "alerted: private file" "$(stat -f %Lp $ALERTED)" "600"
 check "alerted: no temporary files" "$(print -r -- $CACHE/alerted.*~*.lock(N))" ""
-# A folder an older helper left open is made private again.
+# A folder left open to others is made private again.
 chmod 755 $CACHE
 alerted_save
 check "alerted: folder made private" "$(stat -f %Lp $CACHE)" "700"
@@ -728,8 +721,4 @@ check "airpods: late write, action's answer" "$(airpods_action s1 airpods-set of
 stop_job airpods
 PODS=
 
-if (( failures )); then
-    print -r -- "helper: $failures failed"
-    exit 1
-fi
-print "helper: ok"
+finish helper

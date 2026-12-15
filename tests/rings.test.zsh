@@ -11,14 +11,7 @@
 
 setopt no_unset pipe_fail
 STYLE=${0:A:h:h}/styles/mullion
-failures=0
-
-check() { # name got want
-    if [[ $2 != $3 ]]; then
-        (( failures++ ))
-        print -r -- "FAIL $1: got [$2], want [$3]"
-    fi
-}
+source ${0:A:h}/lib.zsh
 
 # Every call of a ring builder outside gauges.luau, with the function it
 # is called from.
@@ -89,8 +82,4 @@ check "battery ring centre" "$(body widgets/controls/init.luau batteryGaugeTile 
 check "meeting ring centre" "$(body widgets/live/init.luau meetingGaugeTile | grep -c 'center = center,')" 1
 check "progress ring centre" "$(body widgets/live/init.luau addMedia | awk '/gauges\.perimeterRing\(/ { on = 1 } on { print } on && /}\)/ { exit }' | grep -c center)" 0
 
-if (( failures > 0 )); then
-    print -r -- "$failures rings test(s) failed"
-    exit 1
-fi
-print -r -- "rings: ok"
+finish rings

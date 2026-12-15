@@ -23,16 +23,9 @@ endif
 
 .PHONY: check check-style check-swift format lint lint-swift test test-scripts test-swift install uninstall
 
-# Type-checks the style laid over the installed OmniWM default style, also
-# OmniWM's own files against the libs the style replaces, and the Luau tests
-# (see tools/check.sh), and checks the Flex recipes in flex/ in strict mode
-# against the API recipes run with (omniwm-config.d.luau).
-# Then builds mullion-helper (helper/) with warnings as errors and checks
-# its format with the toolchain's swift-format (helper/.swift-format).
-# After installing, read `omniwmctl query shell-widgets` for load errors.
-# check-style and check-swift run each half on its own, and lint and
-# lint-swift the lint (CI runs the Luau and the Swift halves in separate
-# jobs).
+# check-style type-checks the style, the Luau tests and the Flex recipes
+# against OmniWM's definitions (tools/check.sh); check-swift builds the
+# helper and checks its format. CI runs the Luau and Swift halves apart.
 check: lint lint-swift check-style check-swift
 
 check-style:
@@ -50,14 +43,9 @@ format:
 	@swift format --in-place --recursive --configuration helper/.swift-format \
 		helper/Package.swift helper/Sources helper/Tests
 
-# The tools' own scripts: shellcheck, and the GitHub workflows: actionlint,
-# each skipped with a warning when it is not installed; the syntax of the
-# zsh tests and lints (shellcheck cannot read zsh); and the style's source
-# lints, tools/lint-*.zsh: amber only for states that need attention, and a
-# plain-click route for every right- or middle-click action.
+# shellcheck for tools/*.sh and actionlint for the workflows, each skipped
+# with a warning when not installed. The zsh tests are checked by running.
 lint:
-	@for t in tests/*.zsh tools/lint-*.zsh; do zsh -n "$$t" || exit 1; done
-	@failed=0; for l in tools/lint-*.zsh; do zsh "$$l" || failed=1; done; exit $$failed
 	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x tools/*.sh; \
 	else echo "lint: shell skipped (shellcheck not installed)"; fi
 	@if command -v actionlint >/dev/null 2>&1; then actionlint; \
@@ -70,20 +58,9 @@ lint-swift:
 	@if command -v swiftlint >/dev/null 2>&1; then cd helper && swiftlint lint --strict --quiet; \
 	else echo "lint: Swift skipped (swiftlint not installed)"; fi
 
-# Unit tests: every tests/*.test.zsh (the helper provider: its loop and
-# stopping, call links, the statusBar parser, the Calendar query, meeting
-# alerts, device readings, the menu bar, shortcut hints and Dim Inactive
-# Windows readings, background reads, timeouts, and its AirPods actions;
-# the Flex recipe's pods-control wrapper),
-# every tests/*.test.luau (the Luau libraries: call links, the agenda,
-# gauges, the media and weather panels, shell values, batteries, menu bar
-# tiles, slider drags, the scroll HUD and scroll steps, Wi-Fi levels and
-# summaries, workspace navigation), and
-# mullion-helper's Swift tests (helper/), each skipped with a warning
-# without its tool: luau (mise install reads the version from mise.toml) or
-# the Command Line Tools. Every test file runs, a failing one or not; the
-# target fails at the end if any did. test-scripts and test-swift run each
-# half on its own (CI runs them in separate jobs).
+# Every tests/*.test.zsh and tests/*.test.luau, then the helper's Swift
+# tests; a missing tool (luau, Command Line Tools) skips its half with a
+# warning. Every file runs; the target fails at the end if any did.
 test: test-scripts test-swift
 
 test-scripts:
@@ -98,26 +75,14 @@ test-swift:
 	@if xcode-select -p >/dev/null 2>&1; then swift test -q --package-path helper; \
 	else echo "test: Swift tests skipped (needs the Command Line Tools)"; fi
 
-# Backs up the installed copy, then updates it in place: only changed files
-# are written, each into a hidden temporary file that is renamed into place
-# at the end (--delay-updates), so OmniShell never sees a partly copied file.
-# The folder itself stays put: moving it away and back made OmniShell lose a
-# component now and then ("No component named mic is installed"), which then
-# showed a warning sign in the bar that opens the component's source.
-# tools/heal.sh reloads the profile if that happens anyway.
-# OmniWM runs the helper's provider.zsh only while settings.luau approves
-# its exact contents, so a changed script stops until it is approved again.
-# tools/approve.sh says so; with APPROVE=1 it carries the existing approval
-# forward instead, after showing the diff and asking on the terminal, and
-# with APPROVE=unattended without asking (for automated updates). It runs
-# before old backups are pruned, and pruning keeps the one that holds the
-# approved copy, so there is always a diff to show. A failed approval or a
-# failed heal fails the install (the approval's status when both fail), and
-# the profile is healed either way.
-# A copy installed from OmniWM's gallery (it holds .omniwm-style.json) is
-# refused: rsync keeps hidden files, so the receipt would stay, and
-# tools/approve.sh would go on treating the copy as the gallery's.
-install: check test
+# Backs up the installed copy, then updates it in place with rsync
+# --delay-updates, so OmniShell never sees a partly copied file (moving the
+# folder away made OmniShell lose components). tools/approve.sh carries the
+# provider's approval forward (APPROVE=1 asks, APPROVE=unattended does not);
+# pruning keeps the backup that holds the approved copy. tools/heal.sh
+# reloads the profile either way. A gallery-installed copy is refused.
+# The helper ships through Homebrew, so its Swift checks are not run here.
+install: lint check-style test-scripts
 	@if [ -e "$(DEST)/.omniwm-style.json" ]; then \
 		echo "install: $(DEST) was installed from OmniWM's gallery; uninstall it there (or make uninstall) first" >&2; \
 		exit 1; fi

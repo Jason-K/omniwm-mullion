@@ -18,14 +18,7 @@ trap 'rm -rf $WORK' EXIT
 WORK=${WORK:A}
 export HOME=$WORK/home
 mkdir -p $HOME
-failures=0
-
-check() { # name got want
-    if [[ $2 != $3 ]]; then
-        (( failures++ ))
-        print -r -- "FAIL $1: got [$2], want [$3]"
-    fi
-}
+source ${0:A:h}/lib.zsh
 
 sha() { shasum -a 256 $1 | cut -d ' ' -f 1 }
 
@@ -280,8 +273,4 @@ approve >/dev/null
 check "no settings: ok" "$?" "0"
 check "no settings: none made" "$([[ -e $OMNIWM_SETTINGS ]] && print yes || print no)" "no"
 
-if (( failures )); then
-    print -r -- "approve: $failures failed"
-    exit 1
-fi
-print -r -- "approve: ok"
+finish approve

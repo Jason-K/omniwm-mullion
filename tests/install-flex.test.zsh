@@ -18,14 +18,7 @@ WORK=${WORK:A}
 export HOME=$WORK/home
 mkdir -p $HOME
 JQ=${JQ:-$(command -v jq)}
-failures=0
-
-check() { # name got want
-    if [[ $2 != $3 ]]; then
-        (( failures++ ))
-        print -r -- "FAIL $1: got [$2], want [$3]"
-    fi
-}
+source ${0:A:h}/lib.zsh
 
 sha() { shasum -a 256 $1 | cut -d ' ' -f 1 }
 mtime() { zstat +mtime $1 }
@@ -208,8 +201,4 @@ check "clash: suffixed" "$([[ -f $cfg/flex/.backups/$NAME-$VERSION-fixed-2/init.
 check "clash: not nested" "$(ls $cfg/flex/.backups/$NAME-$VERSION-fixed | wc -l | tr -d ' ')" "0"
 unset FLEX_STAMP
 
-if (( failures )); then
-    print -r -- "install-flex: $failures failed"
-    exit 1
-fi
-print -r -- "install-flex: ok"
+finish install-flex

@@ -14,14 +14,7 @@ ROOT=${0:A:h:h}
 PROVIDER=$ROOT/styles/mullion/widgets/helper/provider.zsh
 WORK=$(mktemp -d -t mullion-test) || exit 1
 trap 'rm -rf $WORK' EXIT
-failures=0
-
-check() { # name got want
-    if [[ $2 != $3 ]]; then
-        (( failures++ ))
-        print -r -- "FAIL $1: got [$2], want [$3]"
-    fi
-}
+source ${0:A:h}/lib.zsh
 
 export HOME=$WORK/home
 mkdir -p $HOME
@@ -534,8 +527,4 @@ JOBS=$saved_jobs
 jobs_prune ${JOBS:h}
 check "jobs: this run's kept" "$([[ -d $JOBS ]] && print kept)" "kept"
 
-if (( failures )); then
-    print -r -- "provider: $failures failed"
-    exit 1
-fi
-print "provider: ok"
+finish provider

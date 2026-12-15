@@ -11,14 +11,7 @@ setopt no_unset pipe_fail
 ROOT=${0:A:h:h}
 WORK=$(mktemp -d -t mullion-test) || exit 1
 trap 'rm -rf $WORK' EXIT
-failures=0
-
-check() { # name got want
-    if [[ $2 != $3 ]]; then
-        (( failures++ ))
-        print -r -- "FAIL $1: got [$2], want [$3]"
-    fi
-}
+source ${0:A:h}/lib.zsh
 
 export HOME=$WORK/home
 mkdir -p $HOME
@@ -279,8 +272,4 @@ typeset -F started=$SECONDS
 pods >/dev/null
 check "stubborn tool killed" "$(( SECONDS - started < 5 ))" "1"
 
-if (( failures )); then
-    print -r -- "airpods: $failures failed"
-    exit 1
-fi
-print "airpods: ok"
+finish airpods

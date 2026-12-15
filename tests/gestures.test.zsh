@@ -11,18 +11,11 @@
 # Settings command passed for a right-click, or OmniWM context menu fails
 # here until it has a plain route and an entry.
 # A lint of the Luau source, not a behaviour test. Run by make lint, or:
-# zsh tools/lint-gestures.zsh
+# zsh tests/gestures.test.zsh
 
 setopt no_unset pipe_fail
 STYLE=${0:A:h:h}/styles/mullion
-failures=0
-
-check() { # name got want
-    if [[ $2 != $3 ]]; then
-        (( failures++ ))
-        print -r -- "FAIL $1: got [$2], want [$3]"
-    fi
-}
+source ${0:A:h}/lib.zsh
 
 # Lines that set or read a right- or middle-click action, as
 # "file: line" with the indent dropped, comments and the plumbing that only
@@ -105,8 +98,4 @@ has "mute" lib/audio.luau 'mute = "volume mute"'
 has "Play and Pause" lib/mullion/media-panel.luau 'hold\.toggle\(m, m\.toggle\)'
 has "the input source menu" widgets/controls/init.luau 'opens\(\{ key = "layout"'
 
-if (( failures )); then
-    print -r -- "lint gestures: $failures failed"
-    exit 1
-fi
-print -r -- "lint gestures: ok"
+finish gestures

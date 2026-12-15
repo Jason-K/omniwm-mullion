@@ -12,14 +12,7 @@ setopt no_unset pipe_fail
 ROOT=${0:A:h:h}
 WORK=$(mktemp -d -t mullion-test) || exit 1
 trap 'rm -rf $WORK' EXIT
-failures=0
-
-check() { # name got want
-    if [[ $2 != $3 ]]; then
-        (( failures++ ))
-        print -r -- "FAIL $1: got [$2], want [$3]"
-    fi
-}
+source ${0:A:h}/lib.zsh
 
 # The script between [[ and ]] in the recipe's PODS.
 recipe=$(<$ROOT/flex/mullion-airpods/init.luau)
@@ -60,8 +53,4 @@ printf "local[%s]" "$@"' >|$WORK/home/.local/bin/pods-control
 chmod +x $WORK/home/.local/bin/pods-control
 check "~/.local/bin found" "$(HOME=$WORK/home PATH=/usr/bin:/bin /bin/sh -c ${wrapper/\/opt\/homebrew\/bin:\/usr\/local\/bin:/} pods-control status)" 'local[status]'
 
-if (( failures )); then
-    print -r -- "flex-airpods: $failures failed"
-    exit 1
-fi
-print "flex-airpods: ok"
+finish flex-airpods
