@@ -38,7 +38,7 @@ The style lives in `styles/mullion/`; `make install` installs that folder, and t
 
 `flex/mullion-airpods/` is an OmniFlex recipe, listed in Community on its own: it puts AirPods noise control in the sound panel (see [docs/noise-control.md](docs/noise-control.md)). Raise its `version` in `package.luau` to publish a change.
 
-`flex/mullion-players/` is the same kind of recipe: it lets the Live Activity pause or play Spotifast, Spotify or Music after a video or call app took Now Playing.
+`flex/mullion-players/` is the same kind of recipe: it keeps Spotifast, Spotify or Music in reach after a video or call app took Now Playing (see [docs/players.md](docs/players.md)).
 
 The tools `make check` and `make test` use (luau, luau-lsp, shellcheck, actionlint, swiftlint) are pinned in `mise.toml`, with checksums in `mise.lock`; `mise install` sets them up. The Makefile calls them by name, so run it through mise, or activate mise in your shell first:
 
@@ -82,7 +82,7 @@ It approves without asking and prints the diff for the log. It refuses when no i
 
 Both only carry forward an approval you already gave from this install folder: the first approval, a denied helper, and a style installed from OmniWM's gallery are left to OmniWM. Only use `APPROVE=unattended` on a checkout you trust, since whatever `provider.zsh` it installs then runs with OmniWM's permissions.
 
-`make install` puts each recipe in `flex/` into `~/.config/omniwm/flex/<name>/<version>/`, with an install receipt, and lists it in `flex/recipes.json`, on unless you turned it off. OmniWM runs it only once this Mac has reviewed that exact version: after a change, `make install` says so, and you choose **Review…** in **Community** on the entry named after the folder (`mullion-airpods`, your copy), not on the catalog's **Mullion AirPods**, whose **Replace…** would swap your copy for Community's. When nothing changed it writes nothing. It never touches a recipe installed from Community.
+`make install` puts each recipe in `flex/` into `~/.config/omniwm/flex/<name>/<version>/`, with an install receipt, and lists it in `flex/recipes.json`, on unless you turned it off. OmniWM runs it only once this Mac has reviewed that exact version: after a change, `make install` says so, and you choose **Review…** in **Community** on the entry named after the folder (`mullion-airpods` or `mullion-players`, your copy), not on the catalog's **Mullion AirPods**, whose **Replace…** would swap your copy for Community's. When nothing changed it writes nothing. It never touches a recipe installed from Community.
 
 `make install` does not select the style. Choose it in **Settings > Styles & Widgets**, or run `omniwmctl shell profile mullion`.
 

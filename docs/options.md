@@ -13,7 +13,7 @@ Click the clock for the calendar. It shows the month, then the next event within
 
 The card has a **Join** button from 30 minutes before a Google Meet, Zoom or Teams call. A meeting without an end time keeps it for 15 minutes after it starts. The Mullion helper reads the call links from macOS Calendar, through OmniWM's Full Disk Access. When it cannot, the panel says so under the events.
 
-A minute before each call, the Live Activity capsule opens a card like a Calendar notification, with **Join** and **Dismiss**, on the focused display. A click elsewhere closes it, as with any popover, and the capsule's panel is Now Playing again; the meeting tile keeps the countdown. Click the meeting tile for its card at any time: **Join** when the meeting has a call, **Open in Calendar** for the event. **Join**, on the card or the calendar panel, pauses music or a video playing in Now Playing first. When OmniWM can't show the card, a macOS notification comes instead, and with [terminal-notifier](https://github.com/julienXX/terminal-notifier) installed, clicking it joins the call. Cancelled and all-day events and meetings you declined get no alert.
+A minute before each call, the Live Activity capsule opens a card like a Calendar notification, with **Join** and **Dismiss**, on the focused display. A click elsewhere closes it, as with any popover, and the capsule's panel is Now Playing again; the meeting tile keeps the countdown. Click the meeting tile for its card at any time: **Join** when the meeting has a call, **Open in Calendar** for the event. **Join**, on the card or the calendar panel, pauses music or a video playing in Now Playing first, and music playing behind it ([Music behind a video or call](players.md)). When OmniWM can't show the card, a macOS notification comes instead, and with [terminal-notifier](https://github.com/julienXX/terminal-notifier) installed, clicking it joins the call. Cancelled and all-day events and meetings you declined get no alert.
 
 ## Live Activity (`live`)
 
@@ -24,6 +24,8 @@ A minute before each call, the Live Activity capsule opens a card like a Calenda
 - **Show when Keep Awake is on** (`keepAwake`, on).
 - **Show when Secure Input pauses shortcuts** (`secureInput`, on).
 - **Remind me to approve Mullion helper** (`helperPrompt`, on): the orb that opens Settings until the helper is approved.
+
+With the recipe `mullion-players`, music playing behind a video or call app gets its own orb beside Now Playing, and a row in the Now Playing panel to pause or play it; see [Music behind a video or call](players.md).
 
 ## Mullion helper (`helper`)
 

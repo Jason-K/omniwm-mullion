@@ -85,7 +85,7 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
   - The adapter (`OmniWMNowPlaying.m`) lists the players and reports the chosen one's info, following macOS's pick until one is chosen.
   - `ctx.data.media.players` (app, bundle, title, playing) and a `media select <bundle>` command; play, pause, seek and the other `media` commands then go to the chosen player.
   - Mullion: a row of app icons above the cover in the Now Playing panel when more than one player is open; the Live Activity tile follows the choice.
-- **Workaround:** none. Doing it in Mullion's helper would duplicate OmniWM's adapter and mix two feeds that can disagree.
+- **Workaround:** in part. The recipe `mullion-players` reads Spotifast, Spotify and Music by name and lists those besides Now Playing in the panel, with pause and play ([Music behind a video or call](players.md)). Other players, and a choice of which one Now Playing shows, still need this change.
 - **Effect on Mullion:** with two players open, the panel and tile show whichever macOS picked; switching means playing the other one in its own app.
 - **Note:** Spotifast plays through the Spotify account, so Spotify and Spotifast mirror each other (same track, playing and pausing together). Separate players such as Music and a browser would switch independently.
 
