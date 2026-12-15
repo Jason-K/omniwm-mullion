@@ -218,13 +218,13 @@ local function addBatteries(ctx: Context, items: { any }, size: number, glyph: n
     -- Tiles are keyed by the device's id when it has one, else by its name,
     -- with a count for a second device of the same name, so two devices
     -- named alike get a tile each.
-    local named = {}
+    local nameCount = {}
     for _, device in others do
         if device ~= shownDevice and device.level <= power.LOW then
             local id = (device :: any).id
             if type(id) ~= "string" then
-                named[device.name] = (named[device.name] or 0) + 1
-                id = if named[device.name] > 1 then device.name .. "#" .. named[device.name] else device.name
+                nameCount[device.name] = (nameCount[device.name] or 0) + 1
+                id = if nameCount[device.name] > 1 then device.name .. "#" .. nameCount[device.name] else device.name
             end
             local level = ctx.format.percent(device.level / 100)
             if vertical then

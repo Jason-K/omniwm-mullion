@@ -156,24 +156,38 @@ export type Shown = {
 --    so the card has a tile.
 function meetings.shown(ctx: Context): Shown?
     local minutes = util.setting(ctx, "meetingMinutes", 15)
-    local fresh = meetings.freshAlert(ctx)
+    local cardOn = util.setting(ctx, "meetingCard", true)
+    local fresh = if cardOn then meetings.freshAlert(ctx) else nil
     local data = ctx.data.calendar
     if minutes > 0 and data and data.access == "full" then
         local now = os.time()
+        local list = meetings.list(ctx)
+        local first, firstUrl = nil, nil
         for _, event in data.events do
             if agenda.isNext(event, now, minutes * 60, meetings.JOIN_BEFORE) then
-                local url = meetings.link(meetings.list(ctx), event :: any)
-                local alertAt = nil
+                local url = meetings.link(list, event :: any)
+                local same = false
                 if fresh and fresh.start == event.start then
-                    local same = if url ~= nil and fresh.url ~= nil then fresh.url == url else fresh.title == event.title
-                    alertAt = if same then fresh.at else nil
+                    same = if url ~= nil and fresh.url ~= nil then fresh.url == url else fresh.title == event.title
                 end
-                return { title = event.title, start = event.start, finish = event["end"], url = url,
-                    eventId = event.id, alertAt = alertAt }
+                if same and fresh then
+                    -- Events tied at one start: the one the alert is about.
+                    return { title = event.title, start = event.start, finish = event["end"], url = url,
+                        eventId = event.id, alertAt = fresh.at }
+                end
+                if first == nil then
+                    first, firstUrl = event, url
+                elseif not fresh or event.start ~= first.start then
+                    break
+                end
             end
         end
+        if first then
+            return { title = first.title, start = first.start, finish = first["end"], url = firstUrl,
+                eventId = first.id, alertAt = nil }
+        end
     end
-    if fresh and util.setting(ctx, "meetingCard", true) then
+    if fresh then
         return { title = fresh.title, start = fresh.start, finish = fresh.finish, url = fresh.url,
             alertAt = fresh.at }
     end

@@ -161,7 +161,7 @@ local stubs: { [string]: any } = {
     audio = setmetatable({
         state = function(ctx)
             local volume = ctx.data.volume
-            return { volume = volume or 0, muted = ctx.data.muted == true,
+            return { volume = volume, muted = ctx.data.muted == true,
                 percent = volume and ctx.format.percent(volume / 100) }
         end,
     }, { __index = function() return function() end end }),

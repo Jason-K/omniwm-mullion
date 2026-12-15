@@ -12,7 +12,7 @@
 -- the meeting card: a minute before a call, or from a click on the meeting
 -- tile.
 -- Settings (widgets/live/settings.luau): systemAlerts, meetingMinutes, meetingCard,
--- wifiAlert, keepAwake, secureInput.
+-- wifiAlert, keepAwake, secureInput, helperPrompt.
 
 local look = require("../lib/look")
 local media = require("../lib/media")
@@ -238,7 +238,7 @@ local function addLiveStatus(ctx: Context, items, size: number, glyph: number)
             items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "puzzlepiece.extension", size = glyph, color = "warning" }),
                 alertProps("warning", { key = "helper-approval", h = size, onClick = "open-settings",
                     help = if state == "missing" then "Approve Mullion helper in Settings > Network & Permissions > Programs"
-                        else "Mullion helper stopped. Click to open OmniWM Settings" }), ctx)
+                        else "Mullion helper stopped. Approve it again under Network & Permissions" }), ctx)
         end
     end
 

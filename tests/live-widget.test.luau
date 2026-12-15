@@ -44,7 +44,7 @@ do
     local stopped = find(live.render(host.ctx({ vars = menubarVars({ at = NOW - 200, items = {}, modes = {} }) })),
         "helper-approval")
     check("old reading: orb", stopped ~= nil, true)
-    check("old reading: stopped help", stopped and stopped.help, "Mullion helper stopped. Click to open OmniWM Settings")
+    check("old reading: stopped help", stopped and stopped.help, "Mullion helper stopped. Approve it again under Network & Permissions")
     check("old reading: help fits", stopped and #stopped.help <= 75, true)
     check("deliberately off: no orb",
         find(live.render(host.ctx({ vars = menubarVars({ off = true, at = NOW - 9999 }) })), "helper-approval"), nil)
@@ -133,6 +133,47 @@ host.reset()
 tieLive.trigger(host.ctx(tie), { name = "join" })
 check("tie: join opens A", (host.calls[#host.calls] or {})[2], URL_A)
 check("tie: join opens once", #host.calls, 1)
+
+-- Same tie, but a fresh alert is about the second: the tile, its card and
+-- join all show Beta.
+host.clock += 1
+do
+    local tieAlert = {
+        calendar = tie.calendar,
+        vars = { ["mullion.meetings"] = tie.vars["mullion.meetings"],
+            ["mullion.alert"] = host.encode({ at = NOW, title = "Beta", start = NOW + 120, finish = NOW + 1920, url = URL_B }) },
+    }
+    host.reset()
+    local alertTieLive = host.widget("live")
+    local alertTieCtx = host.ctx(tieAlert)
+    find(alertTieLive.render(alertTieCtx), "meeting").onClick(alertTieCtx)
+    local alertTieJoin = find(alertTieLive.popout(alertTieCtx), "join")
+    host.reset()
+    if alertTieJoin then
+        alertTieJoin.onClick(alertTieCtx)
+    end
+    check("tie + alert: the card's Join opens B", host.calls[1] and host.calls[1][2], URL_B)
+    host.clock += 1
+    host.reset()
+    host.widget("live").trigger(host.ctx(tieAlert), { name = "join" })
+    check("tie + alert: join opens B", (host.calls[#host.calls] or {})[2], URL_B)
+end
+
+-- Card off, a matching fresh alert: the tile's manual card has no Dismiss.
+host.clock += 1
+do
+    local offAlert = {
+        settings = { meetingCard = false },
+        calendar = calendar({ event("A@" .. NOW + 120, "Alpha", NOW + 120) }),
+        vars = { ["mullion.alert"] = host.encode({ at = NOW, title = "Alpha", start = NOW + 120, finish = NOW + 1920, url = URL_A }) },
+    }
+    local offAlertLive = host.widget("live")
+    local offAlertCtx = host.ctx(offAlert)
+    find(offAlertLive.render(offAlertCtx), "meeting").onClick(offAlertCtx)
+    local offCard = offAlertLive.popout(offAlertCtx)
+    check("card off + alert: open in Calendar", find(offCard, "open-event") ~= nil, true)
+    check("card off + alert: no dismiss", find(offCard, "dismiss"), nil)
+end
 
 host.clock += 1
 -- A tile meeting without a link: join opens its event, never another call.
@@ -326,6 +367,8 @@ do
         host.now += 5
     end
     check("card off: no alert-only tile", find(offLive.render(host.ctx(off)), "meeting"), nil)
+    local onAlert = { settings = { meetingCard = true }, vars = off.vars, media = off.media, mediaState = PLAYING }
+    check("card on, same fixture: the alert-only tile exists", find(offLive.render(host.ctx(onAlert)), "meeting") ~= nil, true)
 
     T3 = later(3600)
     local countdown = { settings = { meetingCard = false }, calendar = calendar({ event("C@" .. T3 + 600, "Sync", T3 + 600) }),
@@ -396,16 +439,19 @@ do
     -- A due alert over the Wi-Fi panel: the card shows, and redraws do not retoggle.
     local wifiDueLive = host.widget("live")
     local T4 = later(3600)
-    local wifiDueCtx = host.ctx({ vars = { ["mullion.menubar"] = menubarVars({ at = T4, items = {}, modes = { wifi = "never" } })["mullion.menubar"],
-        ["mullion.alert"] = alertVars(T4)["mullion.alert"] }, wifi = { power = false } })
+    local wifiDueCtx = host.ctx({ vars = { ["mullion.menubar"] = menubarVars({ at = T4, items = {}, modes = { wifi = "never" } })["mullion.menubar"] },
+        wifi = { power = false } })
     find(wifiDueLive.render(wifiDueCtx), "wifi").onClick(wifiDueCtx)
+    check("wifi over due: the Wi-Fi panel is open", find(wifiDueLive.popout(wifiDueCtx), "fake-wifi-panel") ~= nil, true)
+    -- The alert arrives while the Wi-Fi panel is open.
+    wifiDueCtx.data.vars["mullion.alert"] = alertVars(T4)["mullion.alert"]
     host.reset()
     wifiDueLive.trigger(wifiDueCtx, { name = "alert" })
-    local toggles = #host.calls
+    check("wifi over due: the trigger does not toggle", #host.calls, 0)
     check("wifi over due: the card", find(wifiDueLive.popout(wifiDueCtx), "join") ~= nil, true)
     later(3)
     check("wifi over due: still the card", find(wifiDueLive.popout(wifiDueCtx), "join") ~= nil, true)
-    check("wifi over due: a redraw does not retoggle", #host.calls, toggles)
+    check("wifi over due: a redraw does not retoggle", #host.calls, 0)
 end
 
 host.done("live-widget")
