@@ -8,8 +8,6 @@
 -- build on them.
 
 local glass = require("./glass")
-local util = require("./util")
-local nav = require("./workspace-nav")
 local render = require("./workspace-render")
 
 local capsule = {}
@@ -19,23 +17,6 @@ local inner, paintGroup = glass.inner, glass.paintGroup
 -- Trackpad points per workspace step; a mouse wheel notch is one step.
 local SCROLL_POINTS = 30
 capsule.SCROLL_POINTS = SCROLL_POINTS
-
--- Scrolling steps through this bar's own workspaces, in bar order, and
--- stops at either end. It names the target workspace, so it works on the
--- display under the pointer, not only the one with keyboard focus.
-function capsule.scrollWorkspaces(ctx, event)
-    local steps = util.scrollSteps(ctx, "workspaceScroll", event, SCROLL_POINTS)
-    if steps == 0 then
-        return
-    end
-    -- The target workspace, building on a flick still under way
-    -- (workspace-nav.luau).
-    local bar = ctx.data.bar
-    local target = nav.flickTarget(bar and bar.workspaces, ctx.state, steps, os.clock())
-    if target then
-        omniwm.run("switch-workspace " .. target.id)
-    end
-end
 
 -- The active workspace's lens as one shape behind the groups, which glides
 -- (and stretches a little) to the next active workspace instead of fading
@@ -123,7 +104,7 @@ end
 -- controls).
 function capsule.withSeparators(ctx, nodes, cells, m, horizontal: boolean?)
     local cross = inner(m)
-    local spaced: { [any]: any } = { gap = DIVIDER_GAP, onScroll = capsule.scrollWorkspaces }
+    local spaced: { [any]: any } = { gap = DIVIDER_GAP }
     for index, node in ipairs(nodes) do
         spaced[#spaced + 1] = node
         if index < #nodes then

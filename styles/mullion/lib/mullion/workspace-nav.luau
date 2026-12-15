@@ -67,61 +67,6 @@ function nav.label(name: string, workspaces: { [string]: any }): Label?
     return nil
 end
 
--- The workspace `steps` scroll steps from the focused one in `list` (the
--- bar's workspaces, in bar order), stopping at either end; nil when it stays
--- put. Up (positive) goes to the previous workspace, down to the next.
---
--- Steps build on the workspace last switched to while the bar may not
--- show it yet (until the redraw after switch-workspace), so a quick
--- flick of several steps is not counted as one. The target, kept in `state`,
--- counts only while the bar shows a workspace on the way from where the flick
--- started to it (the bar may catch up one step at a time), for at most
--- a second of `now` (os.clock: sub-second, unlike os.time); once the bar
--- reached it, or moved anywhere else, it is dropped.
-function nav.flickTarget(list: { any }?, state: { [string]: any }, steps: number, now: number): any?
-    if not list or steps == 0 then
-        return nil
-    end
-    local current: number? = nil
-    for index, workspace in list do
-        if workspace.focused then
-            current = index
-        end
-    end
-    if not current then
-        return nil
-    end
-    local base = current
-    local pending, from, at = state.workspaceTarget, state.workspaceTargetFrom, state.workspaceTargetAt
-    if pending ~= nil then
-        local fromIndex: number?, pendingIndex: number? = nil, nil
-        for index, workspace in list do
-            if workspace.id == from then
-                fromIndex = index
-            end
-            if workspace.id == pending then
-                pendingIndex = index
-            end
-        end
-        local onTheWay = fromIndex ~= nil and pendingIndex ~= nil and current ~= pendingIndex
-            and (current - fromIndex) * (pendingIndex - current) >= 0
-        if onTheWay and pendingIndex ~= nil and type(at) == "number" and now - at <= 1 then
-            base = pendingIndex
-        else
-            state.workspaceTarget, state.workspaceTargetFrom, state.workspaceTargetAt = nil, nil, nil
-        end
-    end
-    local index = math.clamp(base - steps, 1, #list)
-    local target = list[index]
-    if not target or index == base then
-        return nil
-    end
-    -- A flick still under way keeps the workspace it started from.
-    local start = if state.workspaceTarget ~= nil then state.workspaceTargetFrom else list[current].id
-    state.workspaceTarget, state.workspaceTargetFrom, state.workspaceTargetAt = target.id, start, now
-    return target
-end
-
 local function spanOf(lengths: { number }, stepGap: number, first: number, last: number): number
     if first > last then
         return 0

@@ -234,8 +234,7 @@ function overflow.wrap(ctx, cells, nodes, m, horizontal: boolean)
     if not selection then
         return panel(spaced, ctx, horizontal)
     end
-    return panel({ onScroll = capsule.scrollWorkspaces,
-        ui.stack{ align = align, selection, line(spaced) } }, ctx, horizontal)
+    return panel({ ui.stack{ align = align, selection, line(spaced) } }, ctx, horizontal)
 end
 
 return table.freeze(overflow)

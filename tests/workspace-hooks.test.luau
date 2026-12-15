@@ -248,7 +248,35 @@ do
     check("roomy: no cue", find(whole, "ws-overflow-trail"), nil)
     check("roomy: all shown", find(whole, "ws-8") ~= nil, true)
     check("roomy: state cleared", roomy.state.workspaceViewFirst, nil)
-    check("roomy: scrolls workspaces", whole.onScroll, capsule.scrollWorkspaces)
+    -- Scrolling never switches workspace, with or without the selection lens.
+    check("roomy: no scroll hook", whole.onScroll, nil)
+    check("roomy: capsule has no scrollWorkspaces", (capsule :: any).scrollWorkspaces, nil)
+    local lensed = overflow.wrap(roomy, cells, nodes, M, true)
+    check("roomy: lens, no scroll hook", lensed.onScroll, nil)
+    -- The overflow viewport still browses: a scroll moves the window.
+    ctx.state.workspaceViewFirst = nil
+    local viewport = overflow.wrap(ctx, cells, nodes, M, false)
+    local function scrollHook(node)
+        if type(node) ~= "table" then
+            return nil
+        end
+        if node.onScroll then
+            return node.onScroll
+        end
+        for _, child in ipairs(node) do
+            local found = scrollHook(child)
+            if found then
+                return found
+            end
+        end
+        return nil
+    end
+    local onScroll = scrollHook(viewport)
+    check("overflow: viewport scrolls", onScroll ~= nil, true)
+    onScroll(ctx, { dy = -1 })
+    check("overflow: scroll moves the window", ctx.state.workspaceViewFirst, 2)
+    local scrolled = overflow.wrap(ctx, cells, nodes, M, false)
+    check("overflow: scrolled range", find(scrolled, "ws-1"), nil)
 end
 
 -- ---- render state: the hooks OmniWM calls without a ctx ----
