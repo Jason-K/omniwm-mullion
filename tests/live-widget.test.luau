@@ -314,4 +314,22 @@ do
     check("card off: tile click opens a manual card", find(offLive.popout(cdCtx), "buttons") ~= nil, true)
 end
 
+-- The ring on a vertical bar holds the minutes left (1-99); at 0 it keeps its glyph.
+do
+    local function ringCtx(offset: number)
+        host.reset()
+        local t0 = later(3600)
+        return host.ctx({ calendar = calendar({ event("M@" .. t0 + offset, "Sync", t0 + offset) }),
+            vars = { ["mullion.meetings"] = host.encode({ at = t0, meetings = {
+                { start = t0 + offset, finish = t0 + offset + 1800, title = "Sync", url = URL_A } } }) } })
+    end
+    local twelve = host.widget("live").render(ringCtx(12 * 60))
+    check("ring: tile", find(twelve, "meeting") ~= nil, true)
+    local digits = find(twelve, "meeting-minutes")
+    check("ring: minutes inside", digits and digits.text, "12")
+    local zero = host.widget("live").render(ringCtx(0))
+    check("ring at 0: tile", find(zero, "meeting") ~= nil, true)
+    check("ring at 0: no minutes", find(zero, "meeting-minutes"), nil)
+end
+
 host.done("live-widget")

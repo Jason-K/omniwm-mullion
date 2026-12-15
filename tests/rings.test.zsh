@@ -72,8 +72,9 @@ check "other ring drawing" "$(cd $STYLE && grep -rn -E 'gauges\.(ringStack|close
     | grep -v -E '^lib/mullion/gauges\.luau:|:[[:space:]]*local gauges = require\("[^"]*/gauges"\)$')" ""
 
 # No ring holds text: the numeral and badge builders are gone, the gauges
-# draw no text of their own, a ring's centre is a glyph, the ring tiles
-# make no text, and the track-progress ring has no centre.
+# draw no text of their own, a ring's centre is a glyph (the meeting ring's
+# may be its minutes, built by the caller), the ring tiles make no text,
+# and the track-progress ring has no centre.
 check "numeral builders" "$(cd $STYLE && grep -rn -E 'valueLabel|valueRing|badgeSymbol' --include='*.luau' lib widgets)" ""
 check "text in gauges" "$(grep -n -E 'ui\.text|look\.text' $STYLE/lib/mullion/gauges.luau)" ""
 body() { # file function: the function's lines, to its closing "end"
@@ -83,9 +84,9 @@ body() { # file function: the function's lines, to its closing "end"
         on && /^end/ { exit }' $STYLE/$1
 }
 check "battery ring text" "$(body widgets/controls/init.luau batteryGaugeTile | grep -n -E 'ui\.text|look\.text|tostring|format|center = [^l]')" ""
-check "meeting ring text" "$(body widgets/live/init.luau meetingGaugeTile | grep -n -E 'ui\.text|look\.text|tostring|format|center = [^l]')" ""
+check "meeting ring text" "$(body widgets/live/init.luau meetingGaugeTile | grep -n -E 'ui\.text|look\.text|tostring|format')" ""
 check "battery ring centre" "$(body widgets/controls/init.luau batteryGaugeTile | grep -c 'center = look.barGlyph(')" 1
-check "meeting ring centre" "$(body widgets/live/init.luau meetingGaugeTile | grep -c 'center = look.barGlyph(')" 1
+check "meeting ring centre" "$(body widgets/live/init.luau meetingGaugeTile | grep -c 'center = center,')" 1
 check "progress ring centre" "$(body widgets/live/init.luau addMedia | awk '/gauges\.perimeterRing\(/ { on = 1 } on { print } on && /}\)/ { exit }' | grep -c center)" 0
 
 if (( failures > 0 )); then

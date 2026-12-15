@@ -51,8 +51,8 @@ local function alertValue(ctx: Context, key: string): number?
 end
 
 -- The meeting countdown on the vertical bar: a closed ring draining to the
--- start around the event's symbol, no numeral (the tooltip says how long).
-local function meetingGaugeTile(ctx: Context, size: number, fraction: number, symbol: string, color: string,
+-- start around `center` (the minutes left, or the event's symbol).
+local function meetingGaugeTile(ctx: Context, size: number, fraction: number, center: any, color: string,
     props: { [any]: any })
     local ringSize = gauges.compactRingSize(size)
     props.key = "meeting"
@@ -62,7 +62,7 @@ local function meetingGaugeTile(ctx: Context, size: number, fraction: number, sy
         size = ringSize,
         fraction = fraction,
         color = color,
-        center = look.barGlyph(ctx, { name = symbol, size = math.max(10, math.round(ringSize * 0.44)), color = color }),
+        center = center,
     })
     return slot(size, ring, props, ctx)
 end
@@ -172,8 +172,15 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
                 else nil
             local hover = if liveCall then "success/0.24" elseif hot then "warning/0.22" else nil
             local pressFill = if liveCall then "success/0.30" elseif hot then "warning/0.28" else nil
+            local ringSize = gauges.compactRingSize(size)
+            local center = if minutes >= 1 and minutes <= 99
+                then ui.text{ key = "meeting-minutes", text = tostring(minutes),
+                    size = math.max(10, math.round(ringSize * 0.40)), weight = "semibold", style = "rounded",
+                    color = ringColor }
+                else look.barGlyph(ctx, { name = if callUrl then "video.fill" else "calendar",
+                    size = math.max(10, math.round(ringSize * 0.44)), color = ringColor })
             items[#items + 1] = meetingGaugeTile(ctx, size, gauges.meetingFraction(remaining, if soon > 0 then soon else SOON),
-                if callUrl then "video.fill" else "calendar", ringColor, {
+                center, ringColor, {
                     fill = fill,
                     hover = hover,
                     pressFill = pressFill,
