@@ -36,6 +36,9 @@ Approve **Mullion helper** again after updating: its provider changed.
 - Clicking the Keep Awake tile turns it off (right-click opens OmniWM's
   menu), and the Wi-Fi alert opens the Wi-Fi panel instead of System
   Settings. Secure Input explains itself and no longer opens a menu.
+- Tooltips for the battery, volume, Dark Mode, Night Shift, Shuffle, Repeat
+  and lyric lines say the state and what a click or scroll does, and a
+  workspace with five apps or more ends its preview with an ellipsis.
 
 ### Fixed
 

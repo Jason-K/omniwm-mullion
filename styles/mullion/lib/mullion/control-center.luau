@@ -268,6 +268,7 @@ local function capsuleTile(L, opts)
             border = iconColor, borderWidth = 1.8 }
         else L.glyph{ name = opts.symbol, w = 17, h = 17, color = iconColor, pulse = opts.pulse }
     return ui.row(floatingModule({
+        key = opts.key,
         w = w, h = h, radius = h / 2, pad = 10, gap = 9,
         onClick = opts.onClick, onRightClick = opts.onRightClick, help = opts.help,
         opacity = if opts.disabled then 0.55 else nil,
@@ -285,6 +286,7 @@ local function circleToggle(L, opts)
     local on = opts.active == true
     local badgeFill, iconColor = activeBadgeColors(on, opts.tint)
     local props = {
+        key = opts.key,
         w = size, h = size, radius = size / 2,
         onClick = opts.onClick, onRightClick = opts.onRightClick, help = opts.help,
         opacity = if opts.disabled then 0.55 else nil,
@@ -436,6 +438,10 @@ local function togglesRow(L, ctx, outerW: number)
     local nightAvail = night ~= nil and night.available
     local nightOn = nightAvail and night.enabled
     local nightCmd = if not nightAvail then nil elseif nightOn then "night-shift off" else "night-shift on"
+    -- Tooltips: the state, then what a click does.
+    local darkHelp = "Dark Mode: " .. (if isDark then "On. Click to turn off" else "Off. Click to turn on")
+    local nightHelp = if not nightAvail then "Night Shift: Unavailable"
+        elseif nightOn then "Night Shift: On. Click to turn off" else "Night Shift: Off. Click to turn on"
     local darkPulse = glass.bounce(if isDark then "cc-dark" else "cc-light")
     local nightPulse = if nightAvail then glass.bounce(if nightOn then "cc-night-on" else "cc-night-off") else nil
 
@@ -444,14 +450,16 @@ local function togglesRow(L, ctx, outerW: number)
         local charging = ctx.data.charging == true
         return ui.row{ w = outerW, gap = GAP,
             circleToggle(L, {
+                key = "dark-mode",
                 size = PILL_H, active = isDark, symbol = "circle.lefthalf.filled",
                 onClick = "appearance toggle",
-                help = "Dark Mode", pulse = darkPulse,
+                help = darkHelp, pulse = darkPulse,
             }),
             circleToggle(L, {
+                key = "night-shift",
                 size = PILL_H, active = nightOn, disabled = not nightAvail, symbol = "sun.horizon.fill",
                 onClick = nightCmd, onRightClick = "brightness settings",
-                help = if nightAvail then "Night Shift" else "Night Shift (Unavailable)", pulse = nightPulse,
+                help = nightHelp, pulse = nightPulse,
             }),
             circleToggle(L, {
                 size = PILL_H, active = dimOn == true, symbol = "sun.min.fill",
@@ -470,6 +478,7 @@ local function togglesRow(L, ctx, outerW: number)
         elseif nightOn then "On" else "Off"
     return ui.column{ w = outerW, gap = GAP, center = false, ui.row{ w = outerW, gap = GAP,
         capsuleTile(L, {
+            key = "dark-mode", help = darkHelp,
             w = halfW, h = PILL_H, active = isDark, symbol = "circle.lefthalf.filled",
             title = "Dark Mode",
             subtitle = if isDark then "On" else "Off",
@@ -477,6 +486,7 @@ local function togglesRow(L, ctx, outerW: number)
             pulse = darkPulse,
         }),
         capsuleTile(L, {
+            key = "night-shift", help = nightHelp,
             w = halfW, h = PILL_H, active = nightOn, disabled = not nightAvail, symbol = "sun.horizon.fill",
             title = "Night Shift", subtitle = nightSub,
             onClick = nightCmd, onRightClick = "brightness settings",

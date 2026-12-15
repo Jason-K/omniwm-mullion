@@ -38,7 +38,7 @@ KEPT=(
     # row (the Mac) opens them.
     'widgets/controls/init.luau: props.onRightClick = settings'
     'widgets/controls/init.luau: settings = "battery settings",'
-    'widgets/controls/init.luau: opens({ key = "battery", help = mac.percent }, "batteries", "battery settings"))'
+    'widgets/controls/init.luau: opens({ key = "battery", help = macHelp }, "batteries", "battery settings"))'
     # The Sound menu: the sound panel lists the outputs and ends with
     # "Sound Settings…" (lib/audio.luau).
     'widgets/controls/init.luau: if event.button == "right" and event.phase == "down" then'

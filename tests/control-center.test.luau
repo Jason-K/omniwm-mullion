@@ -197,6 +197,43 @@ do
     check("disconnected: no text", m.devices[4].batteryText, nil)
 end
 
+-- Tooltips of the Dark Mode and Night Shift toggles: the state, then what a
+-- click does, in at most 75 characters, on a Mac with a battery (circles)
+-- and without (capsules). Rendered through the fake host.
+do
+    local host = require("./host")
+    local cc = host.lib("mullion/control-center")
+    local function tips(data: { [string]: any })
+        local tree = cc.panel(host.look, host.ctx(data), {}, 0, 0)
+        local dark = host.find(tree, "dark-mode")
+        local night = host.find(tree, "night-shift")
+        check("dark mode tile", dark ~= nil, true)
+        check("night shift tile", night ~= nil, true)
+        check("dark help short", #dark.help <= 75, true)
+        check("night help short", #night.help <= 75, true)
+        return dark.help, night.help
+    end
+    for _, laptop in { true, false } do
+        local where = if laptop then "laptop " else "desktop "
+        local base = { battery = if laptop then 80 else nil }
+        local function data(extra: { [string]: any }): { [string]: any }
+            local d = table.clone(base)
+            for k, v in extra do
+                d[k] = v
+            end
+            return d
+        end
+        local dark, night = tips(data({ appearance = "dark", nightShift = { available = true, enabled = true } }))
+        check(where .. "dark on", dark, "Dark Mode: On. Click to turn off")
+        check(where .. "night on", night, "Night Shift: On. Click to turn off")
+        dark, night = tips(data({ appearance = "light", nightShift = { available = true, enabled = false } }))
+        check(where .. "dark off", dark, "Dark Mode: Off. Click to turn on")
+        check(where .. "night off", night, "Night Shift: Off. Click to turn on")
+        _, night = tips(data({ nightShift = { available = false } }))
+        check(where .. "night unavailable", night, "Night Shift: Unavailable")
+    end
+end
+
 if failures > 0 then
     error(string.format("%d control-center check(s) failed", failures))
 end

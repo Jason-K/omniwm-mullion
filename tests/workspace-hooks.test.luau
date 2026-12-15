@@ -178,6 +178,37 @@ do
     check("duo: mismatch keeps pills", find(kept, "ws-2"), strip[2])
 end
 
+-- ---- duo's "more" cell ----
+-- An inactive workspace with five apps or more shows three icons and an
+-- ellipsis for the rest; with exactly four, four icons.
+do
+    local function cluster(count: number)
+        local windows = {}
+        for index = 1, count do
+            windows[index] = window("w" .. index)
+        end
+        local active = workspace("1", true, { window("a") })
+        local quiet = workspace("2", false, windows)
+        local ctx = context({ active, quiet }, "1")
+        local function pill(id: string)
+            return { key = "ws-" .. id, onClick = "switch " .. id,
+                { h = 4 }, { _kind = "stack", h = 16, help = "Workspace " .. id } }
+        end
+        local cells = { { workspace = active, occupied = true, length = 80 },
+            { workspace = quiet, occupied = true, length = 80 } }
+        return duo.group(ctx, { pill("1"), pill("2") }, cells, M)
+    end
+    local five = cluster(5)
+    local more = find(five, "mini-more")
+    check("duo: five apps, a more cell", more ~= nil, true)
+    check("duo: it holds an ellipsis", more and more[1].name, "ellipsis")
+    check("duo: no fourth icon", find(five, "preview-w4"), nil)
+    check("duo: third icon kept", find(five, "preview-w3") ~= nil, true)
+    local four = cluster(4)
+    check("duo: four apps, no more cell", find(four, "mini-more"), nil)
+    check("duo: four apps, four icons", find(four, "preview-w4") ~= nil, true)
+end
+
 -- ---- overflow viewport ----
 do
     -- Eight 40 pt groups, 7 pt apart: 341 pt of groups, in 200 pt of room.

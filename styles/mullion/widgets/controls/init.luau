@@ -36,6 +36,41 @@ local batteriesPanel = require("../lib/mullion/batteries-panel")
 
 local slot, captioned = util.slot, util.captioned
 
+-- The longest a tooltip may be (HIG > Offering help).
+local HELP_MAX = 75
+-- What the volume tile's scroll and right-click do, the end of its tooltip.
+local VOLUME_ACTION = "Scroll to change, right-click for outputs"
+
+-- `name` and what follows it, with the name cut short (and an ellipsis) when
+-- they would pass HELP_MAX.
+local function named(name: string, rest: string): string
+    local room = HELP_MAX - #rest
+    if #name > room then
+        name = string.sub(name, 1, room - 3)
+        -- Never end on half of a multibyte character.
+        while #name > 0 and utf8.len(name) == nil do
+            name = string.sub(name, 1, #name - 1)
+        end
+        name ..= "…"
+    end
+    return name .. rest
+end
+
+-- A battery's tooltip: the device, its level, and "charging" when it is.
+local function batteryHelp(name: string, level: string, charging: boolean?): string
+    return named(name, " " .. level .. (if charging then ", charging" else ""))
+end
+
+-- A volume tile's tooltip: the state (a device's name goes first, cut to
+-- fit), then the scroll and right-click action.
+local function volumeHelp(state: string, device: string?): string
+    local rest = state .. ". " .. VOLUME_ACTION
+    if device == nil then
+        return rest
+    end
+    return named(device, " · " .. rest)
+end
+
 -- A tile that opens `panel` (see popout below) next to itself: the click
 -- names the panel first, then OmniWM opens this widget's popout anchored at
 -- the tile. `settings`, when given, is the command right-click runs (the
@@ -148,19 +183,20 @@ local function addBatteries(ctx: Context, items: { any }, size: number, glyph: n
     local others = power.devices(ctx)
     local shownDevice = nil
     if mac then
+        local macHelp = batteryHelp("Battery", mac.percent, mac.charging)
         if vertical then
             items[#items + 1] = batteryGaugeTile(ctx, size, {
                 key = "battery",
                 level = mac.level,
                 charging = mac.charging,
                 symbol = "laptopcomputer",
-                help = mac.percent,
+                help = macHelp,
                 settings = "battery settings",
             })
         else
             items[#items + 1] = captioned(ctx, size, glyph, mac.symbol, mac.percent,
                 power.tint(mac.level, mac.charging),
-                opens({ key = "battery", help = mac.percent }, "batteries", "battery settings"))
+                opens({ key = "battery", help = macHelp }, "batteries", "battery settings"))
         end
     elseif others[1] then
         shownDevice = others[1]
@@ -171,12 +207,12 @@ local function addBatteries(ctx: Context, items: { any }, size: number, glyph: n
                 level = shownDevice.level,
                 charging = shownDevice.charging,
                 symbol = shownDevice.symbol,
-                help = shownDevice.name .. " " .. level,
+                help = batteryHelp(shownDevice.name, level, shownDevice.charging),
             })
         else
             items[#items + 1] = captioned(ctx, size, glyph, look.batterySymbol(shownDevice.level, shownDevice.charging), level,
                 power.tint(shownDevice.level, shownDevice.charging),
-                opens({ key = "battery", help = shownDevice.name .. " " .. level }, "batteries"))
+                opens({ key = "battery", help = batteryHelp(shownDevice.name, level, shownDevice.charging) }, "batteries"))
         end
     end
     -- Tiles are keyed by the device's id when it has one, else by its name,
@@ -197,12 +233,12 @@ local function addBatteries(ctx: Context, items: { any }, size: number, glyph: n
                     level = device.level,
                     charging = device.charging,
                     symbol = device.symbol,
-                    help = device.name .. " " .. level,
+                    help = batteryHelp(device.name, level, device.charging),
                 })
             else
                 items[#items + 1] = captioned(ctx, size, glyph, look.batterySymbol(device.level, device.charging), level,
                     power.tint(device.level, device.charging),
-                    opens({ key = "battery-low-" .. id, help = device.name .. " " .. level }, "batteries"))
+                    opens({ key = "battery-low-" .. id, help = batteryHelp(device.name, level, device.charging) }, "batteries"))
             end
         end
     end
@@ -217,7 +253,7 @@ end
 -- the layered vector speaker so waves ripple smoothly across levels.
 local function addVolume(ctx: Context, items: { any }, size: number, glyph: number, output: any, volume: any)
     local volumeProps = menuOnRightClick(
-        devices.volumeControls({ key = "volume", help = "Volume" }, true, "volumeHud"), "outputs")
+        devices.volumeControls({ key = "volume", help = volumeHelp("Volume") }, true, "volumeHud"), "outputs")
     if look.isVertical(ctx) then
         volumeProps.h = size
     end
@@ -226,7 +262,7 @@ local function addVolume(ctx: Context, items: { any }, size: number, glyph: numb
     local icon
     if scrollHud.active(ctx.state, "volumeHud") and not volume.muted then
         local rounded = math.round(scrollHud.shown(ctx.state, "volumeHud", volume.volume))
-        volumeProps.help = string.format("Volume %d%%", rounded)
+        volumeProps.help = volumeHelp(string.format("Volume %d%%", rounded))
         -- Sized so "100" fits the tile (kit floor 10 pt). A hidden "100"
         -- holds the width, so the tile never resizes, and the number is
         -- centred over it: `reserve` alone draws a shorter one from the
@@ -237,15 +273,15 @@ local function addVolume(ctx: Context, items: { any }, size: number, glyph: numb
             ui.text{ text = tostring(rounded), size = hudSize, weight = "semibold", style = "rounded",
                 color = if rounded == 0 then "secondaryForeground" else look.controlTint } }
     elseif volume.muted then
-        volumeProps.help = if isBluetooth then (output.name .. " · Muted") else "Muted"
+        volumeProps.help = if isBluetooth then volumeHelp("Muted", output.name) else volumeHelp("Muted")
         icon = look.speakerIcon(0, true, volumeGlyph, look.controlTint, "secondaryForeground")
     elseif isBluetooth then
-        volumeProps.help = output.name .. (if volume.percent then (" · Volume " .. volume.percent) else "")
+        volumeProps.help = volumeHelp(if volume.percent then ("Volume " .. volume.percent) else "Volume", output.name)
         icon = look.barGlyph(ctx, { key = "bt-volume-glyph",
             name = (devices.HEADPHONES :: any)[output.kind] or "headphones",
             size = volumeGlyph, color = look.controlTint, pulse = look.mutePulse(false, "bt-volume") })
     else
-        volumeProps.help = if volume.percent then ("Volume " .. volume.percent) else "Volume"
+        volumeProps.help = volumeHelp(if volume.percent then ("Volume " .. volume.percent) else "Volume")
         icon = look.speakerIcon(volume.volume, false, volumeGlyph, look.controlTint, "secondaryForeground")
     end
     items[#items + 1] = slot(size, icon, volumeProps, ctx)

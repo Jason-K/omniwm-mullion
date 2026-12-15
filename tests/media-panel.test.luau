@@ -30,6 +30,45 @@ check("artist only", media.subtitle({ artist = "A", album = "" }), "A")
 check("album only", media.subtitle({ album = "B" }), "B")
 check("neither", media.subtitle({ artist = "", album = "" }), "")
 
+-- Tooltips of the transport's Shuffle and Repeat and of a lyric line: the
+-- state, then what a click does, in at most 75 characters. The real rows,
+-- rendered through the fake host.
+do
+    local host = require("./host")
+    local panel = host.lib("mullion/media-panel")
+    local function model(extra)
+        local m = { title = "Song", artist = "Artist", album = "Album", bundle = "com.apple.Music", playing = true,
+            artwork = "", shuffle = false, repeatMode = "off", repeating = false, repeatSymbol = "repeat",
+            toggle = "media toggle", previous = "media previous", next = "media next",
+            shuffleCommand = "media shuffle", repeatCommand = "media repeat" }
+        for k, v in extra do
+            m[k] = v
+        end
+        return m
+    end
+    local function rows(m)
+        return panel.rows(host.look, host.ctx(), m, 300, { lyrics = true })
+    end
+    local function tip(m, key: string): string
+        local node = host.find(rows(m), key)
+        assert(node, "no " .. key)
+        check(key .. " help short", #node.help <= 75, true)
+        return node.help
+    end
+    check("shuffle on", tip(model({ shuffle = true }), "shuffle"), "Shuffle: On. Click to turn off")
+    check("shuffle off", tip(model({ shuffle = false }), "shuffle"), "Shuffle: Off. Click to turn on")
+    for mode, want in { all = "Repeat: All", one = "Repeat: One", off = "Repeat: Off" } do
+        local help = tip(model({ repeatMode = mode, repeating = mode ~= "off" }), "repeat")
+        check("repeat " .. mode, string.sub(help, 1, #want + 1), want .. ".")
+        check("repeat " .. mode .. " action", string.find(help, "Click to", 1, true) ~= nil, true)
+    end
+
+    local lyrics = { access = "on", seek = function(t) return "media seek " .. t end,
+        visible = { { text = "la la", current = true, seek = "media seek 12" } } }
+    local body = host.find(rows(model({ lyrics = lyrics })), "panel-lyrics-body")
+    check("lyric line help", body[1].help, "Click to play from this line")
+end
+
 if failures > 0 then
     error(string.format("%d media-panel test(s) failed", failures))
 end

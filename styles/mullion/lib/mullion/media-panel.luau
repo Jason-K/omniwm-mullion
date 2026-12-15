@@ -183,6 +183,15 @@ local function titleRow(L, ctx, m, rightW: number)
         equalizerButton(ctx, m) }
 end
 
+-- The Repeat button's tooltip by the player's repeat mode ("one", "all", else
+-- off): the state, then what a click does. A click asks the player for its
+-- next mode, which Mullion does not know, so it says "change".
+local REPEAT_HELP = {
+    all = "Repeat: All. Click to change",
+    one = "Repeat: One. Click to change",
+    off = "Repeat: Off. Click to change",
+}
+
 -- Previous, play or pause, and next, between shuffle and repeat when the
 -- player has them. Fixed height and symmetric side slots keep buttons pinned
 -- in place across track switches.
@@ -190,9 +199,10 @@ local function transportRow(L, ctx, m, rightW: number)
     local transport = { w = rightW, h = RIGHT_SLOT_H, gap = 4, center = true }
     if m.shuffle ~= nil then
         transport[#transport + 1] = L.button("shuffle", m.shuffleCommand, {
+            key = "shuffle",
             active = m.shuffle, w = 24, h = 24, size = 11,
             color = if m.shuffle then "accent" else "secondaryForeground/0.75",
-            help = "Shuffle",
+            help = if m.shuffle then "Shuffle: On. Click to turn off" else "Shuffle: Off. Click to turn on",
         })
     elseif m.repeatMode ~= nil then
         transport[#transport + 1] = ui.box{ w = 24, h = 1 }
@@ -227,9 +237,10 @@ local function transportRow(L, ctx, m, rightW: number)
     transport[#transport + 1] = ui.box{ grow = 1 }
     if m.repeatMode ~= nil then
         transport[#transport + 1] = L.button(m.repeatSymbol, m.repeatCommand, {
+            key = "repeat",
             active = m.repeating, w = 24, h = 24, size = 11,
             color = if m.repeating then "accent" else "secondaryForeground/0.75",
-            help = "Repeat",
+            help = REPEAT_HELP[m.repeatMode] or REPEAT_HELP.off,
         })
     elseif m.shuffle ~= nil then
         transport[#transport + 1] = ui.box{ w = 24, h = 1 }
@@ -311,6 +322,7 @@ local function lyricsSection(L, ctx, lyric, contentW: number, trackKey: string)
                 appear = LYRIC_APPEAR,
                 exit = LYRIC_EXIT,
                 onClick = lyricSeek(ctx, line.seek),
+                help = "Click to play from this line",
                 L.text{ text = line.text, size = 12, maxWidth = contentW - 10, lines = 2,
                     weight = if line.current then "semibold" else "regular",
                     color = if line.current then "foreground"

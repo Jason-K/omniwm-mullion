@@ -145,6 +145,26 @@ local presentation = setmetatable({
     end,
 })
 local stubs: { [string]: any } = {
+    -- OmniWM's lib/battery.state (ShellDefault/lib/battery.luau): the Mac's
+    -- own battery, nil without one.
+    battery = setmetatable({
+        state = function(ctx)
+            local level = ctx.data.battery
+            if not level then
+                return nil
+            end
+            local charging = ctx.data.charging == true
+            return { level = level, charging = charging, symbol = "battery", percent = ctx.format.percent(level / 100) }
+        end,
+    }, { __index = function() return function() end end }),
+    -- lib/audio.state: the default output's volume and mute.
+    audio = setmetatable({
+        state = function(ctx)
+            local volume = ctx.data.volume
+            return { volume = volume or 0, muted = ctx.data.muted == true,
+                percent = volume and ctx.format.percent(volume / 100) }
+        end,
+    }, { __index = function() return function() end end }),
     ["notification-presentation"] = function()
         return presentation
     end,
@@ -311,6 +331,9 @@ end
 
 -- A lib of the style by its path under lib/ ("mullion/meetings"), loaded
 -- with the fake host.
+-- The fake look, to hand to libs that take it as `L` (media.rows).
+host.look = look
+
 function host.lib(path: string): any
     return load(STYLE .. "lib/" .. path)
 end

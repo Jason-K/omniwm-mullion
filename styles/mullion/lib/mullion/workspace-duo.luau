@@ -120,10 +120,12 @@ local function duoMiniCluster(apps, w: number, m)
         second = ui.row{ gap = gap, center = true, decorative = true,
             previewIcon(apps[3], size), previewIcon(apps[4], size) }
     else
-        -- The fourth cell stands for the rest: a "+N" in a cell this small
-        -- would sit under the 10 pt text floor, so the cell stays plain.
-        local more = ui.stack{ w = size, h = size, radius = math.max(3, math.round(size * 0.25)),
-            fill = "foreground/0.14", decorative = true }
+        -- The fourth cell stands for the rest: an ellipsis, not a "+N" that
+        -- in a cell this small would sit under the 10 pt text floor.
+        local more = ui.stack{ key = "mini-more", w = size, h = size, radius = math.max(3, math.round(size * 0.25)),
+            fill = "foreground/0.14", decorative = true,
+            ui.symbol{ name = "ellipsis", size = math.max(6, math.round(size * 0.7)), weight = "semibold",
+                color = "foreground/0.7", decorative = true } }
         second = ui.row{ gap = gap, center = true, decorative = true, previewIcon(apps[3], size), more }
     end
     local totalH = size * 2 + gap
