@@ -9,8 +9,10 @@ Approve **Mullion helper** again after updating: its provider changed.
 - Control Center can set the brightness of external monitors that macOS
   can't dim, through [Dimmerly](docs/optional-dependencies.md#external-monitor-brightness-dimmerly):
   turn on Local Control in Dimmerly and Control Center's new option
-  **Control external displays with Dimmerly**, then allow `127.0.0.1` for
-  Control Center. Off by default; without Dimmerly nothing changes.
+  **Control external displays with Dimmerly**, then choose **Connect
+  Dimmerly…** in Displays and allow Mullion in Dimmerly. OmniWM also asks
+  to let Control Center connect to `127.0.0.1`. Off by default; without
+  Dimmerly nothing changes.
 - When a video or call app (Viber, a browser) takes Now Playing, music in
   Spotifast, Spotify or Music stays in reach: the Now Playing panel lists it
   with a pause or play button, and the Live Activity shows its icon beside

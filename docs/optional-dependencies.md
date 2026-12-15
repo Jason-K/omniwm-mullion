@@ -5,7 +5,7 @@ Mullion needs nothing besides OmniWM. A few extras light up only when you have t
 | You have | Install | You get |
 | --- | --- | --- |
 | AirPods | [pods-control](https://github.com/raulgg/pods-control) | Noise control on the bar while AirPods are the sound output |
-| An external monitor macOS can't dim (DDC) | [Dimmerly](https://github.com/olujicz/Dimmerly), direct download, with Local Control on | Its brightness slider in Control Center |
+| An external monitor macOS can't dim (DDC) | [Dimmerly](https://github.com/olujicz/Dimmerly), direct download, with Local Control on and Mullion allowed | Its brightness slider in Control Center |
 | iPhone, iPad or Apple Watch | [mullion-helper](../helper/README.md) and [libimobiledevice](https://libimobiledevice.org) | Their batteries in the Batteries panel |
 | Logitech mouse or keyboard | [OpenLogi](https://github.com/AprilNEA/OpenLogi) | Their batteries in the Batteries panel |
 | Meetings with a call link | [terminal-notifier](https://github.com/julienXX/terminal-notifier) | Click the meeting notification to join, when OmniWM can't show the meeting card |
@@ -30,11 +30,19 @@ Approve **Mullion helper**. It draws a noise control orb above the controls caps
 Without Dimmerly, Control Center's Display and Displays set only what macOS can: the built-in display and Apple displays. Other monitors say "Unavailable". With Dimmerly they get a slider too, set over DDC/CI the way Dimmerly sets them:
 
 1. Install the direct download of Dimmerly; the App Store edition has no Local Control.
-2. In Dimmerly, turn on **Settings > General > Allow apps on this Mac to control display brightness**.
+2. In Dimmerly, turn on **Settings > General > Allow approved apps to control display brightness**.
 3. In OmniWM, turn on Control Center's option **Control external displays with Dimmerly** (`dimmerly`, see [Other widgets](options.md#other-widgets)).
-4. Allow `127.0.0.1` for **Control Center** under **Settings > Network & Permissions**.
+4. Open Control Center, click **Display**, then **Connect Dimmerly…**.
+5. The first time, OmniWM asks to let Control Center connect to `127.0.0.1`, which is this Mac itself. Allow it and click **Connect Dimmerly…** again. To change it later, see **Control Center** under **Settings > Network & Permissions** in OmniWM.
+6. Dimmerly asks about an app that calls itself Mullion. Choose **Allow**, then open Control Center again if it closed. You have two minutes to answer, and five more for Control Center to pick the approval up.
 
-Mullion asks Dimmerly at `127.0.0.1:47321` only while Control Center is open, at most every two seconds, and sends a level when you let go of a slider or scroll. A display macOS can set stays with macOS. Quit Dimmerly and its monitors go back to "Unavailable" within ten seconds.
+Mullion never asks for approval by itself, only when you click **Connect Dimmerly…**. After a request you refuse or leave unanswered, Dimmerly takes no new ones for a minute, and longer each time in a row; Displays says when to try again.
+
+Mullion talks to Dimmerly at `127.0.0.1:47321` only while Control Center is open, at most every two seconds, and sends a level when you let go of a slider or scroll. A display macOS can set stays with macOS. Quit Dimmerly and its monitors go back to "Unavailable" within ten seconds.
+
+To disconnect, remove Mullion in Dimmerly under **Settings > General > Local Control**. The next time you open Control Center, Mullion drops its key and offers **Connect Dimmerly…** again. Turning off Control Center's option only stops Mullion from using Dimmerly; the approval stays until you remove it there.
+
+**Where the key is kept.** Dimmerly gives Mullion a key, and Mullion keeps it with OmniWM's other widget data, in a `.store` file in `~/.local/state/omniwm/shell` (or under `$XDG_STATE_HOME`). OmniWM doesn't encrypt that file or put it in the Keychain, and backups of your home folder include it. Any software running in your account can read it and then set your displays' brightness. Other accounts are kept out only by the permissions of the folders above it: the file itself is readable by everyone, so `~/.local/state/omniwm` should be open to you alone (`drwx------` in `ls -ld`). If you think the key was copied, remove Mullion in Dimmerly and connect again.
 
 ## iPhone, iPad and Apple Watch batteries (mullion-helper and libimobiledevice)
 

@@ -44,7 +44,7 @@ Approve **Mullion helper** under **Settings > Network & Permissions > Programs**
 
 ## Other widgets
 
-- **Control Center** (`control-center`): **Control external displays with Dimmerly** (`dimmerly`, off): brightness for monitors macOS can't dim, through Dimmerly; see [External monitor brightness](optional-dependencies.md#external-monitor-brightness-dimmerly).
+- **Control Center** (`control-center`): **Control external displays with Dimmerly** (`dimmerly`, off): brightness for monitors macOS can't dim, through Dimmerly, once you connect it in Displays; see [External monitor brightness](optional-dependencies.md#external-monitor-brightness-dimmerly).
 - **Notifications** (`notifications`): **Click opens Notification Center** (`native`, off). While it is on, right-click the bell for Mullion's list.
 - **OmniWM** (`omniwm`): **Icon color** (`iconColor`) sets the logo's colour. The layout (Niri or Dwindle) shows under the logo while **Settings > Workspace Bar > Show Layout** is on.
 - **Hidden menu bar items** (`tray`): **Show how many items are hidden** (`count`, on). The tile shows while OmniWM's Hidden Bar is on (**Settings > Menu Bar**; needs macOS 27 and Full Disk Access).
