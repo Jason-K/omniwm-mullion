@@ -135,7 +135,7 @@ private func udids(_ md: MobileDevice, connection: Int32) -> [String] {
 }
 
 func idevices(network: Bool, deadline seconds: Double) -> Never {
-  let deadline = Deadline(seconds: seconds, start: monotonicSeconds())
+  let end = monotonicSeconds() + seconds
   unsafe setvbuf(stdout, nil, _IOLBF, 0)
   guard let md = unsafe MobileDevice.load() else { exit(Exit.unavailable) }
   let lookup = network ? Lookup.network : Lookup.usbmux
@@ -150,14 +150,13 @@ func idevices(network: Bool, deadline seconds: Double) -> Never {
       }
     }
   }
-  _ = group.wait(timeout: .now() + deadline.remaining(now: monotonicSeconds()))
+  _ = group.wait(timeout: .now() + max(0, end - monotonicSeconds()))
   // macOS shows no Local Network alert for a process that exits right
   // after the connection is refused (FB16131937, TN3179). This one has no
   // permission of its own until the user allows it, so when a device on
   // Wi-Fi could not be reached, stay until the deadline.
   if network, unreachable.load(ordering: .relaxed) {
-    let left = deadline.remaining(now: monotonicSeconds())
-    sleep(seconds: left)
+    sleep(seconds: max(0, end - monotonicSeconds()))
   }
   // Under the print lock, so no line is cut off. _exit, not exit: threads
   // still inside libimobiledevice must not race atexit handlers and

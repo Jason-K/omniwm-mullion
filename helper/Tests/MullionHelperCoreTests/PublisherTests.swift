@@ -188,7 +188,7 @@ final class FakeSpawner: Spawner {
 }
 
 @Test func worstCaseCoversEveryTry() {
-  let publisher = Publisher(spawner: FakeSpawner(), timeout: 1.0)
+  let publisher = Publisher(spawner: FakeSpawner())
   #expect(publisher.worstCaseDuration == 5.75)
 }
 

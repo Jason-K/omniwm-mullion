@@ -43,7 +43,7 @@ public enum FileChecks {
   /// The grantees of the allow entries in the path's own ACL (the link's,
   /// for a symlink) that grant any of changePermissions. An ACL that
   /// cannot be read, other than a missing one, counts as an unknown writer.
-  public static func aclWriters(_ path: String) -> [ACLWriter] {
+  static func aclWriters(_ path: String) -> [ACLWriter] {
     guard let acl = unsafe acl_get_link_np(path, ACL_TYPE_EXTENDED) else {
       return errno == ENOENT || errno == EOPNOTSUPP ? [] : [.unknown]
     }

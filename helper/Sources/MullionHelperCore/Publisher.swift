@@ -32,11 +32,9 @@ public protocol Spawner: AnyObject {
 /// shown because one omniwmctl failed. A failed older state is not retried;
 /// the newer one supersedes it.
 public final class Publisher {
-  public static let defaultRetryDelays = [0.25, 0.5, 1.0]
-
+  private let timeout = 1.0
+  private let retryDelays = [0.25, 0.5, 1.0]
   private let spawner: any Spawner
-  private let timeout: Double
-  private let retryDelays: [Double]
   private var child: Int32?
   private var childState = false
   private var started = 0.0
@@ -48,13 +46,8 @@ public final class Publisher {
   private var failures = 0
   private var retryAt: Double?
 
-  public init(
-    spawner: any Spawner, timeout: Double = 1.0,
-    retryDelays: [Double] = Publisher.defaultRetryDelays
-  ) {
+  public init(spawner: any Spawner) {
     self.spawner = spawner
-    self.timeout = timeout
-    self.retryDelays = retryDelays
   }
 
   /// The longest a publish can keep working: every try timing out, and

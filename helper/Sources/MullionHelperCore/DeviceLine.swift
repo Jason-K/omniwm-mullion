@@ -10,8 +10,8 @@ public struct DeviceKind: RawRepresentable, Hashable, Sendable {
   public init(rawValue: String) { self.rawValue = rawValue }
 
   public static let iphone = Self(rawValue: "iphone")
-  public static let ipad = Self(rawValue: "ipad")
-  public static let ipod = Self(rawValue: "ipod")
+  static let ipad = Self(rawValue: "ipad")
+  static let ipod = Self(rawValue: "ipod")
   public static let watch = Self(rawValue: "watch")
   public static let device = Self(rawValue: "device")
 

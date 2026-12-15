@@ -40,7 +40,7 @@ check-style:
 	@sh tools/check.sh flex
 
 check-swift:
-	@if xcode-select -p >/dev/null 2>&1; then swift build -q --package-path helper -Xswiftc -warnings-as-errors \
+	@if xcode-select -p >/dev/null 2>&1; then swift build -q --package-path helper \
 		&& swift format lint --strict --recursive --configuration helper/.swift-format \
 			helper/Package.swift helper/Sources helper/Tests; \
 	else echo "check: Swift skipped (needs the Command Line Tools)"; fi

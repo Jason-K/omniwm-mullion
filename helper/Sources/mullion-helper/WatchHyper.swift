@@ -27,7 +27,6 @@ private let triggerKey: CGKeyCode = 79  // kVK_F18
 private let pollInterval = 0.025
 private let pumpInterval = 0.02
 private let watchdogInterval = 0.5
-private let publishTimeout = 1.0
 private let tapRetryInterval = 5.0
 
 /// The signal that asked to stop, 0 for none. Set from the signal handler;
@@ -118,7 +117,7 @@ private final class HyperWatcher {
 
   init(ctl: String, modifiers: Modifiers) {
     mask = CGEventFlags(rawValue: modifiers.eventFlags)
-    publisher = Publisher(spawner: OmniWMCtlSpawner(ctl: ctl), timeout: publishTimeout)
+    publisher = Publisher(spawner: OmniWMCtlSpawner(ctl: ctl))
   }
 
   /// A signal asked to stop, or the parent went away (ParentWatch).

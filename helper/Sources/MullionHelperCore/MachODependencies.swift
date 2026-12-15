@@ -37,7 +37,7 @@ public enum MachODependencies {
   /// The libraries the file loads, for the slice of `cpu`; nil when it is
   /// not a 64-bit Mach-O with that slice, or is malformed. `read(offset,
   /// count)` returns exactly `count` bytes from the file, or nil.
-  public static func dependencies(cpu: UInt32, read: (Int, Int) -> [UInt8]?) -> [Dependency]? {
+  static func dependencies(cpu: UInt32, read: (Int, Int) -> [UInt8]?) -> [Dependency]? {
     guard let base = sliceOffset(cpu: cpu, read: read) else { return nil }
     // The load commands start right after the header; an offset so
     // large that this overflows is malformed.
@@ -103,7 +103,7 @@ public enum MachODependencies {
   /// resolved absolute path): absolute names as they are, @loader_path
   /// relative to the loader's folder; nil for @rpath and
   /// @executable_path, which cannot be resolved before loading.
-  public static func path(of name: String, loader: String) -> String? {
+  static func path(of name: String, loader: String) -> String? {
     if name.hasPrefix("/") { return name }
     let prefix = "@loader_path/"
     guard name.hasPrefix(prefix) else { return nil }

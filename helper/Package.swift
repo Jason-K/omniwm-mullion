@@ -8,8 +8,9 @@ import PackageDescription
 /// internal unless marked public, a module's members visible only where
 /// it is imported, conformances isolated as their types are, nonisolated
 /// async functions run on their caller's actor, and weak captures that
-/// cannot be reassigned.
+/// cannot be reassigned. Every warning is an error.
 let upcoming: [SwiftSetting] = [
+  .treatAllWarnings(as: .error),
   .enableUpcomingFeature("ExistentialAny"),
   .enableUpcomingFeature("InternalImportsByDefault"),
   .enableUpcomingFeature("MemberImportVisibility"),
@@ -59,6 +60,5 @@ let package = Package(
     ),
     .testTarget(
       name: "MullionHelperCoreTests", dependencies: ["MullionHelperCore"], swiftSettings: upcoming),
-  ],
-  swiftLanguageModes: [.v6]
+  ]
 )

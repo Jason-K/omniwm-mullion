@@ -50,7 +50,7 @@ public enum LibraryPaths {
   /// does not matter), may be loaded by a process whose user is `user`: a
   /// regular file that root or the user owns, that neither the group nor
   /// others can write, and whose ACL lets no one else change it.
-  public static func isTrusted(_ file: FileStat, user: UInt32) -> Bool {
+  static func isTrusted(_ file: FileStat, user: UInt32) -> Bool {
     file.mode & typeMask == regularFile
       && file.mode & (groupWrite | otherWrite) == 0
       && (file.owner == 0 || file.owner == user)
@@ -73,7 +73,7 @@ public enum LibraryPaths {
   /// that root or the user owns, not writable by others, writable by its
   /// group only when that group is wheel or admin, and whose ACL lets no
   /// one else change it.
-  public static func isTrustedDirectory(_ folder: FileStat, user: UInt32) -> Bool {
+  static func isTrustedDirectory(_ folder: FileStat, user: UInt32) -> Bool {
     folder.mode & typeMask == directory
       && folder.mode & otherWrite == 0
       && (folder.mode & groupWrite == 0 || rootEquivalentGroups.contains(folder.group))
@@ -84,7 +84,7 @@ public enum LibraryPaths {
   }
 
   /// The folders above an absolute path, nearest first, ending with "/".
-  public static func parents(of path: String) -> [String] {
+  static func parents(of path: String) -> [String] {
     var out: [String] = []
     var current = Substring(path)
     while let slash = current.lastIndex(of: "/") {

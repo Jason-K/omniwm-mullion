@@ -9,9 +9,9 @@
 /// the protocol.
 public enum Capabilities {
   public static let version = "0.1.3"
-  public static let protocolVersion = 1
+  static let protocolVersion = 1
   /// One name per subcommand the provider may use.
-  public static let features: [String] = ["watch-hyper", "idevices"]
+  static let features: [String] = ["watch-hyper", "idevices"]
 
   /// One line: {"protocol":1,"version":"…","features":[…]}.
   public static func jsonLine() -> String {

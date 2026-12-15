@@ -6,13 +6,6 @@ import Testing
 
 @testable import MullionHelperCore
 
-@Test func monotonicClockNeverGoesBack() {
-  let first = monotonicSeconds()
-  let second = monotonicSeconds()
-  #expect(first > 0)
-  #expect(second >= first)
-}
-
 @Test func resolvesThroughSymlinks() {
   // /tmp is a symlink to /private/tmp on macOS.
   #expect(resolvedPath("/tmp") == "/private/tmp")

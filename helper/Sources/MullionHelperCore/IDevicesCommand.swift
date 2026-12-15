@@ -8,17 +8,17 @@
 /// Monitoring for watch-hyper), keeps it on.
 public enum IDevicesCommand {
   /// The file name of the executable that reads the devices.
-  public static let executableName = "mullion-helper-idevices"
+  static let executableName = "mullion-helper-idevices"
 
   /// The arguments after `idevices`, as both executables' usage shows them.
   public static let usageArguments = "--route usb|network [--deadline <seconds>]"
 
   /// The longest --deadline accepted. The provider stops the command long
   /// before this anyway; a longer one is a mistake, not a wish to wait.
-  public static let maxDeadline = 120.0
+  static let maxDeadline = 120.0
 
   /// The --deadline used when none is given.
-  public static let defaultDeadline = 8.0
+  static let defaultDeadline = 8.0
 
   /// The idevices executable next to `executable` (a resolved path).
   public static func siblingPath(of executable: String) -> String {
@@ -30,7 +30,7 @@ public enum IDevicesCommand {
     public var network: Bool
     public var deadline: Double
 
-    public init(network: Bool, deadline: Double = IDevicesCommand.defaultDeadline) {
+    public init(network: Bool, deadline: Double) {
       self.network = network
       self.deadline = deadline
     }

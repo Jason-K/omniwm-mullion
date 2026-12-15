@@ -66,6 +66,8 @@ Approve **Mullion helper** again after updating: its provider changed.
   of asking them to "Trust This Computer?" every minute.
 - `mullion-helper-idevices` clears `OPENSSL_*` variables before loading
   libimobiledevice.
+- Leaner internals: unused options and a one-use type removed, a
+  smaller public API, and warnings are errors in the package itself.
 
 ### Development
 

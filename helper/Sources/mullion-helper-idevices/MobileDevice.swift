@@ -53,11 +53,11 @@ enum PlistType {
   static let dict: Int32 = 5
 }
 
-/// The bound functions. Immutable once loaded, so it is shared across the
-/// per-device threads. @unsafe: they are raw C function pointers taking
+/// The bound functions: C function pointers, immutable once loaded, so
+/// Sendable and shared across the per-device threads. @unsafe: they are raw C function pointers taking
 /// raw handles, so every call is marked `unsafe` where it is made.
 @unsafe
-final class MobileDevice: @unchecked Sendable {
+struct MobileDevice: Sendable {
   let deviceListExtended:
     @convention(c) (UnsafeMutablePointer<DeviceList?>?, UnsafeMutablePointer<Int32>?) -> Int32
   let deviceListExtendedFree: @convention(c) (DeviceList?) -> Int32
@@ -103,7 +103,7 @@ final class MobileDevice: @unchecked Sendable {
   /// is checked and loaded, so a link changed in between cannot point
   /// elsewhere. The folders holding those links must be trusted too
   /// (LibraryPaths.linkProblem).
-  static func load() -> MobileDevice? {
+  static func load() -> Self? {
     for dir in LibraryPaths.candidates {
       let plistName = dir + "/libplist-2.0.dylib"
       let imdName = dir + "/libimobiledevice-1.0.dylib"
@@ -126,7 +126,7 @@ final class MobileDevice: @unchecked Sendable {
         continue
       }
       guard LibraryCheck.loadedImages() else { return nil }
-      if let bound = unsafe MobileDevice(imd: imd, plist: plist) { return unsafe bound }
+      if let bound = unsafe Self(imd: imd, plist: plist) { return unsafe bound }
       unsafe dlclose(imd)
       unsafe dlclose(plist)
     }
