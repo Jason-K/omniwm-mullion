@@ -27,7 +27,8 @@ local MODES: { Mode } = table.freeze({
 }) :: any
 listening.MODES = MODES
 
--- The helper sends its reading again at least once a minute.
+-- The helper sends its reading again at least once a minute while AirPods
+-- answer; without them, every 5 minutes, and a stale reading reads as none.
 local STALE = 180
 -- How long a clicked row shows as chosen before the helper confirms it.
 local PENDING = 6

@@ -208,6 +208,26 @@ check "meetings rows removed" "$(print -l $JOBS/calendar.*(N))" ""
 check "meetings items" "$($JQ -c '[.meetings[] | select(.title == "Standup") | .item] | sort' <<<"$meeting_reading")" '["U1","U7"]'
 check "meetings no item without an identifier" "$($JQ -c '[.meetings[] | select(.title == "Accepted") | has("item")]' <<<"$meeting_reading")" '[false]'
 
+# Queried only when the database changed, or once the reading was last
+# sent MEETING_REQUERY seconds ago; an unchanged reading is not sent again
+# before then, so no widget redraws for it.
+calendar_queries() { grep -c . $WORK/sqlite-calls 2>/dev/null || print 0 }
+real_calendar_sql=$functions[calendar_sql]
+calendar_sql() { print -r -- query >>$WORK/sqlite-calls; eval "$real_calendar_sql" }
+rm -f $WORK/sqlite-calls
+: >|$CALLS
+meetings_refresh >/dev/null
+check "meetings: unchanged, not queried" "$(calendar_queries) $(grep -c 'mullion.meetings' $CALLS)" "0 0"
+print -rn x >>$DB-wal
+meetings_refresh >/dev/null
+check "meetings: log changed, queried" "$(calendar_queries)" "1"
+check "meetings: same reading, not sent" "$(grep -c 'mullion.meetings' $CALLS)" "0"
+sent_at[mullion.meetings]=$(( SECONDS - MEETING_REQUERY ))
+meetings_refresh >/dev/null
+check "meetings: due, queried and sent" "$(calendar_queries) $(grep -c 'mullion.meetings' $CALLS)" "2 1"
+rm -f $DB-wal
+functions[calendar_sql]=$real_calendar_sql
+
 # OmniWM refusing the reading (over its limit, say): the panel must not
 # keep the last one it took, so an error reading replaces it, and the
 # provider's log says why.
@@ -217,6 +237,7 @@ case "$4" in *Standup*) exit 1 ;; esac' >|$WORK/omniwmctl-refuses
 chmod +x $WORK/omniwmctl-refuses
 CTL=$WORK/omniwmctl-refuses
 : >|$CALLS
+meetings_key= sent_at=()
 logged=$(meetings_refresh 2>&1 >/dev/null)
 check "refused: error published" "$(grep 'shell set mullion.meetings' $CALLS | tail -1 | sed 's/.*mullion.meetings //' | $JQ -c '{error, meetings}')" \
     '{"error":"query-failed","meetings":[]}'
@@ -230,6 +251,7 @@ calendar_db $OLD old
 add_event $OLD 1 'Standup' 'https://zoom.us/j/1' '' ''
 CALENDAR_DB=$OLD
 calendar_checked=
+meetings_key=
 meetings_refresh >/dev/null
 check "old database" "$($JQ -r '[.meetings[].title] | join(",")' <<<"$meeting_reading")" "Standup"
 
@@ -237,6 +259,7 @@ check "old database" "$($JQ -r '[.meetings[].title] | join(",")' <<<"$meeting_re
 # for others at the same time, and a notification without the card.
 CALENDAR_DB=$DB
 calendar_checked=
+meetings_key=
 meetings_refresh >/dev/null
 NOTES=$WORK/notes
 meetings_notify() { print -r -- "notify $1" >>$NOTES }
@@ -660,6 +683,22 @@ check "job published" "$(grep -c 'shell set mullion.idevices' $CALLS)" "1"
 collect_jobs >/dev/null
 check "job published once" "$(grep -c 'shell set mullion.idevices' $CALLS)" "1"
 check "job stamped" "$(grep 'shell set mullion.idevices' $CALLS | grep -c '"at":')" "1"
+# The same reading again is not sent until DEVICE_KEEP seconds have passed;
+# a changed one is sent at once.
+start_job idevices slow_read
+wait
+collect_jobs >/dev/null
+check "job unchanged, not sent" "$(grep -c 'shell set mullion.idevices' $CALLS)" "1"
+sent_at[mullion.idevices]=$(( SECONDS - DEVICE_KEEP ))
+start_job idevices slow_read
+wait
+collect_jobs >/dev/null
+check "job unchanged, sent to stay fresh" "$(grep -c 'shell set mullion.idevices' $CALLS)" "2"
+changed_read() { print -r -- '{"error":"not-installed","devices":[]}' }
+start_job idevices changed_read
+wait
+collect_jobs >/dev/null
+check "job changed, sent" "$(grep -c 'shell set mullion.idevices' $CALLS)" "3"
 
 # A stopping provider ends the tool a background reading is waiting on.
 hung_read() { timed $WORK/hung sleep 7 }

@@ -396,7 +396,7 @@ end
 local DIM_HOLD = 10
 -- The helper publishes mullion.dimming only when it changes, so its age
 -- says nothing. mullion.menubar, from the same provider, goes out at least
--- once a minute: when that is older than DIM_STALE seconds, the helper died
+-- every 2 minutes: when that is older than DIM_STALE seconds, the helper died
 -- without publishing "off", and the dimming reading counts as none. Aging
 -- reads os.time(), which Control Center's interval (60 s) already allows for.
 local DIM_STALE = 150

@@ -29,6 +29,10 @@ Approve **Mullion helper** again after updating: its provider changed.
 
 ### Changed
 
+- Mullion helper starts fewer processes and redraws the bar less: it
+  sends a reading again only when it changed (or now and then to stay
+  fresh), queries Calendar only when its database changed, and reads
+  AirPods every 5 minutes while none answer instead of every minute.
 - Scrolling over the workspaces no longer switches workspace; click or use
   the keyboard. Scroll still browses them when they don't all fit.
 - The join shortcut is now `shell trigger live join` and joins the meeting

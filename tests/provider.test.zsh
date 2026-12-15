@@ -136,9 +136,14 @@ zstat -A mtime +mtime -- $WORK/cc.plist
 touch -t $(strftime %Y%m%d%H%M.%S $(( mtime[1] + 5 ))) $WORK/cc.plist
 menubar_refresh
 check "menubar: changed, read" "$(grep -c '^defaults' $CALLS)" "4"
-menubar_read_at=$(( SECONDS - 61 ))
+check "menubar: unchanged, not sent again" "$(grep -c 'shell set mullion.menubar' $CALLS)" "1"
+sent_at[mullion.menubar]=$(( SECONDS - MENU_KEEP ))
 menubar_refresh
-check "menubar: read once a minute" "$(grep -c '^defaults' $CALLS)" "6"
+check "menubar: sent to stay fresh" "$(grep -c 'shell set mullion.menubar' $CALLS)" "2"
+check "menubar: not read for that" "$(grep -c '^defaults' $CALLS)" "4"
+menubar_read_at=$(( SECONDS - MENU_REREAD ))
+menubar_refresh
+check "menubar: read every MENU_REREAD" "$(grep -c '^defaults' $CALLS)" "6"
 
 # statusBar.showIcon is read again when settings.luau changes within the
 # same second: the size counts as well as the modification time.

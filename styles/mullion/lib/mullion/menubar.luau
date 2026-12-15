@@ -13,7 +13,7 @@
 -- Bluetooth or power away. Once the helper stops (taken off the bar) it
 -- publishes "off" and every tile shows too; a reading older than STALE
 -- seconds counts as off, in case the helper died without saying so (it
--- republishes once a minute). That age is judged when the tile draws, so a
+-- sends an unchanged reading again every 2 minutes). That age is judged when the tile draws, so a
 -- hidden tile whose own data stays still can wait for its next redraw.
 -- The clock's tile is the exception (UNTIMED): judging the age reads
 -- os.time(), which OmniWM counts as ctx.data.seconds, and the clock cannot

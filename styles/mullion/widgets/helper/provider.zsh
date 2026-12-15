@@ -10,7 +10,8 @@
 # read from ctx.data.vars, since a component's provider state is not visible
 # to them:
 #
-# mullion.menubar, within MENU_POLL seconds of a change, else once a minute:
+# mullion.menubar, within MENU_POLL seconds of a change, else every MENU_KEEP
+# seconds:
 #   {"autohide": bool, "items": {"wifi": bool, "bluetooth": bool, "omniwm": bool},
 #    "modes": {<tile>: "auto" | "always" | "never"}, "at": seconds}
 #   autohide: macOS hides the menu bar on the desktop (_HIHideMenuBar, set
@@ -23,8 +24,8 @@
 #   150 s old as gone. When the provider stops it publishes {"off": true},
 #   so every tile shows again. It is checked every few seconds, but starts
 #   its two processes (defaults) only when a preferences file it reads from
-#   changed, or once a minute in case macOS has not written it yet, and
-#   reads settings.luau only when it changed.
+#   changed, or every MENU_REREAD seconds in case macOS has not written it
+#   yet, and reads settings.luau only when it changed.
 #
 # mullion.dimming, within MENU_POLL seconds of a change: {"enabled": bool},
 #   whether OmniWM's Dim Inactive Windows is on, for the Control Center
@@ -34,25 +35,27 @@
 #   is tried again after DIMMING_RETRY seconds, or at once when
 #   settings.luau changes again.
 #
-# mullion.idevices, every DEVICE_POLL seconds: the battery of every iPhone
-# and iPad reachable over USB or Wi-Fi, and of the Apple Watches paired with
-# each iPhone (kind "watch"), read by mullion-helper idevices with
-# libimobiledevice (brew install olujicz/tap/mullion-helper libimobiledevice):
+# mullion.idevices, read every DEVICE_POLL seconds, sent when it changed or
+# every DEVICE_KEEP seconds: the battery of every iPhone and iPad reachable
+# over USB or Wi-Fi, and of the Apple Watches paired with each iPhone (kind
+# "watch"), read by mullion-helper idevices with libimobiledevice (brew
+# install olujicz/tap/mullion-helper libimobiledevice):
 #   {"error": null | "not-installed", "devices": [{id, name, kind, level, charging}]}
 #   A device must have trusted this Mac once over USB; for Wi-Fi, also turn
 #   on "Show this iPhone when on Wi-Fi" in Finder.
 #   Devices over Wi-Fi are read every WIFI_POLL seconds, as each read wakes
 #   the device's radio.
 #
-# mullion.logitech, every DEVICE_POLL seconds: the batteries of the Logitech
-# devices OpenLogi (brew install --cask openlogi) sees, through its JSON API
-# (openlogi api devices); the OpenLogi app must be running:
+# mullion.logitech, read and sent as mullion.idevices: the batteries of the
+# Logitech devices OpenLogi (brew install --cask openlogi) sees, through its
+# JSON API (openlogi api devices); the OpenLogi app must be running:
 #   {"error": null | "not-installed" | "not-running", "devices": [{name, kind, level, charging}]}
 #
 # Both device readings run in the background (start_job), so a device that
 # drops off Wi-Fi delays neither the menu bar, meeting alerts nor actions.
 #
-# mullion.meetings, every MEETING_POLL seconds: the video-call link of each
+# mullion.meetings, within MEETING_POLL seconds of a change in Calendar's
+# database, else every MEETING_REQUERY seconds: the video-call link of each
 # meeting still on or starting within 36 hours (one without an end counts as
 # on for ENDLESS seconds after it starts), read from macOS Calendar's
 # database (OmniWM's Full Disk Access covers this helper), for the calendar
@@ -95,7 +98,8 @@
 # answers to its actions. pods-control (brew install raulgg/tap/pods-control) is read every
 # AIRPODS_POLL seconds while AirPods are connected, only every
 # AIRPODS_IDLE_POLL seconds while not (the helper sends airpods-refresh when
-# AirPods connect or become the sound output, so they show at once), and every
+# AirPods connect or become the sound output, so they show at once, and
+# they are read every AIRPODS_POLL seconds for a minute after), and every
 # AIRPODS_MISSING_POLL seconds while it is not installed, in the background
 # like the device readings:
 #   {"device": name, "mode": id, "modes": [id], "error": null | "not-installed" | ...,
@@ -111,7 +115,9 @@
 # The same reading goes out as the shell value mullion.airpods for the
 # sound panel (lib/mullion/noise-control.luau), which cannot read the
 # provider's state. It is sent when it changes and at least every
-# AIRPODS_REPUBLISH seconds, and {"off": true} when the provider stops.
+# AIRPODS_REPUBLISH seconds while AirPods answer (a reading without them is
+# sent again with each idle reading), and {"off": true} when the provider
+# stops.
 # The pair it was read from is also written to $CACHE/airpods-device, for
 # the Flex recipe flex/mullion-airpods: its commands cannot read shell
 # values, and without --device pods-control could set another pair.
@@ -156,11 +162,15 @@ typeset -A SOURCE_SHA256=(
 MENU_POLL=3
 MENU_FILES=($HOME/Library/Preferences/com.apple.controlcenter.plist
     $HOME/Library/Preferences/.GlobalPreferences.plist)
+MENU_REREAD=300 # read again without a file change, in case macOS had not written it
+MENU_KEEP=120 # an unchanged reading is sent again (menubar.luau STALE: 150)
 WIFI_POLL=180
 CTL_TIMEOUT=2
 DEVICE_POLL=60 # also how often a missing tool is looked for again
+DEVICE_KEEP=180 # an unchanged reading is sent again (power.luau STALE: 300)
 TOOL_TIMEOUT=8
-MEETING_POLL=60
+MEETING_POLL=60 # how often Calendar's database is checked for a change
+MEETING_REQUERY=300 # queried again without a change, and the reading sent (links.luau STALE: 600)
 ALERT_BEFORE=60
 ALERT_AFTER=60
 ALERT_KEEP=86400 # how long an alerted meeting is remembered
@@ -192,8 +202,7 @@ SETTINGS=$HOME/.config/omniwm/settings.luau
 HERE=${0:A:h}
 CACHE=$HOME/Library/Caches/mullion
 hyper_pid=
-last_menubar=
-menubar_at=0
+menubar_reading=
 menubar_files=
 menubar_read_at=-999
 # The component's options, read with one jq, a line each:
@@ -225,11 +234,17 @@ next_logitech=0
 next_meetings=0
 next_airpods=0
 AIRPODS_POLL=10
-AIRPODS_IDLE_POLL=60
+# While no AirPods answer: the orb asks for a reading (airpods-refresh) when
+# AirPods become the sound output, so they show at once. For AIRPODS_SETTLE
+# seconds after it asks, a failed reading is tried again every
+# AIRPODS_POLL seconds, as a pair that just connected may not answer yet.
+AIRPODS_IDLE_POLL=300
+AIRPODS_SETTLE=60
+airpods_settle_until=0
 # How often the unchanged reading is sent to the sound panel again, so it
 # never looks stale (it is dropped after AIRPODS_STALE in noise-control.luau).
 AIRPODS_REPUBLISH=60
-AIRPODS_MISSING_POLL=300
+AIRPODS_MISSING_POLL=600
 AIRPODS_TIMEOUT=5
 AIRPODS_DEVICE_FILE=$CACHE/airpods-device
 airpods_device=
@@ -238,6 +253,23 @@ airpods_device=
 # CTL_TIMEOUT seconds, so a busy OmniWM cannot stall the loop.
 publish() {
     TOOL_TIMEOUT=$CTL_TIMEOUT timed /dev/null "$CTL" shell set $1 "$2"
+}
+
+# Publish a timed reading ($1: name, $2: the reading, "at" included) only
+# when it changed or $3 seconds passed since it was last sent. $4 is what
+# is compared: the reading without its "at". Every new text redraws each
+# widget that reads the value on every display, so an unchanged reading
+# goes out only to stay fresh (widgets drop one older than their STALE,
+# which $3 stays well under). Remembered only once sent, so a failed
+# publish is tried again at the next pass.
+typeset -A sent_same sent_at
+publish_kept() {
+    if [[ -n ${sent_at[$1]:-} && ${sent_same[$1]:-} == "$4" ]] && (( SECONDS - sent_at[$1] < $3 )); then
+        return 0
+    fi
+    publish $1 "$2" || return 1
+    sent_same[$1]=$4
+    sent_at[$1]=$SECONDS
 }
 
 # Report a problem the provider cannot work around ($1: plain text) as its
@@ -456,12 +488,13 @@ collect_jobs() {
         job_result $name
         [[ -n $REPLY && -s $REPLY ]] || continue
         # Each job prints one compact JSON object, so the time is added to
-        # the text without starting jq.
+        # the text without starting jq. Sent when it changed or every
+        # DEVICE_KEEP seconds (publish_kept).
         reading=$(<$REPLY)
-        [[ $reading == '{'*'}' ]] && reading="${reading%\}},\"at\":$EPOCHSECONDS}" || reading=
         rm -f $REPLY
         unset "job_pid[$name]" "job_run[$name]"
-        [[ -n $reading ]] && publish mullion.$name "$reading"
+        [[ $reading == '{'*'}' ]] &&
+            publish_kept mullion.$name "${reading%\}},\"at\":$EPOCHSECONDS}" $DEVICE_KEEP "$reading"
     done
 }
 
@@ -526,16 +559,24 @@ menubar_stamp() {
     done
 }
 
-# The menu bar reading, when a file it comes from changed or a minute has
-# passed: macOS may hold a preference change in memory a while before it
-# writes the file.
+# The menu bar reading, read when a file it comes from changed or
+# MENU_REREAD seconds passed (macOS may hold a preference change in memory
+# a while before it writes the file), and sent when it changed or every
+# MENU_KEEP seconds (publish_kept).
 menubar_refresh() {
     local REPLY
     menubar_stamp
-    [[ $REPLY == "$menubar_files" ]] && (( SECONDS - menubar_read_at < 60 )) && return
-    menubar_files=$REPLY
-    menubar_read_at=$SECONDS
-    local cc autohide wifi bluetooth reading
+    if [[ $REPLY != "$menubar_files" ]] || (( SECONDS - menubar_read_at >= MENU_REREAD )); then
+        menubar_files=$REPLY
+        menubar_read_at=$SECONDS
+        menubar_read
+    fi
+    publish_kept mullion.menubar "${menubar_reading%\}},\"at\":$EPOCHSECONDS}" $MENU_KEEP "$menubar_reading"
+}
+
+# Read the menu bar settings into menubar_reading (without "at").
+menubar_read() {
+    local cc autohide wifi bluetooth REPLY
     # Within CTL_TIMEOUT seconds each, like omniwmctl: this runs in the loop,
     # so a stuck defaults would hold up actions and meeting alerts.
     TOOL_TIMEOUT=$CTL_TIMEOUT timed $JOBS/defaults.out defaults read com.apple.controlcenter
@@ -548,12 +589,7 @@ menubar_refresh() {
     wifi=$REPLY
     cc_flag "$cc" Bluetooth false
     bluetooth=$REPLY
-    reading="{\"autohide\":$autohide,\"items\":{\"wifi\":$wifi,\"bluetooth\":$bluetooth,\"omniwm\":$icon_value},\"modes\":$modes}"
-    # Unchanged readings go out once a minute too, in case the value was cleared.
-    [[ $reading == "$last_menubar" ]] && (( SECONDS - menubar_at < 60 )) && return
-    last_menubar=$reading
-    menubar_at=$SECONDS
-    publish mullion.menubar "${reading%\}},\"at\":$EPOCHSECONDS}"
+    menubar_reading="{\"autohide\":$autohide,\"items\":{\"wifi\":$wifi,\"bluetooth\":$bluetooth,\"omniwm\":$icon_value},\"modes\":$modes}"
 }
 
 # ---- mullion-helper (optional binary) ----
@@ -863,7 +899,7 @@ airpods_apply() {
     case ${out[2]:-} in
         '') wait=$AIRPODS_POLL ;;
         not-installed) wait=$AIRPODS_MISSING_POLL ;;
-        *) wait=$AIRPODS_IDLE_POLL ;;
+        *) (( SECONDS < airpods_settle_until )) && wait=$AIRPODS_POLL || wait=$AIRPODS_IDLE_POLL ;;
     esac
     next_airpods=$(( SECONDS + wait ))
 }
@@ -926,6 +962,7 @@ airpods_action() {
     stop_job airpods
     case $name in
         airpods-refresh)
+            airpods_settle_until=$(( SECONDS + AIRPODS_SETTLE ))
             result "$id" true "$airpods_state"
             airpods_start now
             ;;
@@ -1039,7 +1076,9 @@ calendar_filters() {
 # A reading that says the meetings cannot be read ($1: no-access or
 # query-failed). Alerts go on from the last good reading meanwhile.
 meetings_failed() {
-    publish mullion.meetings "{\"at\":$EPOCHSECONDS,\"error\":\"$1\",\"meetings\":[]}"
+    meetings_key=
+    publish_kept mullion.meetings "{\"at\":$EPOCHSECONDS,\"error\":\"$1\",\"meetings\":[]}" \
+        $MEETING_REQUERY "error $1"
 }
 
 # Calendar's database cannot be read: no-access when macOS refuses it (no
@@ -1057,8 +1096,23 @@ meetings_error() {
 # meetings in a quiet calendar are left out.
 LOUD='def loud: select((.calendar // "" | ascii_downcase) as $c | $quiet | index($c) | not);'
 
+# Calendar's database is queried only when it changed (the database or its
+# write-ahead log, where Calendar writes first) or the reading was last sent
+# MEETING_REQUERY seconds ago, and the reading is sent only when it changed
+# or then (publish_kept): a meeting that ended may stay in the reading that
+# long, but the widgets judge it by its end (links.luau) and meetings_due by
+# the time now. meetings_key: the files' keys at the last good reading; a
+# failed one is tried again at the next pass.
+meetings_key=
 meetings_refresh() {
     next_meetings=$(( SECONDS + MEETING_POLL ))
+    local REPLY key
+    file_key $CALENDAR_DB
+    key=$REPLY
+    file_key $CALENDAR_DB-wal
+    key+=" / $REPLY"
+    [[ -n $meetings_key && $key == "$meetings_key" ]] &&
+        (( SECONDS - ${sent_at[mullion.meetings]:-0} < MEETING_REQUERY )) && return
     if [[ ! -r $CALENDAR_DB ]]; then
         meeting_reading="{\"at\":$EPOCHSECONDS,\"meetings\":[]}"
         meeting_starts=()
@@ -1075,7 +1129,7 @@ meetings_refresh() {
     local from=$(( EPOCHSECONDS - 12 * 3600 - APPLE_EPOCH )) to=$(( EPOCHSECONDS + 36 * 3600 - APPLE_EPOCH ))
     # Occurrences, so repeating meetings count too, with the text a link can
     # be in. Read-only: Calendar keeps writing the database meanwhile.
-    local rows REPLY
+    local rows
     calendar_sql "
         select cast(coalesce(oc.occurrence_start_date, oc.occurrence_date) + $APPLE_EPOCH as integer) as start,
             cast(coalesce(oc.occurrence_start_date, oc.occurrence_date) + $APPLE_EPOCH
@@ -1109,7 +1163,9 @@ meetings_refresh() {
     # meetings.jq keeps the reading under OmniWM's limit, but should OmniWM
     # still refuse it, the panel would go on showing the last reading it
     # took: replace that with an error, and say why in the provider's log.
-    if ! publish mullion.meetings "$reading"; then
+    if publish_kept mullion.meetings "$reading" $MEETING_REQUERY "${reading#\{\"at\":<->,}"; then
+        meetings_key=$key
+    else
         print -ru2 -- "mullion helper: OmniWM did not take the meetings reading (${#reading} characters)"
         meetings_failed query-failed
     fi
@@ -1406,7 +1462,9 @@ handle() {
     next_meetings=0
     next_airpods=0
     menubar_read_at=-999
-    menubar_at=-999
+    meetings_key=
+    # Every reading is sent again, changed or not.
+    sent_at=()
     result "$id" true null
     refresh
 }

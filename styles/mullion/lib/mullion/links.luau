@@ -128,7 +128,8 @@ function links.ends(meeting: { start: number, finish: number }): number
     return if meeting.finish > meeting.start then meeting.finish else meeting.start + ENDLESS
 end
 
--- A reading older than 10 minutes counts as gone (the helper stopped).
+-- A reading older than 10 minutes counts as gone (the helper stopped; it
+-- sends an unchanged reading again every 5 minutes).
 links.STALE = 600
 
 -- The helper's meetings (the mullion.meetings value), [{start, finish,

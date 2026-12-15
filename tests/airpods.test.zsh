@@ -243,6 +243,12 @@ airpods_enabled=1
 # Next reading: soon while no AirPods answer, later while they do.
 airpods_apply '{"error":"no-device"}' >/dev/null
 check "idle poll" "$(( next_airpods - SECONDS > 4 && next_airpods - SECONDS <= AIRPODS_IDLE_POLL ))" "1"
+# Just after the orb asked (AirPods became the output), a failed reading is
+# tried again soon: the pair may not answer yet.
+airpods_settle_until=$(( SECONDS + AIRPODS_SETTLE ))
+airpods_apply '{"error":"no-device"}' >/dev/null
+check "settling poll" "$(( next_airpods - SECONDS <= AIRPODS_POLL ))" "1"
+airpods_settle_until=0
 airpods_apply '{"error":"not-installed"}' >/dev/null
 check "missing poll" "$(( next_airpods - SECONDS > AIRPODS_IDLE_POLL ))" "1"
 airpods_apply 'nonsense' >/dev/null

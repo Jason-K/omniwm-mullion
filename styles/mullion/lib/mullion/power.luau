@@ -19,7 +19,8 @@ power.LOW = 20
 power.CRITICAL = 10
 
 -- A helper reading older than this counts as gone (the helper reads devices
--- every minute; a slow iPhone over Wi-Fi can take a while longer).
+-- every minute and sends an unchanged reading again every 3 minutes; a slow
+-- iPhone over Wi-Fi can take a while longer).
 local STALE = 300
 
 -- The colour of a battery, as OmniWM's own battery widget picks it: green
