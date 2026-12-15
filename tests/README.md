@@ -26,6 +26,11 @@ The luau CLI cannot read files, so `make test` first bundles the style into
 `.sources.luau` (`sources.zsh`, git-ignored). Run one file by hand with
 `zsh tests/sources.zsh && luau tests/<name>.test.luau`.
 
+`dimmerly.luau` is a fake Dimmerly on top of it: `server.serve()` answers
+the requests made so far as Dimmerly's Local Control would, and
+`server.decide(true)` is the click on Allow. Keep it to what Dimmerly's API
+description says (`Dimmerly/Services/LocalControlServer.swift` there).
+
 Grow the fake only as far as a test needs: a widget that reads a new
 `look` value or OmniWM module may need a line in `host.luau`.
 

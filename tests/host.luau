@@ -29,6 +29,8 @@ host.calls = {} :: { { any } }
 -- omniwm.http's callbacks, in the order the requests were made, for a test
 -- to answer one: host.http[1]({ ok = true, status = 200, json = {...} }).
 host.http = {} :: { (any) -> () }
+-- The requests themselves, in the same order, for their headers.
+host.requests = {} :: { any }
 host.store = {} :: { [string]: any }
 
 -- Decoded values by their token; vars.read caches by text, so each token
@@ -51,6 +53,7 @@ function host.reset()
     table.clear(host.calls)
     table.clear(host.store)
     table.clear(host.http)
+    table.clear(host.requests)
 end
 
 -- A callable that returns its props table tagged with `kind`.
@@ -224,6 +227,7 @@ local omniwm = {
     http = function(request, callback)
         record("http", request.method or "GET", request.url, request.body)
         table.insert(host.http, callback)
+        table.insert(host.requests, request)
         return { cancel = function() end }
     end,
     invokeFlexCommand = function(name)
@@ -238,6 +242,7 @@ local omniwm = {
         end,
         set = function(key, value)
             host.store[key] = value
+            return true
         end,
     },
 }

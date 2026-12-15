@@ -8,6 +8,7 @@
 
 local glass = require("./glass")
 local controls = require("./controls-ui")
+local dimmerly = require("./dimmerly")
 local drag = require("./slider-drag")
 local media = require("./media-panel")
 local networkPanels = require("./network-panels")
@@ -175,59 +176,10 @@ function controlCenter.brightnessDragKey(id: string): string
     return "brightnessDrag-" .. id
 end
 
--- Dimmerly (optional): brightness for displays macOS can't dim itself, such
--- as DDC monitors, through Dimmerly's Local Control on 127.0.0.1. Only with
--- the Control Center widget's "dimmerly" option on (off by default); OmniWM's
--- own brightness (DisplayServices) keeps every display it can set. Reads
--- happen only while the sheet is drawn, at most every DIMMERLY_POLL seconds,
--- and an unanswered Dimmerly's displays drop back to "Unavailable" after
--- DIMMERLY_STALE.
-local DIMMERLY_URL = "http://127.0.0.1:47321/v1/displays"
-local DIMMERLY_POLL, DIMMERLY_STALE = 2, 10
-local DIMMERLY_MAX = 16
-
--- Dimmerly's displays by upper-cased UUID, or nil for an answer that isn't
--- a list of displays.
-local function dimmerlyDisplays(list): { [string]: { uuid: string, name: string, value: number } }?
-    if type(list) ~= "table" then
-        return nil
-    end
-    local displays = {}
-    for index, display in ipairs(list) do
-        if index > DIMMERLY_MAX then
-            break
-        end
-        if type(display) == "table" and type(display.uuid) == "string" and type(display.brightness) == "number" then
-            displays[string.upper(display.uuid)] = { uuid = display.uuid,
-                name = if type(display.name) == "string" then display.name else "Display",
-                value = math.clamp(display.brightness, 0, 100) }
-        end
-    end
-    return displays
-end
-
-local function pollDimmerly(state)
-    local now = os.clock()
-    local polled = state.dimmerlyPolledAt
-    if state.dimmerlyRequest or (type(polled) == "number" and now - polled < DIMMERLY_POLL) then
-        return
-    end
-    state.dimmerlyPolledAt = now
-    -- nil when OmniWM refuses it (127.0.0.1 not allowed yet): tried again
-    -- after DIMMERLY_POLL.
-    state.dimmerlyRequest = omniwm.http({ url = DIMMERLY_URL, response = "json", timeout = 2, maxBytes = 65536 },
-        function(result)
-            state.dimmerlyRequest = nil
-            local displays = result.ok and type(result.json) == "table" and dimmerlyDisplays(result.json.displays)
-            if displays then
-                state.dimmerlyDisplays = displays
-                state.dimmerlySeenAt = os.clock()
-            end
-        end)
-end
-
 -- Every display's brightness row: { id, name, value (0–100), available },
--- with the command OmniWM sets it by, or the UUID Dimmerly sets it by. The
+-- with the command OmniWM sets it by, or the UUID Dimmerly sets it by
+-- (lib/mullion/dimmerly.luau, only with the widget's "dimmerly" option on,
+-- off by default; OmniWM keeps every display it can set itself). The
 -- main display comes first when OmniWM reports it without an id.
 function controlCenter.brightnessDisplays(ctx)
     local b = ctx.data.brightness
@@ -240,20 +192,14 @@ function controlCenter.brightnessDisplays(ctx)
             available = display.available == true,
             command = if display.available then "brightness display " .. display.id else nil }
     end
-    if not util.setting(ctx, "dimmerly", false) then
-        return rows
-    end
-    local state = ctx.state
-    pollDimmerly(state)
-    local seen = state.dimmerlySeenAt
-    local dimmerly = state.dimmerlyDisplays
-    if type(dimmerly) ~= "table" or type(seen) ~= "number" or os.clock() - seen > DIMMERLY_STALE then
+    local known = if util.setting(ctx, "dimmerly", false) then dimmerly.displays(ctx.state) else nil
+    if not known then
         return rows
     end
     local matched = {}
     for _, row in rows do
         local key = if type(row.id) == "string" then string.upper(row.id) else nil
-        local display = key and dimmerly[key]
+        local display = key and known[key]
         if display then
             matched[key] = true
             if not row.available then
@@ -262,36 +208,37 @@ function controlCenter.brightnessDisplays(ctx)
         end
     end
     local rest = {}
-    for key in dimmerly do
+    for key in known do
         if not matched[key] then
             rest[#rest + 1] = key
         end
     end
     table.sort(rest)
     for _, key in rest do
-        local display = dimmerly[key]
+        local display = known[key]
         rows[#rows + 1] = { id = display.uuid, name = display.name, value = display.value, available = true,
             dimmerly = display.uuid }
     end
     return rows
 end
 
--- Sets a brightnessDisplays row to percent (0–100): through OmniWM, or a
--- PUT to Dimmerly, whose answer (it keeps displays at 10 % or more) becomes
--- the row's value at once, so a released slider settles on it.
+-- What to say about connecting Dimmerly, or nil: the option is off, or its
+-- displays are there.
+function controlCenter.dimmerlyStatus(ctx): dimmerly.Status?
+    return if util.setting(ctx, "dimmerly", false) then dimmerly.status(ctx.state) else nil
+end
+
+-- The click on Connect in the Displays detail.
+function controlCenter.connectDimmerly(owner)
+    dimmerly.connect(owner.state)
+end
+
+-- Sets a brightnessDisplays row to percent (0–100), through OmniWM or
+-- Dimmerly.
 function controlCenter.setBrightness(state, row, percent: number)
     local value = math.clamp(math.round(percent), 0, 100)
     if row.dimmerly then
-        local key = string.upper(row.dimmerly)
-        omniwm.http({ url = DIMMERLY_URL .. "/" .. row.dimmerly, method = "PUT",
-            headers = { ["Content-Type"] = "application/json" },
-            body = string.format('{"brightness":%d}', value), response = "json", timeout = 2, maxBytes = 4096 },
-            function(result)
-                local shown = type(state.dimmerlyDisplays) == "table" and state.dimmerlyDisplays[key]
-                if shown and result.ok and type(result.json) == "table" and type(result.json.brightness) == "number" then
-                    shown.value = math.clamp(result.json.brightness, 0, 100)
-                end
-            end)
+        dimmerly.set(state, row.dimmerly, value)
     elseif row.command then
         omniwm.run(string.format("%s set %d", row.command, value))
     end
@@ -668,7 +615,12 @@ local function displayPill(L, ctx, outerW: number)
     local inner = outerW - 24
     local disp = primaryDisplay(ctx)
     if not disp then
-        return sliderPill(L, ctx, outerW, "Display", "displays", unavailableRow(L, inner))
+        local status = controlCenter.dimmerlyStatus(ctx)
+        -- Dimmerly may help: say so, and open Displays, where Connect is.
+        local row = if not status then unavailableRow(L, inner) else ui.row{ key = "cc-dimmerly",
+            w = inner, h = controls.SLIDER_H, onClick = opener("displays"), help = status.text,
+            L.text{ text = status.title, size = 13, color = "secondaryForeground", maxWidth = inner } }
+        return sliderPill(L, ctx, outerW, "Display", "displays", row)
     end
     local dragKey = controlCenter.brightnessDragKey(disp.id)
     local level = drag.level(ctx.state, dragKey, math.clamp(disp.value / 100, 0, 1))

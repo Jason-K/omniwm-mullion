@@ -4,17 +4,21 @@
 -- Tests for the Displays detail of Control Center (styles/mullion/widgets/
 -- control-center) and its Display pill: OmniWM's own brightness, and with
 -- the "dimmerly" option external monitors through Dimmerly's Local Control
--- (lib/mullion/control-center.luau). Dimmerly is optional: with the option
--- off nothing connects to it.
+-- (lib/mullion/dimmerly.luau), answered by the fake in dimmerly.luau.
+-- Dimmerly is optional: with the option off nothing connects to it, and with
+-- it on nothing does until the user clicks Connect.
 -- Run: zsh tests/sources.zsh && luau tests/control-center-widget.test.luau
 
 local host = require("./host")
+local dimmerly = require("./dimmerly")
 local widget = host.widget("control-center")
 local controlCenter = host.lib("mullion/control-center")
 
 local PHILIPS = "3F443FF9-07FC-47CC-8AAA-EC03D66242E8"
 local BUILT_IN = "11111111-2222-3333-4444-555555555555"
 local URL = "http://127.0.0.1:47321/v1/displays"
+-- A key Dimmerly gave out earlier.
+local KEY = string.rep("ab", 32)
 
 -- OmniWM's reading on a Mac whose only display is a DDC monitor, which
 -- DisplayServices cannot set.
@@ -65,6 +69,7 @@ end
 do
     host.reset()
     host.clock = 100
+    host.store.dimmerlyKey = KEY
     local ctx = displaysCtx(clamshell(), { dimmerly = true })
     host.check("on: unanswered, no slider yet", slider(ctx, PHILIPS), nil)
     host.check("on: reads Dimmerly", host.calls[1] and host.calls[1][3], URL)
@@ -97,6 +102,7 @@ end
 do
     host.reset()
     host.clock = 200
+    host.store.dimmerlyKey = KEY
     local brightness = { available = true, mainDisplayId = BUILT_IN, value = 50,
         displays = { { id = BUILT_IN, name = "Built-in Retina Display", value = 50, available = true } } }
     local ctx = displaysCtx(brightness, { dimmerly = true })
@@ -113,6 +119,7 @@ end
 do
     host.reset()
     host.clock = 300
+    host.store.dimmerlyKey = KEY
     local ctx = host.ctx({ brightness = clamshell(), settings = { dimmerly = true } })
     local panel = function()
         return controlCenter.panel(host.look, ctx, { w = 308 }, 0, 0)
@@ -123,6 +130,275 @@ do
     host.check("pill: slider", node ~= nil, true)
     release(node, ctx, 0.55)
     host.check("pill: PUT", host.calls[#host.calls][4], '{"brightness":55}')
+end
+
+-- Connecting: a fresh Control Center, the option on, no key yet.
+local function connecting(clock: number)
+    host.reset()
+    host.clock = clock
+    local server = dimmerly.new(host)
+    server.displays = { { uuid = PHILIPS, name = "PHL 276E8V", brightness = 66, builtIn = false } }
+    local ctx = displaysCtx(clamshell(), { dimmerly = true })
+    local function card()
+        return host.find(widget.popout(ctx), "dimmerly-status")
+    end
+    -- The card's two lines, as "title | text".
+    local function words(): string?
+        local node = card()
+        if not node then
+            return nil
+        end
+        local column = node[1][2]
+        return column[1][1].text .. " | " .. column[2][1].text
+    end
+    local function click()
+        card().onClick(ctx)
+    end
+    return server, ctx, card, words, click
+end
+
+local CONNECT = "Connect Dimmerly… | "
+
+-- Nothing is asked before the click, however long Control Center is open.
+do
+    local server, ctx, card, words = connecting(400)
+    for _ = 1, 5 do
+        host.check("connect: offered", words(), CONNECT .. "Dimmerly asks you to allow Mullion.")
+        host.clock += 3
+    end
+    host.check("connect: no request by itself", count("http"), 0)
+    local click = card().onClick
+    click(ctx)
+    click(ctx) -- a double click
+    host.check("connect: one request", count("http"), 1)
+    host.check("connect: names Mullion", host.calls[1][4], '{"name":"Mullion"}')
+    host.check("connect: waiting", words(), "Waiting for Dimmerly… | Choose Allow in Dimmerly's window.")
+    server.serve()
+    words()
+    host.check("waiting: not asked again within 2 s", count("http"), 1)
+    host.clock += 2
+    words()
+    server.serve()
+    host.check("waiting: still", words(), "Waiting for Dimmerly… | Choose Allow in Dimmerly's window.")
+    host.check("waiting: no slider", slider(ctx, PHILIPS), nil)
+
+    -- Control Center closed while the user answered: nothing is asked then,
+    -- and the key is collected when it opens again.
+    server.decide(true)
+    host.clock += 100
+    host.check("closed: no request", count("http"), 2)
+    words()
+    server.serve()
+    local key = host.store.dimmerlyKey
+    host.check("approved: key saved", key ~= nil and server.keys[key], true)
+    host.clock += 2
+    widget.popout(ctx)
+    host.check("approved: sends the key", host.requests[#host.requests].headers.Authorization, "Bearer " .. key)
+    server.serve()
+    host.check("approved: card gone", words(), nil)
+    release(slider(ctx, PHILIPS), ctx, 0.05)
+    server.serve()
+    host.clock += 2
+    host.check("approved: sets the level", slider(ctx, PHILIPS).value, 0.1)
+
+    -- Removed in Dimmerly: the key goes, and Connect is back.
+    server.keys = {}
+    widget.popout(ctx)
+    server.serve()
+    host.check("removed: key dropped", host.store.dimmerlyKey, nil)
+    host.check("removed: says so", words(), CONNECT .. "Dimmerly no longer accepts Mullion's key.")
+    host.check("removed: slider gone", slider(ctx, PHILIPS), nil)
+    local asked = count("http")
+    host.clock += 10
+    words()
+    host.check("removed: quiet until Connect", count("http"), asked)
+
+    for _, call in host.calls do
+        host.check("nothing logged", call[1] == "log", false)
+    end
+end
+
+-- A set level refused with 401 drops the key as well, but not a newer key.
+do
+    local server, ctx, _, words = connecting(600)
+    host.store.dimmerlyKey = KEY
+    server.keys[KEY] = true
+    widget.popout(ctx)
+    server.serve()
+    server.keys = {}
+    release(slider(ctx, PHILIPS), ctx, 0.4)
+    local newer = string.rep("cd", 32)
+    host.store.dimmerlyKey = newer
+    server.serve()
+    host.check("late 401: newer key kept", host.store.dimmerlyKey, newer)
+    release(slider(ctx, PHILIPS), ctx, 0.5)
+    server.serve()
+    host.check("401 on PUT: key dropped", host.store.dimmerlyKey, nil)
+    host.check("401 on PUT: says so", words(), CONNECT .. "Dimmerly no longer accepts Mullion's key.")
+end
+
+-- Answers out of order: the one to the latest request stays.
+do
+    local server, ctx = connecting(650)
+    host.store.dimmerlyKey = KEY
+    server.keys[KEY] = true
+    local function level(): number
+        host.clock += 1.9 -- past the released level's hold, before the next poll
+        return slider(ctx, PHILIPS).value
+    end
+    local function put(brightness: number)
+        return { ok = true, status = 200, json = { uuid = PHILIPS, brightness = brightness } }
+    end
+    local function list(brightness: number)
+        return { ok = true, status = 200, json = { version = 1, displays = {
+            { uuid = PHILIPS, name = "PHL 276E8V", brightness = brightness, builtIn = false } } } }
+    end
+    widget.popout(ctx)
+    server.serve()
+    local node = slider(ctx, PHILIPS)
+    release(node, ctx, 0.3)
+    release(node, ctx, 0.5)
+    local first, second = host.http[2], host.http[3]
+    second(put(50))
+    first(put(30))
+    host.check("order: late answer to the first level dropped", level(), 0.5)
+
+    -- A level set while a poll is open: the poll's answer is the older one.
+    host.clock += 2
+    node = slider(ctx, PHILIPS)
+    host.check("order: polls", count("http"), 4)
+    release(node, ctx, 0.7)
+    host.http[5](put(70))
+    host.http[4](list(50))
+    host.check("order: older list doesn't undo a level", level(), 0.7)
+
+    -- The other way round: a level answered after a later poll.
+    release(slider(ctx, PHILIPS), ctx, 0.8)
+    host.clock += 2
+    widget.popout(ctx)
+    host.check("order: polls again", count("http"), 7)
+    host.http[7](list(90))
+    host.http[6](put(80))
+    host.check("order: newer list kept", level(), 0.9)
+
+    -- A level answered after the key changed.
+    release(slider(ctx, PHILIPS), ctx, 0.4)
+    local late = host.http[#host.http]
+    host.store.dimmerlyKey = string.rep("ef", 32)
+    late(put(40))
+    host.check("order: answer for an old key dropped", level(), 0.9)
+end
+
+-- Denied, then paused, then offered again once the pause is over.
+do
+    local server, _, card, words, click = connecting(700)
+    click()
+    server.serve()
+    server.decide(false)
+    host.clock += 2
+    words()
+    server.serve()
+    host.check("denied", words(), CONNECT .. "Dimmerly did not allow Mullion.")
+    server.pausedFor = 120
+    click()
+    server.serve()
+    host.check("paused", words(), "Dimmerly | Dimmerly takes no new requests right now. Try again in 2 minutes.")
+    host.check("paused: no click", card().onClick, nil)
+    host.clock += 121
+    host.check("paused: over", words(), CONNECT .. "Dimmerly asks you to allow Mullion.")
+end
+
+-- Expired in Dimmerly, forgotten by it, and switched off while waiting.
+do
+    local server, _, _, words, click = connecting(1000)
+    click()
+    server.serve()
+    server.pairing.status = "expired"
+    host.clock += 2
+    words()
+    server.serve()
+    host.check("expired", words(), CONNECT .. "The request ran out. Connect again.")
+
+    click()
+    server.serve()
+    server.pairing = nil
+    host.clock += 2
+    words()
+    server.serve()
+    host.check("unknown request", words(), CONNECT .. "The request ran out. Connect again.")
+
+    click()
+    server.serve()
+    server.running = false
+    host.clock += 2
+    words()
+    server.serve()
+    host.check("switched off", words(), CONNECT .. "Dimmerly isn't running, or its Local Control is off.")
+end
+
+-- Another app's request is open in Dimmerly.
+do
+    local server, _, _, words, click = connecting(1100)
+    server.pairing = { id = KEY, status = "pending" }
+    click()
+    server.serve()
+    host.check("busy", words(), "Dimmerly | Dimmerly is asking about another request. Try again in 2 minutes.")
+end
+
+-- OmniWM doesn't let Control Center connect to 127.0.0.1: says where to
+-- allow it, before and after Mullion has a key.
+do
+    local server, ctx, _, words, click = connecting(1200)
+    local ALLOW = "Allow 127.0.0.1 for Control Center in OmniWM: Settings > Network & Permissions."
+    server.refusal = "network_not_approved"
+    click()
+    server.serve()
+    host.check("permission", words(), CONNECT .. ALLOW)
+    local row = host.find(widget.popout(ctx), "dimmerly-permission")
+    host.check("permission: opens Settings", row and row.onClick, "open-settings")
+    server.refusal = "network_denied"
+    click()
+    server.serve()
+    host.check("permission: denied", words(), CONNECT .. ALLOW)
+
+    host.store.dimmerlyKey = KEY
+    host.clock += 2
+    words()
+    server.serve()
+    host.check("permission with a key", words(), "Dimmerly | " .. ALLOW)
+    host.check("permission: key kept", host.store.dimmerlyKey, KEY)
+end
+
+-- Dimmerly quits with a key saved: says so once its displays are stale.
+do
+    local server, ctx, _, words = connecting(1300)
+    host.store.dimmerlyKey = KEY
+    server.keys[KEY] = true
+    widget.popout(ctx)
+    server.serve()
+    server.running = false
+    host.clock += 3
+    words()
+    server.serve()
+    host.check("offline: slider kept for a moment", slider(ctx, PHILIPS) ~= nil, true)
+    host.clock += 8
+    words()
+    server.serve()
+    host.check("offline", words(), "Dimmerly | Dimmerly isn't running, or its Local Control is off.")
+    host.check("offline: key kept", host.store.dimmerlyKey, KEY)
+end
+
+-- The Overview's Display pill says what to do, and opens Displays for it
+-- rather than asking itself.
+do
+    host.reset()
+    host.clock = 1400
+    local ctx = host.ctx({ brightness = clamshell(), settings = { dimmerly = true } })
+    local node = host.find(controlCenter.panel(host.look, ctx, { w = 308 }, 0, 0), "cc-dimmerly")
+    host.check("pill: connect", node and node[1][1].text, "Connect Dimmerly…")
+    node.onClick(ctx)
+    host.check("pill: opens Displays", ctx.state.overviewDetail, "displays")
+    host.check("pill: asks nothing", count("http"), 0)
 end
 
 host.done("control-center-widget")
