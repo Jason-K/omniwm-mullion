@@ -1,11 +1,10 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- Copyright (C) 2026 olujicz
 --
--- The workspace capsule's shared parts (workspace-hooks.luau): scrolling
--- through workspaces, the sliding selection lens, the hairlines between the
--- groups, and whether a workspace has an unread badge. The overflow viewport
--- (workspace-overflow.luau) and Duo's compression (workspace-duo.luau)
--- build on them.
+-- The workspace capsule's shared parts (workspace-hooks.luau): the sliding
+-- selection lens, the hairlines between the groups, and whether a workspace
+-- has an unread badge. The overflow viewport (workspace-overflow.luau) and
+-- Duo's compression (workspace-duo.luau) build on them.
 
 local glass = require("./glass")
 local render = require("./workspace-render")

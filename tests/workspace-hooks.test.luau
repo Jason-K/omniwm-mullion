@@ -248,14 +248,6 @@ do
     check("roomy: no cue", find(whole, "ws-overflow-trail"), nil)
     check("roomy: all shown", find(whole, "ws-8") ~= nil, true)
     check("roomy: state cleared", roomy.state.workspaceViewFirst, nil)
-    -- Scrolling never switches workspace, with or without the selection lens.
-    check("roomy: no scroll hook", whole.onScroll, nil)
-    check("roomy: capsule has no scrollWorkspaces", (capsule :: any).scrollWorkspaces, nil)
-    local lensed = overflow.wrap(roomy, cells, nodes, M, true)
-    check("roomy: lens, no scroll hook", lensed.onScroll, nil)
-    -- The overflow viewport still browses: a scroll moves the window.
-    ctx.state.workspaceViewFirst = nil
-    local viewport = overflow.wrap(ctx, cells, nodes, M, false)
     local function scrollHook(node)
         if type(node) ~= "table" then
             return nil
@@ -271,6 +263,21 @@ do
         end
         return nil
     end
+    -- Scrolling never switches workspace, with or without the selection lens.
+    check("roomy: lens built", find(whole, "selection") ~= nil, true)
+    check("roomy: lens, no scroll hook", scrollHook(whole), nil)
+    check("roomy: capsule has no scrollWorkspaces", (capsule :: any).scrollWorkspaces, nil)
+    local unmeasured = {}
+    for index, cell in cells do
+        unmeasured[index] = { workspace = cell.workspace, occupied = cell.occupied }
+    end
+    local lensless = overflow.wrap(roomy, unmeasured, nodes, M, false)
+    check("roomy: no lens without lengths", find(lensless, "selection"), nil)
+    check("roomy: lensless, all shown", find(lensless, "ws-8") ~= nil, true)
+    check("roomy: lensless, no scroll hook", scrollHook(lensless), nil)
+    -- The overflow viewport still browses: a scroll moves the window.
+    ctx.state.workspaceViewFirst = nil
+    local viewport = overflow.wrap(ctx, cells, nodes, M, false)
     local onScroll = scrollHook(viewport)
     check("overflow: viewport scrolls", onScroll ~= nil, true)
     onScroll(ctx, { dy = -1 })
