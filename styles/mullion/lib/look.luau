@@ -14,7 +14,7 @@
 -- * workspace-hooks.luau (and workspace-*.luau): workspaces, scratchpads and their window icons;
 -- * pills.luau: the bottom pills, tiles, OmniWM's bar buttons and the clock;
 -- * palette.luau: the command palette;
--- * system-stats.luau: the system stats panel's network section;
+-- * system-stats.luau: the system stats panel's sections;
 -- * controls-ui.luau: the sliders and toggles in the popovers, and
 --   media-panel.luau, network-panels.luau and control-center.luau, the
 --   popovers built from them;
@@ -423,7 +423,7 @@ local hooks = {
     mediaBar = pills.anchor,
     volumeBar = pills.anchor,
 
-    -- The system stats panel's network key and battery status
+    -- The system stats panel's sections
     -- (lib/mullion/system-stats.luau).
     systemStatsSection = function(ctx, kind, m, width)
         return systemStats.section(L, ctx, kind, m, width)

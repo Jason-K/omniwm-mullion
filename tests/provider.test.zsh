@@ -113,7 +113,7 @@ source $PROVIDER
 # Sourcing set its own EXIT trap; clean up both folders.
 trap 'rm -rf $JOBS $WORK' EXIT
 check "quiet: list" "$quiet" '["team","holidays, us"]'
-check "quiet: string" "$(OMNIWM_PROVIDER_OPTIONS='{"quietCalendars":"A, b"}' zsh -c 'source "$1"; print -r -- $quiet' zsh $PROVIDER)" '["a","b"]'
+check "quiet: string ignored" "$(OMNIWM_PROVIDER_OPTIONS='{"quietCalendars":"A, b"}' zsh -c 'source "$1"; print -r -- $quiet' zsh $PROVIDER)" '[]'
 check "quiet: none" "$(OMNIWM_PROVIDER_OPTIONS='{}' zsh -c 'source "$1"; print -r -- $quiet' zsh $PROVIDER)" '[]'
 CTL=$WORK/omniwmctl
 verify_sources

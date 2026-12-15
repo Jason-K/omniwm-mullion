@@ -104,12 +104,7 @@ local DETAILS = {
 function render(ctx: Context)
     local state = { symbol = "switch.2" }
     local behaviour = { onClick = ui.popout, onPress = controlCenter.reset, help = "Control Center" }
-    local button = look.controlCenterBar and look.controlCenterBar(ctx, state)
-    if not button then
-        local props = table.clone(behaviour)
-        props[1] = look.barGlyph(ctx, { name = state.symbol, size = 14 * look.scale(ctx) })
-        button = look.bar(ctx, props)
-    end
+    local button = look.controlCenterBar(ctx, state)
     for key, value in behaviour do
         button[key] = value
     end
@@ -126,5 +121,5 @@ function popout(ctx: Context)
     props.detail = detail
     -- The music widget's model, for Control Center's Now Playing (look.controlCenterPanel).
     props.media = media.model(ctx)
-    return look.controlCenterPanel and look.controlCenterPanel(ctx, props) or look.panel(ctx, props)
+    return look.controlCenterPanel(ctx, props)
 end

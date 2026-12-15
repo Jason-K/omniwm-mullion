@@ -9,13 +9,15 @@
 -- menu row: 24 pt high, SF Pro Medium 13. Its text lines up flush with the
 -- panel header and hairline above it; footer.layout (for look.panel) widens
 -- extracted footer rows symmetrically into the panel's margin so hover
--- highlights have side padding without indenting the text. Each row is
--- recorded in marks.luau.
+-- highlights have side padding without indenting the text.
 
 local glass = require("./glass")
-local marks = require("./marks")
 
 local footer = {}
+
+-- Footer rows made this render, by node, with their width, so a panel can
+-- draw one hairline above a run of them. Weak keys: they go with the render.
+local rows = setmetatable({}, { __mode = "k" }) :: { [any]: number }
 
 local ROW_H, WRAP_PAD_Y = 24, 4
 
@@ -35,7 +37,7 @@ function footer.row(L: any, text: string, command: string, width: number, wrap: 
         ui.box{ w = 0, h = 1 },
         content,
         ui.box{ w = 0, h = 1 } }, 0.98))
-    marks.actions[row] = width
+    rows[row] = width
     return row
 end
 
@@ -43,7 +45,7 @@ end
 -- growing its leading and trailing spacers: its text stays where it was
 -- while its hover highlight reaches out (footer.layout, for a panel's footer).
 function footer.widen(row: any, bleed: number)
-    local width = marks.actions[row]
+    local width = rows[row]
     if not width or bleed <= 0 or type(row.w) ~= "number" then
         return
     end
@@ -64,8 +66,8 @@ local separators: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local function separateActions(column: any, hairline: number)
     local index = 2
     while column[index] ~= nil do
-        local width = marks.actions[column[index]]
-        if width and not marks.actions[column[index - 1]] then
+        local width = rows[column[index]]
+        if width and not rows[column[index - 1]] then
             local line = ui.box{ w = width, h = hairline, fill = glass.SEPARATOR }
             separators[line] = true
             table.insert(column, index, line)
@@ -81,7 +83,7 @@ local function separateIn(node: any, hairline: number, depth: number)
         return
     end
     for _, child in ipairs(node) do
-        if type(child) == "table" and not marks.actions[child] then
+        if type(child) == "table" and not rows[child] then
             separateIn(child, hairline, depth - 1)
         end
     end
@@ -96,14 +98,14 @@ local function footerOf(node: any, depth: number): { any }?
     if type(last) ~= "table" then
         return nil
     end
-    if not marks.actions[last] then
+    if not rows[last] then
         if depth <= 1 or (last.pad or 0) ~= 0 or last.scroll then
             return nil
         end
         return footerOf(last, depth - 1)
     end
     local first = #node
-    while first > 1 and marks.actions[node[first - 1]] do
+    while first > 1 and rows[node[first - 1]] do
         first -= 1
     end
     if first > 1 and separators[node[first - 1]] then
@@ -157,7 +159,7 @@ function footer.layout(props: any, hairline: number)
             if index == 1 then
                 aligned[#aligned + 1] = ui.box{ w = 1, h = FOOTER_GAP }
             end
-        elseif marks.actions[child] then
+        elseif rows[child] then
             footer.widen(child, bleed)
             aligned[#aligned + 1] = ui.row{ gap = 0, center = false,
                 ui.box{ w = inset - bleed, h = 1 }, child }

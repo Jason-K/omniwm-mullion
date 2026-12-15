@@ -199,15 +199,14 @@ menubar_read_at=-999
 # The component's options, read with one jq, a line each:
 # modes: the tile modes; only known values are kept.
 # quiet: calendars without meeting alerts, lower case, from the
-#   quietCalendars option: a list of names, or (as older versions stored it)
-#   one comma-separated string.
+#   quietCalendars option, a list of names.
 # airpods_enabled: noise control runs unless the noiseControl option is false.
 # hyper_enabled: shortcut hints run unless the shortcutHints option is false.
 typeset -a provider_options
 provider_options=("${(@f)$($JQ -r '(objects // {}) as $o
     | ($o | with_entries(select(.value == "auto" or .value == "always" or .value == "never")) | tojson),
       ([$o.quietCalendars // []
-        | if type == "string" then split(",") elif type == "array" then map(strings) else [] end
+        | if type == "array" then map(strings) else [] end
         | .[] | gsub("^\\s+|\\s+$"; "") | ascii_downcase | select(. != "")] | tojson),
       (if $o.noiseControl == false then "off" else "on" end),
       (if $o.shortcutHints == false then "off" else "on" end)' \
@@ -1217,7 +1216,7 @@ alert_key() {
 }
 
 # The helper's cache folder, private to the user (0700): made so, or made
-# so again when an older helper left it open to others.
+# so again when something left it open to others.
 cache_dir() {
     [[ -d $CACHE ]] || mkdir -p -m 700 $CACHE 2>/dev/null || return
     local -a mode

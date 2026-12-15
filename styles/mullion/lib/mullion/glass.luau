@@ -320,10 +320,6 @@ function glass.barTextSize(ctx: Context?): number
     return math.clamp(math.round(13 * height / 32), 12, 15)
 end
 
--- Default inner tile corner radius (18 = 21 - 3 on the 48 pt bar, concentric
--- with the capsule's top and bottom curves).
-glass.RADIUS = 18
-
 -- Elevated capsule surface when the bar itself is non-transparent
 -- (transparentBackground = false): luminous frosted white glass in Light Mode
 -- and subtle white vibrancy in Dark Mode, matching macOS 27's glass cards.
@@ -494,7 +490,7 @@ end
 -- set by OmniWM's workspaces widget so inactive groups sit cleanly on the
 -- shared capsule instead of stacking into separate oval pills.
 function glass.paintGroup(node: any, active: boolean, away: boolean?, ctx: Context?)
-    node.radius = if ctx then glass.tileRadiusFor(ctx) else glass.RADIUS
+    node.radius = glass.tileRadiusFor(ctx)
     if active then
         node.fill = glass.sidebarSelectionFill(ctx, away)
         node.border = glass.sidebarSelectionRim(ctx, away)

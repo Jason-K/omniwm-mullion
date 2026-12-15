@@ -79,6 +79,9 @@ Approve **Mullion helper** again after updating: its provider changed.
   `mullion-airpods` in Community.
 - Helper releases no longer become the repository's "Latest" release.
 - `workspace-hooks.luau` is split into six modules, with tests.
+- Mullion no longer ships a copy of OmniWM's notifications widget; the
+  bar uses OmniWM's own. `quietCalendars` must be a list (the old
+  comma-separated string is ignored).
 - `make install` runs only the style's checks and tests, not the helper's.
 - The zsh tests share `tests/lib.zsh`; the amber and gestures lints are
   tests now. CI actions are updated and kept current by Dependabot.

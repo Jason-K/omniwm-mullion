@@ -57,12 +57,9 @@ KEPT=(
     'lib/mullion/control-center.luau: onClick = nightCmd, onRightClick = "brightness settings",'
     'lib/mullion/control-center.luau: onClick = nightCmd, onRightClick = "brightness settings",'
     # Upstream exceptions, OmniWM's own: the clock's popover when a click runs
-    # a command (Mullion sets none); Default's notifications widget, shipped
-    # unchanged, whose list is a right-click away while its option sends the
-    # click to Notification Center; and OmniWM's context menus on workspace
+    # a command (Mullion sets none); and OmniWM's context menus on workspace
     # and window tiles (Rename, Close Window).
     'widgets/clock/init.luau: local behaviour = { onClick = click or ui.popout, onRightClick = if click then ui.popout else nil }'
-    'widgets/notifications/init.luau: if native then bar.onRightClick = ui.popout end'
     'lib/mullion/workspace-duo.luau: local PILL_KEYS = { "key", "onClick", "target", "menu", "drop", "border", "borderWidth" }'
     'lib/mullion/workspace-duo.luau: menu = true,'
 )

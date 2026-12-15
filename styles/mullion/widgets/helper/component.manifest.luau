@@ -78,8 +78,7 @@ return {
         },
         -- Meetings in these calendars keep their Join button but get no
         -- alert (the meeting card or a notification). A list, so a name may
-        -- hold a comma; the provider still reads the comma-separated
-        -- string earlier versions stored.
+        -- hold a comma.
         quietCalendars = {
             type = "strings",
             title = "Calendars without meeting alerts",
