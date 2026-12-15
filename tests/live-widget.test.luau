@@ -454,4 +454,87 @@ do
     check("wifi over due: a redraw does not retoggle", #host.calls, 0)
 end
 
+host.clock += 1
+-- Music behind a video app in Now Playing stays reachable: the recipe's
+-- reading (mullion.players) gives an orb and panel rows that pause and play
+-- it (hold.behind).
+do
+    local VIBER = { bundle = "com.viber.osx", app = "Viber", title = "Video", playing = true }
+    local START = host.now
+    local function reading(players, at: number?)
+        return { ["mullion.players"] = host.encode({ at = at or host.now, players = players }) }
+    end
+    local SONG = { id = "spotifast", playing = true, title = "Numb", artist = "Linkin Park" }
+    -- Spotify mirrors the same Spotify Connect session.
+    local MIRROR = { id = "spotify", playing = true, title = "Numb", artist = "Linkin Park" }
+    local mediaPanel = host.lib("mullion/media-panel")
+    local function panelRows(ctx)
+        return mediaPanel.rows(host.look, ctx, { title = "Video", artist = "", bundle = VIBER.bundle, playing = true }, 300)
+    end
+
+    local w = host.widget("live")
+    local ctx = host.ctx({ vars = reading({ SONG, MIRROR }), media = VIBER, mediaState = PLAYING })
+    local playerOrb = find(w.render(ctx), "background-player")
+    check("players: orb behind Viber", playerOrb ~= nil, true)
+    check("players: says it plays", playerOrb and playerOrb.help, "Spotifast: Numb is playing. Click for controls")
+    check("players: the orb opens the panel", playerOrb and playerOrb.popout, true)
+    local rows = panelRows(ctx)
+    check("players: a panel row", find(rows, "panel-player:spotifast") ~= nil, true)
+    check("players: the mirror is not listed twice", find(rows, "panel-player:spotify"), nil)
+
+    host.reset()
+    playerOrb.onClick(ctx)
+    check("players: the orb click sends nothing", #host.calls, 0)
+    local pauseRow = find(panelRows(ctx), "panel-player:spotifast")
+    check("players: pause row", pauseRow and pauseRow.help, "Pause Spotifast")
+    if pauseRow then
+        pauseRow.onClick(ctx)
+    end
+    check("players: the row pauses Spotifast", host.calls[1] and host.calls[1][2], "mullion-player-spotifast-pause")
+    -- Paused at once, before the recipe reads it again: the orb stays, dimmed.
+    local dimmed = find(w.render(ctx), "background-player")
+    check("players: the orb stays once paused", dimmed and dimmed.help, "Spotifast: Numb is paused. Click for controls")
+    local row = find(panelRows(ctx), "panel-player:spotifast")
+    check("players: paused row", row and row.help, "Play Spotifast")
+    host.reset()
+    if row then
+        row.onClick(ctx)
+    end
+    check("players: the row plays it", host.calls[1] and host.calls[1][2], "mullion-player-spotifast-play")
+
+    -- A meeting's Join pauses it too (meetings.joinCall).
+    w.render(ctx)
+    host.reset()
+    meetings.joinCall(ctx, URL_A)
+    check("players: Join pauses it", host.calls[2] and host.calls[2][2], "mullion-player-spotifast-pause")
+
+    -- A later reading wins over the click.
+    host.now = START + 5
+    ctx.data.vars = reading({ SONG })
+    check("players: a later reading shows", find(w.render(ctx), "background-player") ~= nil, true)
+    host.now = START
+
+    -- Spotifast in Now Playing itself: nothing besides it.
+    local front = host.widget("live")
+    local frontCtx = host.ctx({ vars = reading({ SONG }), media = { bundle = "rocks.spotifast.Spotifast", title = "Numb",
+        playing = true }, mediaState = PLAYING })
+    check("players: none when it is Now Playing", find(front.render(frontCtx), "background-player"), nil)
+    check("players: no row then", find(panelRows(frontCtx), "panel-player:spotifast"), nil)
+
+    -- Paused behind Viber: an orb and a row to play it.
+    local paused = host.widget("live")
+    local pausedCtx = host.ctx({ vars = reading({ { id = "spotifast", playing = false, title = "Numb", artist = "" } }),
+        media = VIBER })
+    check("players: paused, a dimmed orb", find(paused.render(pausedCtx), "background-player") ~= nil, true)
+    check("players: paused, a row", find(panelRows(pausedCtx), "panel-player:spotifast") ~= nil, true)
+
+    -- Without the recipe, or with an old reading: nothing.
+    local off = host.widget("live")
+    local offCtx = host.ctx({ vars = FRESH, media = VIBER })
+    check("players: no orb without the recipe", find(off.render(offCtx), "background-player"), nil)
+    local old = host.widget("live")
+    local oldCtx = host.ctx({ vars = reading({ SONG }, START - 600), media = VIBER })
+    check("players: no orb from an old reading", find(old.render(oldCtx), "background-player"), nil)
+end
+
 host.done("live-widget")

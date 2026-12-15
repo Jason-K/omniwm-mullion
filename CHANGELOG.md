@@ -6,6 +6,15 @@ Approve **Mullion helper** again after updating: its provider changed.
 
 ### Added
 
+- When a video or call app (Viber, a browser) takes Now Playing, music in
+  Spotifast, Spotify or Music stays in reach: the Now Playing panel lists it
+  with a pause or play button, and the Live Activity shows its icon beside
+  the video's, dimmed while paused, which opens that panel. It needs the new Flex recipe `mullion-players`
+  (`make install`, then Review… in Community); macOS asks once to let
+  OmniWM control Spotify and Music. A meeting's **Join** pauses it too.
+- Now Playing shows a Lyrics section for other apps than Spotifast, Spotify
+  and Music only when lyrics were found, so a video no longer gets "No
+  lyrics found".
 - Until Mullion helper is approved, or when it stops, the Live Activity
   shows an orb that opens OmniWM Settings; **Remind me to approve Mullion
   helper** turns it off.

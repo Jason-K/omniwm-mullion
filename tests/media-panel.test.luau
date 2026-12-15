@@ -67,6 +67,16 @@ do
         visible = { { text = "la la", current = true, seek = "media seek 12" } } }
     local body = host.find(rows(model({ lyrics = lyrics })), "panel-lyrics-body")
     check("lyric line help", body[1].help, "Click to play from this line")
+    -- No lyrics found: a music player keeps the section, another app (a
+    -- video in Viber) has none; found lyrics show for either.
+    local none = { access = "ok", status = "none", message = "No lyrics found" }
+    check("music app: no lyrics, section", host.find(rows(model({ lyrics = none })), "panel-lyrics") ~= nil, true)
+    check("video app: no lyrics, no section",
+        host.find(rows(model({ bundle = "com.viber.osx", lyrics = none })), "panel-lyrics"), nil)
+    check("video app: loading, no section", host.find(rows(model({ bundle = "com.viber.osx",
+        lyrics = { access = "ok", status = "loading", message = "Loading lyrics…" } })), "panel-lyrics"), nil)
+    check("browser: lyrics found, section",
+        host.find(rows(model({ bundle = "com.apple.Safari", lyrics = lyrics })), "panel-lyrics") ~= nil, true)
 end
 
 if failures > 0 then

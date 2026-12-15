@@ -14,7 +14,7 @@
 --   local ctx = host.ctx({ vars = { ["mullion.alert"] = host.encode({...}) } })
 --   local tree = live.render(ctx)
 --   host.find(tree, "meeting")      -- the node keyed "meeting", or nil
---   host.calls                      -- { {"run", "media pause"}, {"open", url} }
+--   host.calls                      -- { {"run", "media pause"}, {"open", url}, {"flex", name} }
 
 local host = {}
 
@@ -216,6 +216,9 @@ local omniwm = {
         record("log", text)
     end,
     after = function() end,
+    invokeFlexCommand = function(name)
+        record("flex", name)
+    end,
     lock = function()
         return true
     end,

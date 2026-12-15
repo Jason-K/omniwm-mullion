@@ -386,6 +386,31 @@ local function seekModel(ctx, m)
     return result
 end
 
+-- The music players besides the one in Now Playing (the Live Activity's
+-- state.playersBehind, hold.behind): each one's icon, app and song, and a
+-- button that pauses or plays it. Only in the Live Activity's panel.
+local function playerRows(L, ctx, contentW: number): { any }
+    local rows = {}
+    for _, p in ctx.state.playersBehind or {} do
+        local song = if p.title and p.title ~= "" then p.title else p.app
+        if p.artist and p.artist ~= "" then
+            song ..= " — " .. p.artist
+        end
+        rows[#rows + 1] = ui.row(glass.pressable({ key = "panel-player:" .. p.id, w = contentW, h = 40, gap = 10,
+            pad = 6, radius = 10, hover = glass.HOVER, pressFill = glass.PRESS_FILL,
+            onClick = hold.playerToggle(p),
+            help = (if p.playing then "Pause " else "Play ") .. p.app,
+            ui.icon{ app = p.bundle, w = 26, h = 26, placeholder = "music.note" },
+            ui.column{ grow = 1, gap = 0, center = false,
+                L.text{ text = p.app .. (if p.playing then " · playing" else " · paused"), size = 11,
+                    color = "secondaryForeground" },
+                L.text{ text = song, size = 13, weight = "medium", maxWidth = contentW - 84 } },
+            L.glyph{ name = if p.playing then "pause.fill" else "play.fill", size = 15, w = 24, h = 24,
+                color = "foreground" } }, 0.98))
+    end
+    return rows
+end
+
 -- Native macOS 27 Now Playing popover: single smoky Liquid Glass card with
 -- large square album artwork on the left, title/subtitle + waveform indicator,
 -- bare centered transport glyphs, and thumbless accent scrub bar with elapsed
@@ -407,13 +432,17 @@ function media.rows(L, ctx, fresh, contentW: number, opts: { lyrics: boolean?, t
         state.panelTrack = nil
         state.panelTrackAt = nil
         local idle = L.text{ text = "Nothing is playing", size = 13, color = "secondaryForeground" }
-        if opts and opts.title == false then
-            return { w = glass.panelOuter(contentW), gap = 10, idle }
+        local rows: { [any]: any } = if opts and opts.title == false
+            then { w = glass.panelOuter(contentW), gap = 10, idle }
+            else { w = glass.panelOuter(contentW), gap = 10,
+                L.panelTitle("Media", contentW),
+                glass.divider(ctx, contentW),
+                idle }
+        -- Music that plays though no app is in Now Playing (hold.behind).
+        for _, row in playerRows(L, ctx, contentW) do
+            rows[#rows + 1] = row
         end
-        return { w = glass.panelOuter(contentW), gap = 10,
-            L.panelTitle("Media", contentW),
-            glass.divider(ctx, contentW),
-            idle }
+        return rows
     end
     m.playSymbol = if m.playing then "pause.fill" else "play.fill"
 
@@ -437,11 +466,24 @@ function media.rows(L, ctx, fresh, contentW: number, opts: { lyrics: boolean?, t
 
     local panelRows = { w = glass.panelOuter(contentW), gap = 10,
         ui.row{ w = contentW, gap = gap, cover(m), ui.column(rightCol) } }
+    local players = playerRows(L, ctx, contentW)
+    if #players > 0 then
+        panelRows[#panelRows + 1] = glass.divider(ctx, contentW)
+        for _, row in players do
+            panelRows[#panelRows + 1] = row
+        end
+    end
     if opts and opts.lyrics == false then
         return panelRows
     end
     local lyric = m.lyrics
-    if lyric and lyric.access ~= "off" and lyric.access ~= "blocked" then
+    if not hold.PLAYERS[m.bundle] then
+        -- Not a music player (a video, a call, a browser): lyrics only when
+        -- found, never a Lyrics section that says none were, or that they
+        -- are loading or turned off.
+        lyric = if lyric and lyric.visible then lyric else nil
+        state.panelHasLyrics = nil
+    elseif lyric and lyric.access ~= "off" and lyric.access ~= "blocked" then
         state.panelHasLyrics = true
     elseif lyric then
         state.panelHasLyrics = nil

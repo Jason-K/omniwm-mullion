@@ -38,6 +38,8 @@ The style lives in `styles/mullion/`; `make install` installs that folder, and t
 
 `flex/mullion-airpods/` is an OmniFlex recipe, listed in Community on its own: it puts AirPods noise control in the sound panel (see [docs/noise-control.md](docs/noise-control.md)). Raise its `version` in `package.luau` to publish a change.
 
+`flex/mullion-players/` is the same kind of recipe: it lets the Live Activity pause or play Spotifast, Spotify or Music after a video or call app took Now Playing.
+
 The tools `make check` and `make test` use (luau, luau-lsp, shellcheck, actionlint, swiftlint) are pinned in `mise.toml`, with checksums in `mise.lock`; `mise install` sets them up. The Makefile calls them by name, so run it through mise, or activate mise in your shell first:
 
 ```sh

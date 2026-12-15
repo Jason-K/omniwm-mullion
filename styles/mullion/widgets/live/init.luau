@@ -22,6 +22,7 @@ local mediaSeek = require("../lib/mullion/media-seek")
 local meetings = require("../lib/mullion/meetings")
 local menubar = require("../lib/mullion/menubar")
 local util = require("../lib/mullion/util")
+local vars = require("../lib/mullion/vars")
 local wifi: any = require("../lib/wifi")
 
 -- Redraws on timed updates at most every 5 s: often enough for the alerts,
@@ -349,6 +350,45 @@ local function addMedia(ctx: Context, items, size: number)
         artOrb })))
 end
 
+-- How old mullion.players may be before the recipe counts as off: it
+-- publishes a change at once, and the same reading every minute
+-- (flex/mullion-players).
+local PLAYERS_STALE = 150
+
+-- Music players besides the one in Now Playing, which media commands no
+-- longer reach once a video or call app took that place (hold.behind). The
+-- bar shows one, the first playing, else the first paused behind another
+-- app: its app icon,
+-- dimmed while paused. A click opens the Now Playing panel, as the media
+-- orb's does, where each player has its own row with a pause or play
+-- button (media-panel.luau reads state.playersBehind): the orb stays where
+-- it is, and what a click does is written on the button.
+local function addPlayers(ctx: Context, items, size: number)
+    local list = hold.behind(ctx.state, vars.read(ctx, "mullion.players", PLAYERS_STALE),
+        ctx.select("media", "bundle"))
+    ctx.state.playersBehind = list
+    -- A paused one only while another app is in Now Playing: with none, a
+    -- paused player has nothing to make way for.
+    local p = if ctx.select("media", "bundle") ~= nil then list[1] else nil
+    for _, entry in list do
+        if entry.playing then
+            p = entry
+            break
+        end
+    end
+    if not p then
+        return
+    end
+    local about = if p.title and p.title ~= "" then p.app .. ": " .. p.title else p.app
+    local icon = math.round(size * 0.62)
+    items[#items + 1] = ui.stack(look.presence(look.pressable({ key = "background-player", w = size, h = size,
+        radius = size / 2, hover = look.controlHover, onClick = showPlaying, popout = true,
+        help = about .. (if p.playing then " is playing" else " is paused") .. ". Click for controls",
+        ui.stack{ key = "background-player-icon", w = size, h = size, radius = size / 2,
+            fill = "foreground/0.06", opacity = if p.playing then 1 else 0.5, animate = look.gentle,
+            ui.icon{ app = p.bundle, w = icon, h = icon, placeholder = "music.note" } } })))
+end
+
 -- The gap between two bar capsules (OmniWM's lane spacing).
 local CAPSULE_GAP = 8
 
@@ -378,6 +418,7 @@ function render(ctx: Context)
 
     local playing: { [any]: any } = { gap = 2, center = true }
     addMedia(ctx, playing, size)
+    addPlayers(ctx, playing, size)
 
     local capsules: { [any]: any } = { gap = CAPSULE_GAP, center = true, animate = look.gentle }
     if #status > 0 then

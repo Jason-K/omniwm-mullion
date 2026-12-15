@@ -168,4 +168,92 @@ function hold.media(ctx: any, name: string, m: any): any
     return shown
 end
 
+-- Music players behind Now Playing. macOS lists one app as Now Playing and
+-- sends every media command to it, so once a video or call app (Viber, a
+-- browser) takes that place, music in another app cannot be paused or
+-- played through it. The Flex recipe flex/mullion-players reaches these by
+-- name: it reads each running one (published as mullion.players) and runs
+-- the commands mullion-player-<id>-play|pause. By bundle; only these keep a
+-- Lyrics section in Now Playing when a song has none (media-panel.luau).
+local PLAYERS: { [string]: string } = {
+    ["rocks.spotifast.Spotifast"] = "spotifast",
+    ["com.spotify.client"] = "spotify",
+    ["com.apple.Music"] = "music",
+}
+hold.PLAYERS = table.freeze(PLAYERS)
+local BUNDLES: { [string]: { bundle: string, app: string } } = {
+    spotifast = { bundle = "rocks.spotifast.Spotifast", app = "Spotifast" },
+    spotify = { bundle = "com.spotify.client", app = "Spotify" },
+    music = { bundle = "com.apple.Music", app = "Music" },
+}
+-- How long a click shows as done before a reading confirms it, in seconds.
+local PLAYER_PENDING = 4
+
+-- The players to offer besides Now Playing, from reading (the
+-- mullion.players value, or nil): each { id, bundle, app, title, artist,
+-- playing }. Not the player in Now Playing (bundle: its bundle, or nil); a
+-- paused one only while no music player is in Now Playing, so a paused
+-- Spotify does not crowd out the one playing. A click shows at once
+-- (hold.setPlayer) until a later reading or PLAYER_PENDING.
+function hold.behind(state: { [string]: any }, reading: any, bundle: string?): { any }
+    local list = {}
+    if type(reading) ~= "table" or type(reading.players) ~= "table" then
+        return list
+    end
+    local musicFront = bundle ~= nil and PLAYERS[bundle] ~= nil
+    local pending = state.playerPending
+    -- Spotify follows the Spotify Connect session another client plays, so
+    -- both report the same song: the first one listed stands for both.
+    local seen: { [string]: boolean } = {}
+    for _, entry in reading.players do
+        local info = BUNDLES[entry.id]
+        local song = tostring(entry.title) .. "\0" .. tostring(entry.artist)
+        if info and not seen[song] then
+            seen[song] = true
+        else
+            info = nil
+        end
+        if info and info.bundle ~= bundle then
+            local playing = entry.playing == true
+            local wish = pending and pending[entry.id]
+            if wish then
+                if os.clock() < wish.due and (tonumber(reading.at) or 0) <= wish.at then
+                    playing = wish.playing
+                else
+                    pending[entry.id] = nil
+                end
+            end
+            if playing or not musicFront then
+                list[#list + 1] = { id = entry.id, bundle = info.bundle, app = info.app,
+                    title = entry.title, artist = entry.artist, playing = playing }
+            end
+        end
+    end
+    return list
+end
+
+-- Pauses or plays player p (an entry of hold.behind) through the recipe.
+function hold.setPlayer(state: { [string]: any }, p: any, playing: boolean)
+    state.playerPending = state.playerPending or {}
+    state.playerPending[p.id] = { playing = playing, at = os.time(), due = os.clock() + PLAYER_PENDING }
+    p.playing = playing
+    omniwm.invokeFlexCommand("mullion-player-" .. p.id .. "-" .. (if playing then "play" else "pause"))
+end
+
+-- A click handler that pauses player p, or plays it again.
+function hold.playerToggle(p: any): (any) -> ()
+    return function(next: any)
+        hold.setPlayer(next.state, p, not p.playing)
+    end
+end
+
+-- Pauses every player in list that plays (a meeting's Join).
+function hold.pausePlayers(state: { [string]: any }, list: { any }?)
+    for _, p in list or {} do
+        if p.playing then
+            hold.setPlayer(state, p, false)
+        end
+    end
+end
+
 return table.freeze(hold)

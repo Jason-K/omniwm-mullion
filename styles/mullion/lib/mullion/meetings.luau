@@ -8,6 +8,7 @@
 
 local look = require("../look")
 local agenda = require("./agenda")
+local hold = require("./media-hold")
 local links = require("./links")
 local util = require("./util")
 local vars = require("./vars")
@@ -49,11 +50,13 @@ meetings.service = links.service
 -- Opens the call `url`, pausing first what plays in Now Playing (music,
 -- or a video in the browser): the call needs the sound. "media pause" only
 -- while something plays, as without a player that answers it OmniWM sends
--- the play/pause key, which would start it.
+-- the play/pause key, which would start it. Music playing in another app
+-- behind it (the Live Activity's state.playersBehind) is paused too.
 function meetings.joinCall(ctx: Context, url: string)
     if ctx.select("media", "playing") == true then
         omniwm.run("media pause")
     end
+    hold.pausePlayers(ctx.state, ctx.state.playersBehind)
     omniwm.open(url)
 end
 
