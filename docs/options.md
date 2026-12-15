@@ -37,7 +37,7 @@ The tiles are **Clock tile** (`clock`, always), **Notifications tile** (`notific
 - **Show AirPods noise control** (`noiseControl`, on): the orb above the controls capsule while AirPods are the sound output. It needs [pods-control](optional-dependencies.md#airpods-noise-control-pods-control); see [AirPods noise control](noise-control.md).
 - **Show shortcut hints on Hyper hold** (`shortcutHints`, on): see [Workspace labels](#workspace-labels).
 
-Approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Until then, and whenever the helper is off the bar, every tile shows, so a hidden menu bar never takes them away. The helper also reads the iPhone, iPad, Apple Watch and Logitech batteries ([Batteries](batteries.md)). If your own `shell.luau` lists the bar's widgets, keep `helper` in `trailing`, above `controls`.
+Approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Until then, and whenever the helper is off the bar, every tile shows, so a hidden menu bar never takes them away, and the Live Activity shows an orb that opens Settings (a helper that stopped by itself gets the orb too; one you took off the bar does not). **Remind me to approve Mullion helper** (`helperPrompt`, on) turns the orb off. The helper also reads the iPhone, iPad, Apple Watch and Logitech batteries ([Batteries](batteries.md)). If your own `shell.luau` lists the bar's widgets, keep `helper` in `trailing`, above `controls`.
 
 ## Other widgets
 

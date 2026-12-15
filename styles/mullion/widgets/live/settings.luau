@@ -26,6 +26,11 @@ return {
             title = "Meeting card a minute before calls (needs Mullion helper)",
             default = true,
         },
+        helperPrompt = {
+            type = "boolean",
+            title = "Remind me to approve Mullion helper",
+            default = true,
+        },
         wifiAlert = {
             type = "boolean",
             title = "Alert when Wi-Fi is off or not connected",

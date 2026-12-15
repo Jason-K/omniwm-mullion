@@ -6,6 +6,9 @@ Approve **Mullion helper** again after updating: its provider changed.
 
 ### Added
 
+- Until Mullion helper is approved, or when it stops, the Live Activity
+  shows an orb that opens OmniWM Settings; **Remind me to approve Mullion
+  helper** turns it off.
 - A Live Activity option turns off the meeting card a minute before calls;
   the countdown tile has its own option, now titled "Countdown tile".
 - Mullion draws its own meeting alert: a minute before a call, the Live

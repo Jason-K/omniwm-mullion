@@ -219,6 +219,19 @@ do
     check("no pins exported", (menubar :: any).PINNED, nil)
 end
 
+-- ---- menubar.helperState ----
+
+do
+    local function state(reading): string
+        return menubar.helperState(context({ ["mullion.menubar"] = reading }))
+    end
+    check("helperState: no reading", state(nil), "missing")
+    check("helperState: fresh", state(value("hs fresh", { at = NOW, items = {}, modes = {} })), "on")
+    check("helperState: old", state(value("hs old", { at = NOW - 1000, items = {}, modes = {} })), "stopped")
+    check("helperState: off", state(value("hs off", { off = true })), "off")
+    check("helperState: off, however old", state(value("hs off old", { off = true, at = NOW - 99999 })), "off")
+end
+
 -- The Live Activity's Wi-Fi alert skips itself while the System capsule
 -- shows Wi-Fi. Both go by the helper's choice, which every widget reads:
 -- with Wi-Fi set to "always", the live widget sees Wi-Fi shown too.

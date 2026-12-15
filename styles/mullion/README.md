@@ -15,7 +15,7 @@ A vertical bar of Liquid Glass capsules floats over the wallpaper along the left
 - Workspaces and scratchpads share one tall capsule. The active workspace sits in an accent-tinted glass lens with Dock-sized app icons and a focus dot. Other workspaces with windows shrink to one mini-icon or a 2×2 cluster, and empty ones fade back.
 - Windows that share a column are outlined together; in a tabbed column the tabs behind the active one are dimmed.
 - The Live Activity capsule in the middle shows only what is live: a meeting soon, Now Playing, an active mic or camera, heavy CPU, a hot CPU, memory pressure, a nearly full disk, a keyboard mode, Keep Awake, Secure Input, or Wi-Fi off.
-- Tiles that repeat the macOS menu bar (clock, notifications, Wi-Fi, Bluetooth, Control Center, OmniWM, hidden menu bar items, power) show while the menu bar hides them; by default the clock always shows. That needs **Mullion helper** approved under **Settings > Network & Permissions > Programs**; until then every tile shows.
+- Tiles that repeat the macOS menu bar (clock, notifications, Wi-Fi, Bluetooth, Control Center, OmniWM, hidden menu bar items, power) show while the menu bar hides them; by default the clock always shows. That needs **Mullion helper** approved under **Settings > Network & Permissions > Programs**; until then every tile shows and the Live Activity shows an orb that opens Settings.
 - Buttons dip when pressed, alerts grow in with a spring, the clock's digits roll, and panels open as one Liquid Glass sheet.
 
 ## Clicks and gestures

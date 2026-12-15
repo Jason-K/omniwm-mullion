@@ -86,6 +86,21 @@ function menubar.shows(ctx, key: string): boolean
     return items[key] == false or concealed(ctx, key)
 end
 
+-- Whether the helper runs, for the Live Activity's orb: "missing" (no
+-- reading: not approved or not on the bar), "stopped" (a reading older than
+-- STALE that did not say "off"), "off" (it said so, however long ago) or "on".
+function menubar.helperState(ctx): "missing" | "stopped" | "off" | "on"
+    local value = vars.read(ctx, "mullion.menubar", nil)
+    if not value then
+        return "missing"
+    end
+    if value.off == true then
+        return "off"
+    end
+    local _, old = vars.read(ctx, "mullion.menubar", STALE)
+    return if old then "stopped" else "on"
+end
+
 menubar.DEFAULTS = DEFAULTS
 
 return table.freeze(menubar)

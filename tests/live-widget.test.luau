@@ -27,8 +27,34 @@ end
 
 local PLAYING = { title = "Song", playing = true, help = "Song" }
 
+-- The helper's reading, fresh unless `at` says otherwise.
+local function menubarVars(reading)
+    return { ["mullion.menubar"] = host.encode(reading) }
+end
+local FRESH = menubarVars({ at = NOW, items = {}, modes = {} })
+
+-- Until Mullion helper runs, an orb in the Live Activity opens Settings.
+do
+    local missing = find(live.render(host.ctx({})), "helper-approval")
+    check("no reading: orb", missing ~= nil, true)
+    check("no reading: opens Settings", missing and missing.onClick, "open-settings")
+    check("no reading: approve help", missing and missing.help,
+        "Approve Mullion helper in Settings > Network & Permissions > Programs")
+    check("no reading: help fits", missing and #missing.help <= 75, true)
+    local stopped = find(live.render(host.ctx({ vars = menubarVars({ at = NOW - 200, items = {}, modes = {} }) })),
+        "helper-approval")
+    check("old reading: orb", stopped ~= nil, true)
+    check("old reading: stopped help", stopped and stopped.help, "Mullion helper stopped. Click to open OmniWM Settings")
+    check("old reading: help fits", stopped and #stopped.help <= 75, true)
+    check("deliberately off: no orb",
+        find(live.render(host.ctx({ vars = menubarVars({ off = true, at = NOW - 9999 }) })), "helper-approval"), nil)
+    check("fresh reading: no orb", find(live.render(host.ctx({ vars = FRESH })), "helper-approval"), nil)
+    check("helperPrompt off: no orb",
+        find(live.render(host.ctx({ settings = { helperPrompt = false } })), "helper-approval"), nil)
+end
+
 -- Nothing to show: an empty box, no capsule.
-local idle = live.render(host.ctx({}))
+local idle = live.render(host.ctx({ vars = FRESH }))
 check("idle: no status capsule", find(idle, "live-status"), nil)
 check("idle: no media capsule", find(idle, "live-media"), nil)
 
@@ -44,7 +70,7 @@ local stale = live.render(host.ctx({ vars = alertVars(NOW - 600) }))
 check("stale alert: no meeting tile", find(stale, "meeting"), nil)
 
 -- Music alone: only the media capsule.
-local musicOnly = live.render(host.ctx({ mediaState = PLAYING }))
+local musicOnly = live.render(host.ctx({ vars = FRESH, mediaState = PLAYING }))
 check("music only: media capsule", find(musicOnly, "live-media") ~= nil, true)
 check("music only: no status capsule", find(musicOnly, "live-status"), nil)
 

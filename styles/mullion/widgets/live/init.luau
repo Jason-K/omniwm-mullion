@@ -218,6 +218,16 @@ local function addLiveStatus(ctx: Context, items, size: number, glyph: number)
         end
     end
 
+    if setting(ctx, "helperPrompt", true) then
+        local state = menubar.helperState(ctx)
+        if state == "missing" or state == "stopped" then
+            items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "puzzlepiece.extension", size = glyph, color = "warning" }),
+                alertProps("warning", { key = "helper-approval", h = size, onClick = "open-settings",
+                    help = if state == "missing" then "Approve Mullion helper in Settings > Network & Permissions > Programs"
+                        else "Mullion helper stopped. Click to open OmniWM Settings" }), ctx)
+        end
+    end
+
     if setting(ctx, "keepAwake", true) and ctx.select("awake", "on") == true then
         items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "cup.and.saucer.fill", size = glyph, color = "warning" }),
             alertProps("warning", { key = "awake", h = size, onClick = "shell menu",
