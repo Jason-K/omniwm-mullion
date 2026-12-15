@@ -2,12 +2,13 @@
 -- Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 -- Copyright (C) 2026 olujicz
 --
--- Modified by olujicz: 2026-12-13.
+-- Modified by olujicz: 2026-12-15.
 -- OmniWM's Default Control Center widget as one page without tabs, as on
 -- macOS: the Overview, from which Sound, Now Playing, Displays, Wi-Fi and
 -- Bluetooth open in place with a Back button (ctx.state.overviewDetail,
 -- lib/mullion/control-center.luau). Displays lists every display's
--- brightness. The helper's Control Center tile choice decides whether it
+-- brightness: OmniWM's own, and with the "dimmerly" option (settings.luau)
+-- external monitors through Dimmerly's Local Control. The helper's Control Center tile choice decides whether it
 -- shows (lib/mullion/menubar.luau).
 
 -- Redraws on timed updates (the clock, the sampled stats) at most once a
@@ -32,27 +33,26 @@ end
 
 -- Each display's slider holds its own drag and released level
 -- (lib/mullion/slider-drag.luau), so the thumb stays where it was let go
--- until OmniWM reports the new brightness.
+-- until OmniWM (or Dimmerly) reports the new brightness.
 local function brightnessSlider(ctx, display)
-    local id = display.id or "main"
+    local id = display.id
     local dragKey = controlCenter.brightnessDragKey(id)
     local level = sliderDrag.level(ctx.state, dragKey, display.value / 100)
-    local command = if display.id then "brightness display " .. display.id else "brightness"
+    local state = ctx.state
+    local function apply(value: number)
+        controlCenter.setBrightness(state, display, value * 100)
+    end
     return ui.row{ w = INNER, gap = 8,
         look.glyph{ name = "sun.max", w = 18, h = 18 },
         ui.slider{ key = "display-brightness-" .. id, value = level, w = INNER - 76, h = 16,
             color = "accent", help = display.name,
-            onChange = sliderDrag.handler(dragKey, sliderDrag.setPercent(command)) },
+            onChange = sliderDrag.handler(dragKey, apply) },
         look.text{ text = ctx.format.percent(level), size = 12, w = 42, reserve = ctx.format.percent(1) } }
 end
 
 local function brightnessCard(ctx, unavailable: string)
-    local brightness = ctx.data.brightness
-    local displays = brightness and brightness.displays or {}
-    if brightness and brightness.available and not brightness.mainDisplayId then
-        displays = table.clone(displays)
-        table.insert(displays, 1, { name = "Main Display", value = brightness.value, available = true })
-    end
+    -- OmniWM's displays, plus those Dimmerly sets when its option is on.
+    local displays = controlCenter.brightnessDisplays(ctx)
     local rows = { w = INNER, gap = 8, center = false }
     for _, display in displays do
         local control = if display.available then brightnessSlider(ctx, display) else

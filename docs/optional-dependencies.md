@@ -5,6 +5,7 @@ Mullion needs nothing besides OmniWM. A few extras light up only when you have t
 | You have | Install | You get |
 | --- | --- | --- |
 | AirPods | [pods-control](https://github.com/raulgg/pods-control) | Noise control on the bar while AirPods are the sound output |
+| An external monitor macOS can't dim (DDC) | [Dimmerly](https://github.com/olujicz/Dimmerly), direct download, with Local Control on | Its brightness slider in Control Center |
 | iPhone, iPad or Apple Watch | [mullion-helper](../helper/README.md) and [libimobiledevice](https://libimobiledevice.org) | Their batteries in the Batteries panel |
 | Logitech mouse or keyboard | [OpenLogi](https://github.com/AprilNEA/OpenLogi) | Their batteries in the Batteries panel |
 | Meetings with a call link | [terminal-notifier](https://github.com/julienXX/terminal-notifier) | Click the meeting notification to join, when OmniWM can't show the meeting card |
@@ -23,6 +24,17 @@ brew install raulgg/tap/pods-control
 ```
 
 Approve **Mullion helper**. It draws a noise control orb above the controls capsule while AirPods are the sound output. Click it to show the modes, then click Noise Cancellation, Adaptive, Transparency or Off. Its option **Show AirPods noise control** (`noiseControl`) turns the orb off. With the OmniFlex recipe **Mullion AirPods** on, noise control sits in the sound panel instead, as in the macOS Sound menu; see [Noise control in the sound panel](noise-control.md). Without pods-control, the volume button still shows the AirPods symbol and the volume, and their battery shows in Batteries.
+
+## External monitor brightness (Dimmerly)
+
+Without Dimmerly, Control Center's Display and Displays set only what macOS can: the built-in display and Apple displays. Other monitors say "Unavailable". With Dimmerly they get a slider too, set over DDC/CI the way Dimmerly sets them:
+
+1. Install the direct download of Dimmerly; the App Store edition has no Local Control.
+2. In Dimmerly, turn on **Settings > General > Allow apps on this Mac to control display brightness**.
+3. In OmniWM, turn on Control Center's option **Control external displays with Dimmerly** (`dimmerly`, see [Other widgets](options.md#other-widgets)).
+4. Allow `127.0.0.1` for **Control Center** under **Settings > Network & Permissions**.
+
+Mullion asks Dimmerly at `127.0.0.1:47321` only while Control Center is open, at most every two seconds, and sends a level when you let go of a slider or scroll. A display macOS can set stays with macOS. Quit Dimmerly and its monitors go back to "Unavailable" within ten seconds.
 
 ## iPhone, iPad and Apple Watch batteries (mullion-helper and libimobiledevice)
 

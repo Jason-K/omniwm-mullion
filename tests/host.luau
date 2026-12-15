@@ -15,6 +15,7 @@
 --   local tree = live.render(ctx)
 --   host.find(tree, "meeting")      -- the node keyed "meeting", or nil
 --   host.calls                      -- { {"run", "media pause"}, {"open", url}, {"flex", name} }
+--   host.http[1]({ ok = true, json = ... })  -- answers the first omniwm.http request
 
 local host = {}
 
@@ -25,6 +26,9 @@ host.now = 1796652000
 -- fires one twice advances it (host.clock += 1).
 host.clock = 0
 host.calls = {} :: { { any } }
+-- omniwm.http's callbacks, in the order the requests were made, for a test
+-- to answer one: host.http[1]({ ok = true, status = 200, json = {...} }).
+host.http = {} :: { (any) -> () }
 host.store = {} :: { [string]: any }
 
 -- Decoded values by their token; vars.read caches by text, so each token
@@ -46,6 +50,7 @@ end
 function host.reset()
     table.clear(host.calls)
     table.clear(host.store)
+    table.clear(host.http)
 end
 
 -- A callable that returns its props table tagged with `kind`.
@@ -216,6 +221,11 @@ local omniwm = {
         record("log", text)
     end,
     after = function() end,
+    http = function(request, callback)
+        record("http", request.method or "GET", request.url, request.body)
+        table.insert(host.http, callback)
+        return { cancel = function() end }
+    end,
     invokeFlexCommand = function(name)
         record("flex", name)
     end,
