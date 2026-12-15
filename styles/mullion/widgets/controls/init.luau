@@ -27,7 +27,6 @@ local audio: any = require("../lib/audio")
 local bluetooth: any = require("../lib/bluetooth")
 local wifi: any = require("../lib/wifi")
 local battery: any = require("../lib/battery")
-local devices = require("../lib/mullion/devices")
 local menubar = require("../lib/mullion/menubar")
 local power = require("../lib/mullion/power")
 local scrollHud = require("../lib/mullion/scroll-hud")
@@ -253,7 +252,7 @@ end
 -- the layered vector speaker so waves ripple smoothly across levels.
 local function addVolume(ctx: Context, items: { any }, size: number, glyph: number, output: any, volume: any)
     local volumeProps = menuOnRightClick(
-        devices.volumeControls({ key = "volume", help = volumeHelp("Volume") }, true, "volumeHud"), "outputs")
+        audio.volumeControls({ key = "volume", help = volumeHelp("Volume") }, true, "volumeHud"), "outputs")
     if look.isVertical(ctx) then
         volumeProps.h = size
     end
@@ -278,7 +277,7 @@ local function addVolume(ctx: Context, items: { any }, size: number, glyph: numb
     elseif isBluetooth then
         volumeProps.help = volumeHelp(if volume.percent then ("Volume " .. volume.percent) else "Volume", output.name)
         icon = look.barGlyph(ctx, { key = "bt-volume-glyph",
-            name = (devices.HEADPHONES :: any)[output.kind] or "headphones",
+            name = (audio.HEADPHONES :: any)[output.kind] or "headphones",
             size = volumeGlyph, color = look.controlTint, pulse = look.mutePulse(false, "bt-volume") })
     else
         volumeProps.help = volumeHelp(if volume.percent then ("Volume " .. volume.percent) else "Volume")
@@ -352,7 +351,7 @@ local function outputMenu(ctx: Context): Element?
     end
     items[#items + 1] = "separator"
     items[#items + 1] = { key = "sound-settings", title = "Sound Settings…", checked = false,
-        onClick = devices.openSoundSettings }
+        onClick = audio.openSoundSettings }
     return glass.menu(ctx, items)
 end
 

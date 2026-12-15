@@ -6,6 +6,9 @@
 -- OmniWM's Default lib/audio.luau with local changes:
 -- * the headphone kinds' symbols are their own table, audio.HEADPHONES,
 --   which Mullion's controls pill reads too;
+-- * Mullion's volume pill behaviour (audio.volumeControls) and the Sound
+--   Settings openers (audio.openSoundSettings, audio.openInputSettings)
+--   live here;
 -- * an output's symbol comes from what the device is before how it is
 --   connected (a Mac mini's speakers no longer show a laptop);
 -- * the volume and app sliders follow the pointer while dragged
@@ -37,10 +40,10 @@
 
 local look = require("./look")
 local actions = require("./actions")
-local soundSettings = require("./mullion/sound-settings")
 local drag = require("./mullion/slider-drag")
 local noise = require("./mullion/noise-control")
 local util = require("./mullion/util")
+local scrollHud = require("./mullion/scroll-hud")
 
 local audio = {}
 local PRECISE_POINTS_PER_STEP = 12
@@ -51,7 +54,7 @@ local TRANSPORT = {
     displayport = "display", airplay = "airplayaudio", thunderbolt = "bolt.horizontal",
 }
 -- Local change: the headphone kinds are their own table, which Mullion's
--- controls pill reads too (lib/mullion/devices.luau).
+-- controls pill reads too (widgets/controls).
 audio.HEADPHONES = table.freeze({
     airpods = "airpods", airpodspro = "airpodspro", airpodsmax = "airpodsmax", beats = "beats.headphones",
     headphones = "headphones",
@@ -313,8 +316,48 @@ function audio.content(ctx, requested: number?, m)
         end
         rows[#rows + 1] = ui.column(mixer)
     end
-    rows[#rows + 1] = actions.row("gearshape", "Sound Settings…", soundSettings.output :: any, width)
+    rows[#rows + 1] = actions.row("gearshape", "Sound Settings…", audio.openSoundSettings :: any, width)
     return ui.column(rows)
+end
+
+-- Opens System Settings > Sound at its Output or Input tab: click
+-- handlers, which OmniWM calls with the click's context and event, so
+-- neither takes a tab name.
+local SOUND_URL = "x-apple.systempreferences:com.apple.Sound-Settings.extension?"
+
+function audio.openSoundSettings()
+    omniwm.open(SOUND_URL .. "output")
+end
+
+function audio.openInputSettings()
+    omniwm.open(SOUND_URL .. "input")
+end
+
+-- Percent per scroll step over a volume button in Mullion's pills.
+local VOLUME_STEP = 2
+
+-- Adds the volume button behaviour to a pill's props: scroll changes the
+-- volume, click opens the sound panel (its mute button mutes).
+-- inPlace: the click opens the panel as the pill's own popout, next to the
+-- button (the widget's popout shows it when ctx.state.panel is "volume");
+-- otherwise "shell toggle volume" opens the volume widget's.
+-- hudKey: optional ctx.state key for transient scroll-HUD feedback (scroll-hud.luau).
+function audio.volumeControls(props: { [any]: any }, inPlace: boolean?, hudKey: string?): { [any]: any }
+    props.onClick = function(next)
+        if inPlace then
+            next.state.panel = "volume"
+        else
+            omniwm.run("shell toggle volume")
+        end
+    end
+    props.popout = inPlace == true
+    props.onScroll = function(next, event)
+        local steps = audio.scroll(next, event, VOLUME_STEP)
+        if steps ~= 0 and hudKey ~= nil then
+            scrollHud.step(next.state, hudKey, next.data.volume, steps * VOLUME_STEP)
+        end
+    end
+    return props
 end
 
 return table.freeze(audio)

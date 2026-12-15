@@ -7,7 +7,7 @@
 local glass = require("./glass")
 local footer = require("./footer")
 local power = require("./power")
-local wifiSummary = require("./wifi-summary").summary
+local wifiSummary = require("./pills").wifiSummary
 
 local panels = {}
 

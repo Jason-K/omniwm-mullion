@@ -38,7 +38,7 @@ KEPT=(
     'widgets/controls/init.luau: local volumeProps = menuOnRightClick('
     'widgets/controls/init.luau: props.onRightClick = ui.popout'
     # Input settings: the sound panel's "Sound Settings…" (Input is a tab).
-    'widgets/mic/component.luau: onRightClick = devices.openInputSettings }), ctx)'
+    'widgets/mic/component.luau: onRightClick = audio.openInputSettings }), ctx)'
     # The OmniWM menu: the click opens it too.
     'widgets/omniwm/init.luau: onRightClick = "shell menu",'
     # The meeting's event: the card the tile's click opens has Open in
@@ -82,7 +82,7 @@ has() { # name file pattern, matched outside comments
 # mac.settings is "battery settings", from OmniWM's Default lib/battery.luau.
 has "Battery settings" lib/mullion/batteries-panel.luau 'onClick = mac\.settings'
 has "the outputs" lib/audio.luau 'select = "volume output "'
-has "Sound settings" lib/audio.luau 'actions\.row\("gearshape", "Sound Settings…", soundSettings\.output'
+has "Sound settings" lib/audio.luau 'actions\.row\("gearshape", "Sound Settings…", audio\.openSoundSettings'
 has "the event" lib/calendar.luau 'open = "calendar open " \.\. event\.id'
 has "the meeting's event" lib/mullion/meetings.luau 'omniwm\.run\("calendar open " \.\. eventId\)'
 has "Wi-Fi Settings" lib/mullion/control-center.luau 'command = "wifi settings"'

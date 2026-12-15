@@ -9,7 +9,6 @@
 
 local glass = require("./glass")
 local menubar = require("./menubar")
-local wifiLevels = require("./wifi-summary")
 
 local HOVER = glass.HOVER
 local IDLE_SYMBOL, IDLE_HINT = glass.IDLE_SYMBOL, glass.IDLE_HINT
@@ -141,9 +140,33 @@ local function menuBarTile(ctx, key: string, child)
     return pills.barButton(ctx, { hover = HOVER, child })
 end
 
--- OmniWM's Wi-Fi bars: 3 from -60 dBm, 2 from -70, 1 from -80, else 0
--- (lib/mullion/wifi-summary).
-pills.wifiBars = wifiLevels.bars
+-- OmniWM's Wi-Fi bars: 3 from -60 dBm, 2 from -70, 1 from -80, else 0. The
+-- bar's fan, Control Center and the summary's words all read these edges.
+function pills.wifiBars(rssi: number): number
+    return if rssi >= -60 then 3 elseif rssi >= -70 then 2 elseif rssi >= -80 then 1 else 0
+end
+
+local WIFI_QUALITY = table.freeze({ [0] = "Weak", "Fair", "Good", "Excellent" })
+
+-- The connected network's one-line summary, as macOS words it: signal quality,
+-- band and security ("Excellent · 5 GHz · WPA3 Personal"). The dBm reading
+-- and channel number stay out: they pushed the line to a second row.
+function pills.wifiSummary(data: any): string?
+    if type(data) ~= "table" then
+        return nil
+    end
+    local parts = {}
+    local rssi = data.rssi
+    if type(rssi) == "number" then
+        parts[#parts + 1] = WIFI_QUALITY[pills.wifiBars(rssi)]
+    end
+    for _, value in { data.band, data.security } do
+        if type(value) == "string" and value ~= "" then
+            parts[#parts + 1] = value
+        end
+    end
+    return if #parts > 0 then table.concat(parts, " · ") else nil
+end
 
 -- The fan keeps its bars until the signal is WIFI_MARGIN dBm past an edge,
 -- so a signal on the edge between two levels does not flicker between them.

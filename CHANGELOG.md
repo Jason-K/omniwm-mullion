@@ -82,6 +82,9 @@ Approve **Mullion helper** again after updating: its provider changed.
 - Mullion no longer ships a copy of OmniWM's notifications widget; the
   bar uses OmniWM's own. `quietCalendars` must be a list (the old
   comma-separated string is ignored).
+- Four small libs merged into larger ones (`marks`, `sound-settings`,
+  `devices`, `wifi-summary`): each widget now loads at most 59 of the 64
+  Luau files OmniWM allows, down from 63.
 - `make install` runs only the style's checks and tests, not the helper's.
 - The zsh tests share `tests/lib.zsh`; the amber and gestures lints are
   tests now. CI actions are updated and kept current by Dependabot.

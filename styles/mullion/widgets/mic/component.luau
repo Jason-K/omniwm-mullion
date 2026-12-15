@@ -11,7 +11,7 @@
 
 local look = require("../lib/look")
 local util = require("../lib/mullion/util")
-local devices = require("../lib/mullion/devices")
+local audio = require("../lib/audio")
 
 return {
     views = {
@@ -46,7 +46,7 @@ return {
                         hover = if not canMute then nil elseif muted then "error/0.26" else "warning/0.24",
                         pressFill = if not canMute then nil elseif muted then "error/0.32" else "warning/0.30",
                         help = help, onClick = if canMute then "microphone mute" else nil,
-                        onRightClick = devices.openInputSettings }), ctx)
+                        onRightClick = audio.openInputSettings }), ctx)
             end
 
             -- A lone privacy indicator (camera or mic alone) renders as a

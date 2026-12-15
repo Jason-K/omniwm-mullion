@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- Copyright (C) 2026 olujicz
 --
--- Tests for styles/mullion/lib/mullion/wifi-summary.luau.
+-- Tests for pills.wifiSummary in styles/mullion/lib/mullion/pills.luau.
 -- Run: luau tests/wifi-summary.test.luau
 
-local wifi = require("../styles/mullion/lib/mullion/wifi-summary")
-local wifiSummary = wifi.summary
+local pills = require("../styles/mullion/lib/mullion/pills")
+local wifiSummary = pills.wifiSummary
 
 local failures = 0
 local function check(name: string, got, want)
@@ -26,11 +26,11 @@ check("empty", wifiSummary({}), nil)
 check("no data", wifiSummary(nil), nil)
 
 -- The level edges every Wi-Fi reading shares, and the summary's words on them.
-check("bars on -60", wifi.bars(-60), 3)
-check("bars under -60", wifi.bars(-61), 2)
-check("bars on -70", wifi.bars(-70), 2)
-check("bars on -80", wifi.bars(-80), 1)
-check("bars under -80", wifi.bars(-81), 0)
+check("bars on -60", pills.wifiBars(-60), 3)
+check("bars under -60", pills.wifiBars(-61), 2)
+check("bars on -70", pills.wifiBars(-70), 2)
+check("bars on -80", pills.wifiBars(-80), 1)
+check("bars under -80", pills.wifiBars(-81), 0)
 check("words on -70", wifiSummary({ rssi = -70 }), "Good")
 check("words on -80", wifiSummary({ rssi = -80 }), "Fair")
 check("words under -80", wifiSummary({ rssi = -81 }), "Weak")
