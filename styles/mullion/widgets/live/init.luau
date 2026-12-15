@@ -204,25 +204,32 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
     end
 end
 
+-- Whether the Wi-Fi outage alert applies. Skipped when the System capsule
+-- already shows Wi-Fi; both go by the helper's Wi-Fi tile choice.
+local function wifiAlerting(ctx: Context): boolean
+    if not setting(ctx, "wifiAlert", true) or menubar.shows(ctx, "wifi") then
+        return false
+    end
+    local power = ctx.select("wifi", "power")
+    if power == nil or (power and ctx.select("wifi", "connected")) then
+        return false
+    end
+    local link = ctx.select("connection", "kind")
+    return link == nil or link == "wifi" or link == "none"
+end
+
 -- The Wi-Fi tile's click: the panel shows Controls' Wi-Fi panel (see popout).
 local function showWifi(next)
     next.state.panel = "wifi"
 end
 
 local function addLiveStatus(ctx: Context, items, size: number, glyph: number)
-    -- Skip the Wi-Fi outage alert when the System capsule already shows Wi-Fi.
-    -- Both go by the helper's Wi-Fi tile choice.
-    if setting(ctx, "wifiAlert", true) and not menubar.shows(ctx, "wifi") then
+    if wifiAlerting(ctx) then
         local power = ctx.select("wifi", "power")
-        if power ~= nil and (not power or not ctx.select("wifi", "connected")) then
-            local link = ctx.select("connection", "kind")
-            if link == nil or link == "wifi" or link == "none" then
-                items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "wifi.slash", size = glyph, color = "warning" }),
-                    alertProps("warning", { key = "wifi", h = size, onClick = showWifi, popout = true,
-                        help = if power then "Wi-Fi not connected. Click for Wi-Fi"
-                            else "Wi-Fi is off. Click for Wi-Fi" }), ctx)
-            end
-        end
+        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "wifi.slash", size = glyph, color = "warning" }),
+            alertProps("warning", { key = "wifi", h = size, onClick = showWifi, popout = true,
+                help = if power then "Wi-Fi not connected. Click for Wi-Fi"
+                    else "Wi-Fi is off. Click for Wi-Fi" }), ctx)
     end
 
     if setting(ctx, "helperPrompt", true) then
@@ -406,7 +413,7 @@ function popout(ctx: Context)
         return meetings.alertCard(ctx, due :: any, "shell toggle live")
     elseif panel == "meeting" and meeting and os.time() < meeting.finish then
         return meetings.alertCard(ctx, meeting, "shell toggle live")
-    elseif panel == "wifi" then
+    elseif panel == "wifi" and wifiAlerting(ctx) then
         return wifi.popout(ctx)
     end
     return look.mediaPanel(ctx, media.model(ctx :: any))

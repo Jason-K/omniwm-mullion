@@ -388,6 +388,11 @@ do
     orbTile.onClick(wifiCtx)
     check("wifi: media orb brings Now Playing back", wifiLive.popout(wifiCtx).kind, "look.mediaPanel")
 
+    -- Wi-Fi back: the stale route shows Now Playing, not the Wi-Fi panel.
+    wifiCtx.state.panel = "wifi"
+    wifiCtx.data.wifi = { power = true, connected = true }
+    check("wifi: reconnected, Now Playing", wifiLive.popout(wifiCtx).kind, "look.mediaPanel")
+
     -- A due alert over the Wi-Fi panel: the card shows, and redraws do not retoggle.
     local wifiDueLive = host.widget("live")
     local T4 = later(3600)
