@@ -22,6 +22,7 @@ local mediaSeek = require("../lib/mullion/media-seek")
 local meetings = require("../lib/mullion/meetings")
 local menubar = require("../lib/mullion/menubar")
 local util = require("../lib/mullion/util")
+local wifi: any = require("../lib/wifi")
 
 -- Redraws on timed updates at most every 5 s: often enough for the alerts,
 -- the meeting countdown and the Now Playing ring. It reads the clock on
@@ -203,6 +204,11 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
     end
 end
 
+-- The Wi-Fi tile's click: the panel shows Controls' Wi-Fi panel (see popout).
+local function showWifi(next)
+    next.state.panel = "wifi"
+end
+
 local function addLiveStatus(ctx: Context, items, size: number, glyph: number)
     -- Skip the Wi-Fi outage alert when the System capsule already shows Wi-Fi.
     -- Both go by the helper's Wi-Fi tile choice.
@@ -212,8 +218,9 @@ local function addLiveStatus(ctx: Context, items, size: number, glyph: number)
             local link = ctx.select("connection", "kind")
             if link == nil or link == "wifi" or link == "none" then
                 items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "wifi.slash", size = glyph, color = "warning" }),
-                    alertProps("warning", { key = "wifi", h = size, onClick = "wifi settings",
-                        help = if power then "Wi-Fi not connected" else "Wi-Fi is off" }), ctx)
+                    alertProps("warning", { key = "wifi", h = size, onClick = showWifi, popout = true,
+                        help = if power then "Wi-Fi not connected. Click for Wi-Fi"
+                            else "Wi-Fi is off. Click for Wi-Fi" }), ctx)
             end
         end
     end
@@ -230,14 +237,14 @@ local function addLiveStatus(ctx: Context, items, size: number, glyph: number)
 
     if setting(ctx, "keepAwake", true) and ctx.select("awake", "on") == true then
         items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "cup.and.saucer.fill", size = glyph, color = "warning" }),
-            alertProps("warning", { key = "awake", h = size, onClick = "shell menu",
-                help = "Keep Awake is on (click for menu)" }), ctx)
+            alertProps("warning", { key = "awake", h = size, onClick = "session awake off",
+                onRightClick = "shell menu", help = "Keep Awake is on. Click to turn it off" }), ctx)
     end
 
     if setting(ctx, "secureInput", true) and ctx.select("bar", "style", "secureInput") then
         items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "lock.shield.fill", size = glyph, color = "warning" }),
-            alertProps("warning", { key = "secure-input", h = size, onClick = "shell menu",
-                help = "Secure Input is on: Option shortcuts are paused" }), ctx)
+            alertProps("warning", { key = "secure-input", h = size,
+                help = "Secure Input is on: a password field has it. Option shortcuts are paused" }), ctx)
     end
 end
 
@@ -384,7 +391,8 @@ end
 --    live alert" (see trigger below);
 -- 2. the meeting tile was clicked ("meeting") and that meeting is not over:
 --    its card;
--- 3. Now Playing (the media orb's click, or nothing clicked yet).
+-- 3. the Wi-Fi tile was clicked ("wifi"): Controls' Wi-Fi panel;
+-- 4. Now Playing (the media orb's click, or nothing clicked yet).
 -- panelAlert runs first on every draw: its draws tell whether the panel is open.
 function popout(ctx: Context)
     local due = meetings.panelAlert(ctx)
@@ -398,6 +406,8 @@ function popout(ctx: Context)
         return meetings.alertCard(ctx, due :: any, "shell toggle live")
     elseif panel == "meeting" and meeting and os.time() < meeting.finish then
         return meetings.alertCard(ctx, meeting, "shell toggle live")
+    elseif panel == "wifi" then
+        return wifi.popout(ctx)
     end
     return look.mediaPanel(ctx, media.model(ctx :: any))
 end

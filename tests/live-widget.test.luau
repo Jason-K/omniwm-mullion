@@ -358,4 +358,49 @@ do
     check("ring at 0: no minutes", find(zero, "meeting-minutes"), nil)
 end
 
+-- Keep Awake, Secure Input and Wi-Fi tiles: what a click does. Wi-Fi needs a
+-- fresh reading with Wi-Fi mode "never" (else the System tile shows it).
+do
+    local NEVER = menubarVars({ at = host.now, items = {}, modes = { wifi = "never" } })
+    local awakeCtx = host.ctx({ vars = NEVER, awake = { on = true } })
+    local awake = find(live.render(awakeCtx), "awake")
+    check("awake: tile", awake ~= nil, true)
+    check("awake: click turns it off", awake and awake.onClick, "session awake off")
+    check("awake: right-click opens the menu", awake and awake.onRightClick, "shell menu")
+    check("awake: help states and offers", awake and awake.help, "Keep Awake is on. Click to turn it off")
+    check("awake: help fits", awake and #awake.help <= 75, true)
+
+    local secure = find(live.render(host.ctx({ vars = NEVER, bar = { style = { secureInput = true } } })), "secure-input")
+    check("secure input: tile", secure ~= nil, true)
+    check("secure input: no click", secure and secure.onClick, nil)
+    check("secure input: help fits", secure and #secure.help <= 75, true)
+
+    local wifiLive = host.widget("live")
+    local wifiCtx = host.ctx({ vars = NEVER, wifi = { power = false }, media = { playing = true }, mediaState = PLAYING })
+    local wifi = find(wifiLive.render(wifiCtx), "wifi")
+    check("wifi: tile", wifi ~= nil, true)
+    check("wifi: a popout tile", wifi and wifi.popout, true)
+    check("wifi: help", wifi and wifi.help, "Wi-Fi is off. Click for Wi-Fi")
+    check("wifi: Now Playing before the click", wifiLive.popout(wifiCtx).kind, "look.mediaPanel")
+    wifi.onClick(wifiCtx)
+    check("wifi: click opens the panel", find(wifiLive.popout(wifiCtx), "fake-wifi-panel") ~= nil, true)
+    local orbTile = find(wifiLive.render(wifiCtx), "media")
+    orbTile.onClick(wifiCtx)
+    check("wifi: media orb brings Now Playing back", wifiLive.popout(wifiCtx).kind, "look.mediaPanel")
+
+    -- A due alert over the Wi-Fi panel: the card shows, and redraws do not retoggle.
+    local wifiDueLive = host.widget("live")
+    local T4 = later(3600)
+    local wifiDueCtx = host.ctx({ vars = { ["mullion.menubar"] = menubarVars({ at = T4, items = {}, modes = { wifi = "never" } })["mullion.menubar"],
+        ["mullion.alert"] = alertVars(T4)["mullion.alert"] }, wifi = { power = false } })
+    find(wifiDueLive.render(wifiDueCtx), "wifi").onClick(wifiDueCtx)
+    host.reset()
+    wifiDueLive.trigger(wifiDueCtx, { name = "alert" })
+    local toggles = #host.calls
+    check("wifi over due: the card", find(wifiDueLive.popout(wifiDueCtx), "join") ~= nil, true)
+    later(3)
+    check("wifi over due: still the card", find(wifiDueLive.popout(wifiDueCtx), "join") ~= nil, true)
+    check("wifi over due: a redraw does not retoggle", #host.calls, toggles)
+end
+
 host.done("live-widget")

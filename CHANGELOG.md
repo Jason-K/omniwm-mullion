@@ -33,6 +33,9 @@ Approve **Mullion helper** again after updating: its provider changed.
 - A click on the meeting tile opens the meeting's card, with **Join** and
   **Open in Calendar**, instead of joining the call.
 - The meeting ring on a vertical bar shows the minutes left inside it.
+- Clicking the Keep Awake tile turns it off (right-click opens OmniWM's
+  menu), and the Wi-Fi alert opens the Wi-Fi panel instead of System
+  Settings. Secure Input explains itself and no longer opens a menu.
 
 ### Fixed
 

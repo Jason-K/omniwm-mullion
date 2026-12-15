@@ -148,6 +148,16 @@ local stubs: { [string]: any } = {
     ["notification-presentation"] = function()
         return presentation
     end,
+    -- Controls' Wi-Fi panel, which Live's Wi-Fi tile opens.
+    wifi = setmetatable({
+        popout = function()
+            return ui.box{ key = "fake-wifi-panel" }
+        end,
+    }, {
+        __index = function()
+            return function() end
+        end,
+    }),
     media = {
         state = function(ctx)
             return ctx.data.mediaState
