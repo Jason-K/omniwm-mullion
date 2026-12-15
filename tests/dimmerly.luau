@@ -21,6 +21,9 @@ function dimmerly.new(host)
         pairing = nil :: any,
         pausedFor = nil :: number?,
         running = true,
+        -- Whether macOS can check OmniWM's signature. Dimmerly checks it only
+        -- for a request or key it knows, and then changes nothing.
+        checkable = true,
         -- OmniWM's own refusal (network_not_approved), before any request leaves.
         refusal = nil :: string?,
         answered = 0,
@@ -49,6 +52,9 @@ function dimmerly.new(host)
             elseif server.pausedFor then
                 return reply(429, { error = "pairing_paused", retryAfter = server.pausedFor })
             end
+            if not server.checkable then
+                return reply(503, { error = "program_not_checked" })
+            end
             server.pairing = { id = token(), status = "pending" }
             return reply(201, { id = server.pairing.id, status = "pending", expiresIn = 120 })
         end
@@ -57,6 +63,8 @@ function dimmerly.new(host)
             local pairing = server.pairing
             if not pairing or pairing.id ~= id then
                 return reply(404, { error = "unknown_pairing" })
+            elseif not server.checkable then
+                return reply(503, { error = "program_not_checked" })
             elseif pairing.status == "pending" then
                 return reply(200, { status = "pending", expiresIn = 118 })
             elseif pairing.status == "approved" then
@@ -71,6 +79,8 @@ function dimmerly.new(host)
             local authorization = (request.headers or {}).Authorization or ""
             if not server.keys[string.match(authorization, "^Bearer (%x+)$") or ""] then
                 return reply(401, { error = "unauthorized" })
+            elseif not server.checkable then
+                return reply(503, { error = "program_not_checked" })
             end
             if path == "/v1/displays" and method == "GET" then
                 return reply(200, { version = 1, displays = server.displays })

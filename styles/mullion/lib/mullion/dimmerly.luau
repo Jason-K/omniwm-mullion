@@ -9,8 +9,12 @@
 -- Dimmerly gives its displays only to apps the user approved. Mullion asks
 -- for that when the user clicks Connect in Control Center, never by itself,
 -- and keeps the key it gets in omniwm.store. OmniWM writes that store
--- unencrypted under ~/.local/state/omniwm/shell, so the key is as safe as
--- the user's own files. Dimmerly refuses other user accounts, even with the
+-- unencrypted under ~/.local/state/omniwm/shell. Dimmerly knows
+-- the OmniWM the user approved by its code signature, so a copied key alone
+-- doesn't work from another program. That doesn't stop software in the
+-- account that changes Dimmerly's saved settings or gets OmniWM to act for
+-- it (every widget in OmniWM counts as OmniWM), nor administrator rights. An
+-- OmniWM without a developer signature (a build of your own) has only the
 -- key. Never log the key or a request's id.
 --
 -- Polls (reading the displays, or how a request is coming along) happen only
@@ -148,6 +152,10 @@ local function pollPairing(state, pairing)
             finish(answer.status)
         elseif result.status == 404 then
             finish("expired")
+        elseif result.status == 503 then
+            -- Dimmerly couldn't check OmniWM's signature (program_not_checked):
+            -- the request is still there, so keep asking until it runs out.
+            return
         elseif result.error ~= "timeout" and not (result.ok and answer.status == "pending") then
             -- Switching Local Control off or quitting Dimmerly drops the request.
             finish(unanswered(result) or "error")
