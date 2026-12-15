@@ -58,6 +58,7 @@ To check the meeting card on screen without a real meeting, `tools/scenario.sh a
 - the card opens with music playing and with nothing playing
 - Join pauses the music and opens the call; Dismiss only closes
 - a click outside closes the card, and the panel then shows Now Playing
+- a click on the meeting tile opens its card, with Open in Calendar for an event; a click on the media orb then shows Now Playing
 
 CI runs the same checks against OmniWM's own sources at the commit listed under `matrix.omniwm` in `.github/workflows/check.yml`: the OmniWM release or canary Mullion was last tested with, so move it when you install a newer one. Mullion needs 0.9.5 or later (`minOmniWM` in `styles/mullion/style.luau`): it uses shell API added after 0.9.0, and Community installs packages with programs only from 0.9.5.
 

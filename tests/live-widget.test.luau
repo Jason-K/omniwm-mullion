@@ -9,6 +9,7 @@ local host = require("./host")
 local check, find = host.check, host.find
 
 local live = host.widget("live")
+local meetings = host.lib("mullion/meetings")
 local NOW = host.now
 
 -- A meeting alert as the helper publishes it (mullion.alert).
@@ -55,16 +56,6 @@ check("both: media capsule", playing ~= nil, true)
 check("both: meeting in the status capsule", status and find(status, "meeting") ~= nil, true)
 check("both: meeting not with the music", playing and find(playing, "meeting"), nil)
 
--- The meeting tile joins the call: pause what plays, then open the link.
-host.reset()
-local tile = find(live.render(host.ctx({ vars = alertVars(NOW), mediaState = PLAYING, media = { playing = true } })), "meeting")
-check("tile: has a click handler", type(tile and tile.onClick), "function")
-if tile and type(tile.onClick) == "function" then
-    tile.onClick(host.ctx({ media = { playing = true } }))
-    check("tile: pauses first", host.calls[1] and host.calls[1][2], "media pause")
-    check("tile: then opens the link", host.calls[2] and host.calls[2][2], "https://meet.google.com/aaa-bbbb-ccc")
-end
-
 -- "shell trigger live alert" opens the panel once for a new alert.
 host.reset()
 local fresh = host.ctx({ vars = alertVars(NOW) })
@@ -104,8 +95,14 @@ local tie = {
 }
 host.reset()
 local tieLive = host.widget("live")
-find(tieLive.render(host.ctx(tie)), "meeting").onClick(host.ctx(tie))
-check("tie: tile opens A", (host.calls[#host.calls] or {})[2], URL_A)
+local tieCtx = host.ctx(tie)
+find(tieLive.render(tieCtx), "meeting").onClick(tieCtx)
+local tieJoin = find(tieLive.popout(tieCtx), "join")
+host.reset()
+if tieJoin then
+    tieJoin.onClick(tieCtx)
+end
+check("tie: the card's Join opens A", host.calls[1] and host.calls[1][2], URL_A)
 host.reset()
 tieLive.trigger(host.ctx(tie), { name = "join" })
 check("tie: join opens A", (host.calls[#host.calls] or {})[2], URL_A)
@@ -136,5 +133,149 @@ host.clock += 1
 host.reset()
 host.widget("live").trigger(host.ctx(tie), { name = "join", source = "host" })
 check("host source: nothing", #host.calls, 0)
+
+-- Every click below opens the card: each case gets its own time, as the
+-- card's Opener (module state in meetings.luau) remembers when the panel drew.
+local function later(seconds: number): number
+    host.now += seconds
+    host.clock += 1
+    return host.now
+end
+
+-- Clicks the meeting tile drawn from `ctx`, after clearing calls and store;
+-- the tile, or nil.
+local function clickTile(ctx): any
+    local tile = find(live.render(ctx), "meeting")
+    host.reset()
+    if tile and type(tile.onClick) == "function" then
+        tile.onClick(ctx)
+    end
+    return tile
+end
+
+-- A calendar event with a call link, while music plays.
+local function linked(t: number, title: string?)
+    local name = title or "Review"
+    return {
+        calendar = calendar({ event("R@" .. t + 600, name, t + 600) }),
+        vars = { ["mullion.meetings"] = host.encode({ at = t,
+            meetings = { { start = t + 600, finish = t + 2400, title = name, url = URL_A } } }) },
+        media = { playing = true },
+        mediaState = PLAYING,
+    }
+end
+
+-- The tile click opens the card (reverses ec36d8a, which joined): no call
+-- of its own; Join is the card's default button and pauses first.
+local T = later(3600)
+local eventCtx = host.ctx(linked(T))
+local tile = clickTile(eventCtx)
+check("tile onClick opens the card: a popout tile", tile and tile.popout, true)
+check("tile onClick opens the card: no calls", #host.calls, 0)
+check("tile onClick opens the card: meeting panel", eventCtx.state.panel, "meeting")
+check("tile onClick opens the card: right-click opens the event", tile and tile.onRightClick, "calendar open R@" .. T + 600)
+local help = tile and tile.help or ""
+check("tile help: says when and what", string.find(help, "In 10 min · Review", 1, true) ~= nil, true)
+check("tile help: says what a click does", string.find(help, "Click for details", 1, true) ~= nil, true)
+local manual = live.popout(eventCtx)
+check("manual card: open in Calendar", find(manual, "open-event") ~= nil, true)
+local join = find(manual, "join")
+check("manual card: join", join ~= nil, true)
+host.reset()
+host.store[meetings.ALERT_ANSWERED] = 12345
+if join then
+    join.onClick(eventCtx)
+end
+check("manual Join: pauses first", host.calls[1] and host.calls[1][2], "media pause")
+check("manual Join: then opens the link", host.calls[2] and host.calls[2][2], URL_A)
+check("manual Join: an earlier answer survives", host.store[meetings.ALERT_ANSWERED], 12345)
+
+-- A long title is cut so the tooltip stays within 75 characters.
+local long = clickTile(host.ctx(linked(T, string.rep("Quarterly planning ", 8))))
+local longHelp = long and long.help or ""
+check("tile help: at most 75 characters", (utf8.len(longHelp) or 999) <= 75, true)
+check("tile help: still says what a click does", string.sub(longHelp, -#"Click for details") == "Click for details", true)
+
+-- Bound at the click: once that meeting is over, the panel is Now Playing.
+later(2401)
+check("manual card: Now Playing after it ends", live.popout(eventCtx).kind, "look.mediaPanel")
+
+-- An alert-only tile opens its card too, no longer joining; no right-click.
+T = later(600)
+local alertCtx = host.ctx({ vars = alertVars(T), media = { playing = true } })
+tile = clickTile(alertCtx)
+check("alert tile: no calls", #host.calls, 0)
+check("alert tile: meeting panel", alertCtx.state.panel, "meeting")
+check("alert tile: no right-click", tile and tile.onRightClick, nil)
+join = find(live.popout(alertCtx), "join")
+check("alert tile card: join", join ~= nil, true)
+host.reset()
+if join then
+    join.onClick(alertCtx)
+end
+check("alert tile Join: pauses first", host.calls[1] and host.calls[1][2], "media pause")
+check("alert tile Join: then opens the link", host.calls[2] and host.calls[2][2], "https://meet.google.com/aaa-bbbb-ccc")
+
+-- A linkless event: Open in Calendar, no Join.
+T = later(600)
+local lunchCtx = host.ctx({ calendar = calendar({ event("L@" .. T + 600, "Lunch", T + 600) }) })
+clickTile(lunchCtx)
+local lunch = live.popout(lunchCtx)
+check("linkless card: no join", find(lunch, "join"), nil)
+local openEvent = find(lunch, "open-event")
+check("linkless card: open in Calendar", openEvent ~= nil, true)
+host.reset()
+if openEvent then
+    openEvent.onClick(lunchCtx)
+end
+check("linkless card: opens the event", host.calls[1] and host.calls[1][2], "calendar open L@" .. T + 600)
+check("linkless card: then closes", host.calls[2] and host.calls[2][2], "shell toggle live")
+
+-- The tile of the alerted meeting, after its card was closed unanswered:
+-- the manual card answers that alert, so it does not come back.
+T = later(600)
+local alerted = linked(T)
+alerted.vars["mullion.alert"] = host.encode({ at = T, title = "Review", start = T + 600, finish = T + 2400, url = URL_A })
+local alertedCtx = host.ctx(alerted)
+check("alerted: the due card shows", find(live.popout(alertedCtx), "dismiss") ~= nil, true)
+later(10)
+clickTile(alertedCtx)
+join = find(live.popout(alertedCtx), "join")
+host.reset()
+if join then
+    join.onClick(alertedCtx)
+end
+check("alerted: manual Join answers the alert", host.store[meetings.ALERT_ANSWERED], T)
+
+-- A due alert while a manual card of another meeting is open: the due card
+-- shows, and the helper's trigger does not toggle the open panel shut.
+T = later(600)
+local routed = host.ctx(linked(T))
+clickTile(routed)
+local dueData = linked(T)
+dueData.vars["mullion.alert"] = host.encode({ at = T, title = "Standup", start = T + 120, finish = T + 1800, url = URL_B })
+local dueCtx = host.ctx(dueData)
+dueCtx.state = routed.state
+local function title(tree): string?
+    local node = find(tree, "title")
+    return node and node.text
+end
+check("due over manual: the due card", title(live.popout(dueCtx)), "Standup")
+host.reset()
+live.trigger(dueCtx, { name = "alert" })
+check("due over manual: no toggle", #host.calls, 0)
+later(3)
+check("due over manual: still the due card", title(live.popout(dueCtx)), "Standup")
+
+-- The media orb after a manual card: Now Playing.
+T = later(600)
+local orbCtx = host.ctx(linked(T))
+clickTile(orbCtx)
+local orb = find(live.render(orbCtx), "media")
+check("orb: a popout tile", orb and orb.popout, true)
+if orb and type(orb.onClick) == "function" then
+    orb.onClick(orbCtx)
+end
+check("orb: Now Playing", live.popout(orbCtx).kind, "look.mediaPanel")
 
 host.done("live-widget")

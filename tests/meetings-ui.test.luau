@@ -54,6 +54,13 @@ check("dismiss: answered", host.store[meetings.ALERT_ANSWERED], NOW)
 local noLink = meetings.alertCard(host.ctx({}), { at = NOW, title = "1:1", start = NOW + 120, finish = NOW + 1800 }, "x")
 check("card without link: no join", find(noLink, "join"), nil)
 
+-- A card opened by hand (no `at`): Open in Calendar instead of Dismiss.
+local byHand = meetings.alertCard(host.ctx({}), { title = "Review", start = NOW + 600, finish = NOW + 2400,
+    url = URL, service = "Google Meet", eventId = "R@1" }, "shell toggle live")
+check("card by hand: no dismiss", find(byHand, "dismiss"), nil)
+check("card by hand: open in Calendar", find(byHand, "open-event") ~= nil, true)
+check("card by hand: join", find(byHand, "join") ~= nil, true)
+
 -- freshAlert: the published alert while its card is due.
 local function alertCtx(value)
     return host.ctx({ vars = { ["mullion.alert"] = host.encode(value) } })

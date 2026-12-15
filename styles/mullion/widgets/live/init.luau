@@ -9,7 +9,8 @@
 -- upcoming meeting, Wi-Fi outage (when Wi-Fi isn't shown in the System
 -- capsule), Keep Awake, Secure Input, or Now Playing. Now Playing gets its
 -- own capsule while any of the others shows. Its panel is Now Playing, or
--- the meeting card a minute before a call.
+-- the meeting card: a minute before a call, or from a click on the meeting
+-- tile.
 -- Settings (widgets/live/settings.luau): systemAlerts, meetingMinutes,
 -- wifiAlert, keepAwake, secureInput.
 
@@ -88,6 +89,23 @@ local function statsAlert(ctx: Context, items, size: number, glyph: number, key:
     end
 end
 
+-- How long a tooltip may be (HIG, Offering help).
+local HELP_MAX = 75
+
+-- The meeting tile's tooltip: "In 12 min · Standup · 14:00–14:30. Click for
+-- details", or "Now · …" once it started, the title cut to fit HELP_MAX.
+local function meetingHelp(ctx: Context, meeting: meetings.Shown, minutes: number): string
+    local lead = (if minutes <= 0 then "Now" else string.format("In %d min", minutes)) .. " · "
+    local range = meetings.timeRange(ctx, meeting)
+    local tail = (if range then " · " .. range else "") .. ". Click for details"
+    local title = meeting.title
+    local room = HELP_MAX - (utf8.len(lead) or #lead) - (utf8.len(tail) or #tail)
+    if (utf8.len(title) or #title) > room then
+        title = string.sub(title, 1, (utf8.offset(title, room) or room) - 1) .. "…"
+    end
+    return lead .. title .. tail
+end
+
 local function addAlerts(ctx: Context, items, size: number, glyph: number)
     local vertical = look.isVertical(ctx)
     local shown = ctx.state.shownAlerts
@@ -133,19 +151,16 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
         local text = if minutes <= 0 then "now" else string.format("%dm", minutes)
         local hot = minutes <= SOON_HOT
         local callUrl = meeting.url
-        local help, openEvent
-        if meeting.eventId then
-            help = meeting.title .. " · " .. (meeting.time or "")
-                .. (if meeting.location and meeting.location ~= "" then " · " .. meeting.location else "")
-                .. (if callUrl then " (click to join, right-click for the event)" else "")
-            openEvent = "calendar open " .. meeting.eventId
-        else
-            help = meeting.title .. (if callUrl then " (click to join, right-click for the card)" else "")
-            openEvent = "shell toggle live"
+        local help = meetingHelp(ctx, meeting, minutes)
+        -- The click opens the meeting's card (see popout), bound now so the
+        -- card stays that meeting's; Join is the card's default button. The
+        -- right-click opens the event in Calendar.
+        local card = meetings.cardOf(meeting)
+        local onClick = function(next)
+            next.state.panel = "meeting"
+            next.state.meeting = card
         end
-        -- With a call link, joining is the click and the event the right-click.
-        local onClick: any = if callUrl then meetings.joiner(callUrl) else openEvent
-        local onRightClick = if callUrl then openEvent else nil
+        local onRightClick = if meeting.eventId then "calendar open " .. meeting.eventId else nil
         local liveCall = minutes <= 0 and callUrl ~= nil
         if vertical then
             local ringColor = if liveCall then "success"
@@ -163,11 +178,12 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
                     hover = hover,
                     pressFill = pressFill,
                     onClick = onClick,
+                    popout = true,
                     onRightClick = onRightClick,
-                    help = (if minutes <= 0 then "Now" else "In " .. text) .. " · " .. help,
+                    help = help,
                 })
         else
-            local props = { key = "meeting", onClick = onClick, onRightClick = onRightClick,
+            local props = { key = "meeting", onClick = onClick, popout = true, onRightClick = onRightClick,
                 help = help }
             items[#items + 1] = captioned(ctx, size, glyph, if callUrl then "video.fill" else "calendar", text,
                 if hot then "warning" else nil, if hot then alertProps("warning", props) else props)
@@ -231,6 +247,12 @@ local function stabilizedMedia(ctx: Context)
     return hold.media(ctx, "mediaHold", raw)
 end
 
+-- The media orb's click: the panel shows Now Playing (see popout), not a
+-- meeting card the meeting tile opened before.
+local function showPlaying(next)
+    next.state.panel = nil
+end
+
 local function addMedia(ctx: Context, items, size: number)
     local playing = stabilizedMedia(ctx)
     if not playing then
@@ -279,7 +301,7 @@ local function addMedia(ctx: Context, items, size: number)
         local titleSize = math.max(11, look.barTextSize(ctx) - 1)
         local row: { [any]: any } = { key = "media", h = size, gap = 6,
             radius = size / 2, hover = look.controlHover,
-            onClick = ui.popout, popout = true, help = playing.help,
+            onClick = showPlaying, popout = true, help = playing.help,
             artOrb }
         if playing.title ~= nil and playing.title ~= "" then
             row[#row + 1] = look.text{ text = playing.title, size = titleSize, weight = "medium",
@@ -292,7 +314,7 @@ local function addMedia(ctx: Context, items, size: number)
     end
     items[#items + 1] = ui.stack(look.presence(look.pressable({ key = "media", w = size, h = size,
         radius = size / 2, hover = look.controlHover,
-        onClick = ui.popout, popout = true, help = playing.help,
+        onClick = showPlaying, popout = true, help = playing.help,
         artOrb })))
 end
 
@@ -339,13 +361,23 @@ function render(ctx: Context)
     return if look.isVertical(ctx) then ui.column(capsules) else ui.row(capsules)
 end
 
--- Now Playing, or a minute before a meeting with a call the meeting card
--- (meetings.alertCard in lib/mullion/meetings.luau), which the helper
--- opens with "shell trigger live alert" (see trigger below).
+-- The panel, by the first that holds:
+-- 1. a meeting alert is due: its card (meetings.alertCard in
+--    lib/mullion/meetings.luau), which the helper opens with "shell trigger
+--    live alert" (see trigger below);
+-- 2. the meeting tile was clicked ("meeting") and that meeting is not over:
+--    its card;
+-- 3. Now Playing (the media orb's click, or nothing clicked yet).
+-- panelAlert runs first on every draw: its draws tell whether the panel is open.
 function popout(ctx: Context)
     local due = meetings.panelAlert(ctx)
+    local panel = ctx.state.panel
+    local meeting: meetings.Card? = ctx.state.meeting
     if due then
-        return meetings.alertCard(ctx, due, "shell toggle live")
+        -- A links.Alert is a Card with `at` set; Luau's tables are invariant.
+        return meetings.alertCard(ctx, due :: any, "shell toggle live")
+    elseif panel == "meeting" and meeting and os.time() < meeting.finish then
+        return meetings.alertCard(ctx, meeting, "shell toggle live")
     end
     return look.mediaPanel(ctx, media.model(ctx :: any))
 end

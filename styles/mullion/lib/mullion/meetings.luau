@@ -91,8 +91,8 @@ end
 -- Activity capsule (widgets/live) opens it beside its meeting tile, like a
 -- macOS Calendar notification with Join and Dismiss. When it shows and
 -- what it says: "The meeting alert" in links.luau. Like any popover, a
--- click elsewhere closes it; the meeting tile keeps the countdown and its
--- Join meanwhile.
+-- click elsewhere closes it; the meeting tile keeps the countdown, and a
+-- click on it opens the card again (meetings.cardOf).
 --
 -- Sizes from the macOS 27 UI Kit's notification: 344 pt wide, 20 pt
 -- corners, a 32 pt app icon 14 pt in, the text 58 pt in, the title SF Pro
@@ -111,9 +111,9 @@ local BUTTON_W = (WIDTH - BUTTON_GAP) / 2
 meetings.ALERT_ANSWERED = "meetingAnswered"
 
 -- "15:00–15:45" in the user's 12- or 24-hour clock ("jmm" follows it).
-local function timeRange(ctx: Context, a: links.Alert): string?
-    local from = ctx.format.date(a.start, "jmm")
-    local to = ctx.format.date(a.finish, "jmm")
+function meetings.timeRange(ctx: Context, m: { start: number, finish: number }): string?
+    local from = ctx.format.date(m.start, "jmm")
+    local to = ctx.format.date(m.finish, "jmm")
     if from and to then
         return from .. "–" .. to
     end
@@ -181,6 +181,26 @@ function meetings.shown(ctx: Context): Shown?
     return nil
 end
 
+-- What the meeting card shows: a links.Alert (`at` set: the card answers
+-- that alert), or a meeting opened by hand from the tile (meetings.cardOf).
+export type Card = {
+    title: string,
+    start: number,
+    finish: number,
+    url: string?,
+    service: string?,
+    at: number?,
+    eventId: string?,
+}
+
+-- The card of the meeting the tile shows. Its `at` is the meeting's fresh
+-- alert, so answering the card by hand answers that alert too.
+function meetings.cardOf(shown: Shown): Card
+    return { title = shown.title, start = shown.start, finish = shown.finish, url = shown.url,
+        service = if shown.url then links.service(shown.url) else nil, at = shown.alertAt,
+        eventId = shown.eventId }
+end
+
 -- The store key that remembers the last alert opened (its `at`), so a
 -- reload does not open it again.
 meetings.ALERT_OPENED = "meetingOpened"
@@ -227,18 +247,22 @@ function meetings.freshAlert(ctx: Context): links.Alert?
 end
 
 -- The card for `a`. `close` is the command that closes the panel it sits
--- in ("shell toggle live"): Join and Dismiss answer the alert, then run it;
--- Join pauses what plays first (meetings.joinCall).
-function meetings.alertCard(ctx: Context, a: links.Alert, close: string)
+-- in ("shell toggle live"). For an alert (`a.at` set), Join and Dismiss
+-- answer it, then run `close`. Opened by hand, it has Open in Calendar and
+-- Join, and stores nothing, so an earlier answer stays. Join pauses what
+-- plays first (meetings.joinCall).
+function meetings.alertCard(ctx: Context, a: Card, close: string)
     local now = os.time()
-    local detail = timeRange(ctx, a) or ""
+    local detail = meetings.timeRange(ctx, a) or ""
     if a.service then
         detail = if detail ~= "" then detail .. " · " .. a.service else a.service
     end
     local at = a.at
     local function answer(open: string?)
         return function(clicked: Context)
-            omniwm.store.set(meetings.ALERT_ANSWERED, at)
+            if at ~= nil then
+                omniwm.store.set(meetings.ALERT_ANSWERED, at)
+            end
             if open then
                 meetings.joinCall(clicked, open)
             end
@@ -246,20 +270,32 @@ function meetings.alertCard(ctx: Context, a: links.Alert, close: string)
         end
     end
 
+    -- alertLead reads only `start`; a Card's optional `at` keeps it from
+    -- passing as an Alert (Luau's tables are invariant).
+    local lead = links.alertLead(a :: any, now)
     local text = { key = "text", w = TEXT, gap = 1, center = false,
         look.text{ key = "title", text = a.title, size = 13, weight = "bold", lines = 2, maxWidth = TEXT },
-        look.text{ key = "lead", text = links.alertLead(a, now), size = 13, maxWidth = TEXT } }
+        look.text{ key = "lead", text = lead, size = 13, maxWidth = TEXT } }
     if detail ~= "" then
         text[#text + 1] = look.text{ key = "detail", text = detail, size = 13, color = "secondaryForeground",
             lines = 1, maxWidth = TEXT }
     end
 
-    local buttons = { key = "buttons", w = WIDTH, gap = BUTTON_GAP,
-        cardButton("dismiss", "Dismiss", nil, false, answer()) }
+    local buttons: { [any]: any } = { key = "buttons", w = WIDTH, gap = BUTTON_GAP }
+    local eventId = a.eventId
+    if at ~= nil then
+        buttons[1] = cardButton("dismiss", "Dismiss", nil, false, answer())
+    elseif eventId then
+        buttons[1] = cardButton("open-event", "Open in Calendar", nil, false, function()
+            omniwm.run("calendar open " .. eventId)
+            omniwm.run(close)
+        end)
+    end
     if a.url then
         buttons[#buttons + 1] = cardButton("join", "Join", "video.fill", true, answer(a.url),
             if a.service then string.format("Join on %s", a.service) else "Join")
-    else
+    end
+    if #buttons == 1 then
         -- One button sits on the right, where the default button would be.
         table.insert(buttons, 1, ui.box{ key = "space", grow = 1, h = 1 })
     end

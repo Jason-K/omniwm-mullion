@@ -25,6 +25,8 @@ Approve **Mullion helper** again after updating: its provider changed.
 ### Changed
 
 - The join shortcut is now `shell trigger live join` and joins the meeting the Live Activity shows.
+- A click on the meeting tile opens the meeting's card, with **Join** and
+  **Open in Calendar**, instead of joining the call.
 
 ### Fixed
 

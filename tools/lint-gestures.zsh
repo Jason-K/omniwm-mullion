@@ -48,10 +48,11 @@ KEPT=(
     'widgets/mic/component.luau: onRightClick = devices.openInputSettings }), ctx)'
     # The OmniWM menu: the click opens it too.
     'widgets/omniwm/init.luau: onRightClick = "shell menu",'
-    # The meeting's event: the clock's calendar panel opens it.
-    'widgets/live/init.luau: local onRightClick = if callUrl then openEvent else nil'
+    # The meeting's event: the card the tile's click opens has Open in
+    # Calendar, and the clock's calendar panel opens it.
+    'widgets/live/init.luau: local onRightClick = if meeting.eventId then "calendar open " .. meeting.eventId else nil'
     'widgets/live/init.luau: onRightClick = onRightClick,'
-    'widgets/live/init.luau: local props = { key = "meeting", onClick = onClick, onRightClick = onRightClick,'
+    'widgets/live/init.luau: local props = { key = "meeting", onClick = onClick, popout = true, onRightClick = onRightClick,'
     # Wi-Fi and Bluetooth Settings: their details' footers, also when
     # unavailable.
     'lib/mullion/control-center.luau: onRightClick = "wifi settings",'
@@ -90,6 +91,7 @@ has "Battery settings" lib/mullion/batteries-panel.luau 'onClick = mac\.settings
 has "the outputs" lib/audio.luau 'select = "volume output "'
 has "Sound settings" lib/audio.luau 'actions\.row\("gearshape", "Sound Settings…", soundSettings\.output'
 has "the event" lib/calendar.luau 'open = "calendar open " \.\. event\.id'
+has "the meeting's event" lib/mullion/meetings.luau 'omniwm\.run\("calendar open " \.\. eventId\)'
 has "Wi-Fi Settings" lib/mullion/control-center.luau 'command = "wifi settings"'
 has "Bluetooth Settings" lib/mullion/control-center.luau 'command = "bluetooth settings"'
 has "Wi-Fi Settings, unavailable" lib/mullion/network-panels.luau 'footer\.row\(L, "Wi-Fi Settings…", "wifi settings"'
