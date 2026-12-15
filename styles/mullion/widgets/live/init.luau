@@ -370,6 +370,7 @@ function trigger(ctx: Context, event: any)
         elseif shown and shown.eventId then
             omniwm.run("calendar open " .. shown.eventId)
         else
+            -- A tile without a link logs: never another call than the one it shows.
             local meeting: any = if shown then nil else meetings.current(ctx)
             if meeting then
                 meetings.joinCall(ctx, meeting.url)

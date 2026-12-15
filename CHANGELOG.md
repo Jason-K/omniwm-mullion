@@ -22,6 +22,10 @@ Approve **Mullion helper** again after updating: its provider changed.
 - Options describe the bar with auto-hide: showing it with Hyper, the
   reveal delays, Mouse Warp, and what stays hidden with it.
 
+### Changed
+
+- The join shortcut is now `shell trigger live join` and joins the meeting the Live Activity shows.
+
 ### Fixed
 
 - The clock no longer redraws every second, and neither does the AirPods
@@ -98,7 +102,6 @@ batteries, meetings and noise control stay idle.
 
 ### Changed
 
-- The join shortcut is now `shell trigger live join` and joins the meeting the Live Activity shows.
 - Control Center is one page. Wi-Fi, Bluetooth, Sound, Now Playing and
   Displays open in place from their module, with a Back button.
 - Rings show how much is left or done, with no numeral. Amber means "needs
