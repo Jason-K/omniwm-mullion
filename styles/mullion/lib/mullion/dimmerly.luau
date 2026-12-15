@@ -82,8 +82,9 @@ local function unanswered(result): string?
     return if result.status == 0 then "offline" else nil
 end
 
--- A 401: the user removed Mullion in Dimmerly. Only the key that was refused
--- is dropped, not one saved since the request went out.
+-- A 401: Dimmerly doesn't accept the key (any more), usually because the user
+-- removed Mullion there. Only the key that was refused is dropped, not one
+-- saved since the request went out.
 local function refused(state, result, key: string): boolean
     if result.status ~= 401 then
         return false
@@ -245,7 +246,7 @@ end
 local NOTES = table.freeze({
     denied = "Dimmerly did not allow Mullion.",
     expired = "The request ran out. Connect again.",
-    removed = "Mullion was removed in Dimmerly.",
+    removed = "Dimmerly no longer accepts Mullion's key.",
     offline = "Dimmerly isn't running, or its Local Control is off.",
     permission = "Allow 127.0.0.1 for Control Center in OmniWM: Settings > Network & Permissions.",
     blocked = "This Mac's OmniWM policy blocks 127.0.0.1.",

@@ -206,7 +206,7 @@ do
     widget.popout(ctx)
     server.serve()
     host.check("removed: key dropped", host.store.dimmerlyKey, nil)
-    host.check("removed: says so", words(), CONNECT .. "Mullion was removed in Dimmerly.")
+    host.check("removed: says so", words(), CONNECT .. "Dimmerly no longer accepts Mullion's key.")
     host.check("removed: slider gone", slider(ctx, PHILIPS), nil)
     local asked = count("http")
     host.clock += 10
@@ -234,7 +234,7 @@ do
     release(slider(ctx, PHILIPS), ctx, 0.5)
     server.serve()
     host.check("401 on PUT: key dropped", host.store.dimmerlyKey, nil)
-    host.check("401 on PUT: says so", words(), CONNECT .. "Mullion was removed in Dimmerly.")
+    host.check("401 on PUT: says so", words(), CONNECT .. "Dimmerly no longer accepts Mullion's key.")
 end
 
 -- Answers out of order: the one to the latest request stays.
