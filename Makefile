@@ -81,8 +81,9 @@ test-swift:
 # provider's approval forward (APPROVE=1 asks, APPROVE=unattended does not);
 # pruning keeps the backup that holds the approved copy. tools/heal.sh
 # reloads the profile either way. A gallery-installed copy is refused.
-# The helper ships through Homebrew, so its Swift checks are not run here.
-install: lint check-style test-scripts
+# The helper ships through Homebrew, so its Swift checks are not run here,
+# and the tests are left to make test and CI, to keep installs quick.
+install: lint check-style
 	@if [ -e "$(DEST)/.omniwm-style.json" ]; then \
 		echo "install: $(DEST) was installed from OmniWM's gallery; uninstall it there (or make uninstall) first" >&2; \
 		exit 1; fi

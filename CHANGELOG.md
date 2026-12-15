@@ -75,6 +75,8 @@ Approve **Mullion helper** again after updating: its provider changed.
 
 ### Development
 
+- `make install` no longer runs the tests (`make test` and CI do), so it
+  takes seconds instead of over a minute.
 - `make install` refuses to overwrite a copy installed from OmniWM's
   gallery.
 - `make install` also installs the AirPods recipe where Community would

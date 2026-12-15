@@ -47,7 +47,7 @@ mise exec -- make check test
 ```sh
 make check      # type-check the style, OmniWM's widgets against the libs it replaces, and the Luau tests; the Flex recipe, Swift helper build, lint
 make test       # unit tests: all of tests/ (zsh and Luau, needs luau) plus swift test for the helper
-make install    # check and test, back up the installed copy, then update ~/.config/omniwm/shell/mullion in place, and flex/ recipes in ~/.config/omniwm/flex
+make install    # check, back up the installed copy, then update ~/.config/omniwm/shell/mullion in place, and flex/ recipes in ~/.config/omniwm/flex
 make uninstall  # switch to the default style if this one is in use, then move it to ~/.config/omniwm/shell/.backups/make-mullion-<date>, and the recipes to ~/.config/omniwm/flex/.backups
 ```
 
