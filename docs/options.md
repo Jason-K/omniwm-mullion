@@ -18,7 +18,8 @@ A minute before each call, the Live Activity capsule opens a card like a Calenda
 ## Live Activity (`live`)
 
 - **Alert on high CPU, temperature, disk or memory pressure** (`systemAlerts`, on): CPU from 70 %, temperature from 95 °C, disk from 90 % full, and memory pressure as macOS reports it.
-- **Meeting reminder, minutes before (0: off)** (`meetingMinutes`, 15): the meeting countdown. On a vertical bar it is a ring that empties as the start nears; hover for the minutes left.
+- **Countdown tile, minutes before (0: off)** (`meetingMinutes`, 15): the meeting countdown. On a vertical bar it is a ring that empties as the start nears; hover for the minutes left.
+- **Meeting card a minute before calls (needs Mullion helper)** (`meetingCard`, on): the card with **Join** and **Dismiss**. Off, Mullion shows no card and sends no notification (Calendar's own alerts stay); the countdown tile and a card opened from it still work.
 - **Alert when Wi-Fi is off or not connected** (`wifiAlert`, on). It follows the helper's Wi-Fi tile choice, so it doesn't repeat the capsule's Wi-Fi outage.
 - **Show when Keep Awake is on** (`keepAwake`, on).
 - **Show when Secure Input pauses shortcuts** (`secureInput`, on).

@@ -284,4 +284,34 @@ if orb and type(orb.onClick) == "function" then
 end
 check("orb: Now Playing", live.popout(orbCtx).kind, "look.mediaPanel")
 
+-- meetingCard off: the helper's alert does nothing, the countdown tile and a
+-- manual card stay. Own widget load: a fresh Opener.
+do
+    local offLive = host.widget("live")
+    local T3 = later(3600)
+    local off = { settings = { meetingCard = false }, vars = alertVars(T3), media = { playing = true },
+        mediaState = PLAYING }
+    local offCtx = host.ctx(off)
+    host.reset()
+    offLive.trigger(offCtx, { name = "alert" })
+    check("card off: trigger alert makes no calls", #host.calls, 0)
+    for _ = 1, 3 do
+        check("card off: Now Playing, not the card", offLive.popout(offCtx).kind, "look.mediaPanel")
+        host.now += 5
+    end
+    check("card off: no alert-only tile", find(offLive.render(host.ctx(off)), "meeting"), nil)
+
+    T3 = later(3600)
+    local countdown = { settings = { meetingCard = false }, calendar = calendar({ event("C@" .. T3 + 600, "Sync", T3 + 600) }),
+        media = { playing = true }, mediaState = PLAYING }
+    local cdCtx = host.ctx(countdown)
+    local cdTile = find(offLive.render(cdCtx), "meeting")
+    check("card off: countdown tile stays", cdTile ~= nil, true)
+    host.reset()
+    if cdTile and type(cdTile.onClick) == "function" then
+        cdTile.onClick(cdCtx)
+    end
+    check("card off: tile click opens a manual card", find(offLive.popout(cdCtx), "buttons") ~= nil, true)
+end
+
 host.done("live-widget")

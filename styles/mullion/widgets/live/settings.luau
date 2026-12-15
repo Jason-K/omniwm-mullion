@@ -15,11 +15,16 @@ return {
         },
         meetingMinutes = {
             type = "number",
-            title = "Meeting reminder, minutes before (0: off)",
+            title = "Countdown tile, minutes before (0: off)",
             default = 15,
             min = 0,
             max = 60,
             step = 1,
+        },
+        meetingCard = {
+            type = "boolean",
+            title = "Meeting card a minute before calls (needs Mullion helper)",
+            default = true,
         },
         wifiAlert = {
             type = "boolean",

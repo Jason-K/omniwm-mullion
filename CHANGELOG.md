@@ -6,6 +6,8 @@ Approve **Mullion helper** again after updating: its provider changed.
 
 ### Added
 
+- A Live Activity option turns off the meeting card a minute before calls;
+  the countdown tile has its own option, now titled "Countdown tile".
 - Mullion draws its own meeting alert: a minute before a call, the Live
   Activity capsule opens a card like a macOS Calendar notification, with
   **Join** and **Dismiss**. Signpost is no longer needed for it, and

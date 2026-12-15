@@ -152,7 +152,8 @@ export type Shown = {
 -- 1. with Live's meetingMinutes above 0 and full calendar access, the first
 --    calendar event the agenda's rule accepts (agenda.isNext, see "The
 --    current meeting" in agenda.luau), looking meetingMinutes ahead;
--- 2. else the fresh helper alert (freshAlert), so the card has a tile.
+-- 2. else, with Live's meetingCard on, the fresh helper alert (freshAlert),
+--    so the card has a tile.
 function meetings.shown(ctx: Context): Shown?
     local minutes = util.setting(ctx, "meetingMinutes", 15)
     local fresh = meetings.freshAlert(ctx)
@@ -172,7 +173,7 @@ function meetings.shown(ctx: Context): Shown?
             end
         end
     end
-    if fresh then
+    if fresh and util.setting(ctx, "meetingCard", true) then
         return { title = fresh.title, start = fresh.start, finish = fresh.finish, url = fresh.url,
             alertAt = fresh.at }
     end

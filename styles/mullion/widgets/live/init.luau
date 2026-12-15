@@ -11,7 +11,7 @@
 -- own capsule while any of the others shows. Its panel is Now Playing, or
 -- the meeting card: a minute before a call, or from a click on the meeting
 -- tile.
--- Settings (widgets/live/settings.luau): systemAlerts, meetingMinutes,
+-- Settings (widgets/live/settings.luau): systemAlerts, meetingMinutes, meetingCard,
 -- wifiAlert, keepAwake, secureInput.
 
 local look = require("../lib/look")
@@ -362,7 +362,7 @@ function render(ctx: Context)
 end
 
 -- The panel, by the first that holds:
--- 1. a meeting alert is due: its card (meetings.alertCard in
+-- 1. a meeting alert is due, with meetingCard on: its card (meetings.alertCard in
 --    lib/mullion/meetings.luau), which the helper opens with "shell trigger
 --    live alert" (see trigger below);
 -- 2. the meeting tile was clicked ("meeting") and that meeting is not over:
@@ -371,6 +371,9 @@ end
 -- panelAlert runs first on every draw: its draws tell whether the panel is open.
 function popout(ctx: Context)
     local due = meetings.panelAlert(ctx)
+    if not setting(ctx, "meetingCard", true) then
+        due = nil
+    end
     local panel = ctx.state.panel
     local meeting: meetings.Card? = ctx.state.meeting
     if due then
@@ -391,6 +394,10 @@ end
 -- joins one still on (meetings.current).
 function trigger(ctx: Context, event: any)
     if event.name == "alert" then
+        -- Off means off: the helper sees success and sends no notification.
+        if not setting(ctx, "meetingCard", true) then
+            return
+        end
         meetings.openCard(ctx, "shell toggle live")
     elseif event.name == "join" then
         if event.source == "host" or not util.once("join", 0.5) then
