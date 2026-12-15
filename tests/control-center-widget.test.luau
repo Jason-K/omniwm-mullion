@@ -336,6 +336,65 @@ do
     host.check("switched off", words(), CONNECT .. "Dimmerly isn't running, or its Local Control is off.")
 end
 
+-- Dimmerly can't check OmniWM's signature for a while: the request stays, is
+-- asked about at the same pace, and the key is collected afterwards.
+do
+    local WAITING = "Waiting for Dimmerly… | Choose Allow in Dimmerly's window."
+    local server, ctx, _, words, click = connecting(1030)
+    click()
+    server.serve()
+    local id = server.pairing.id
+    server.decide(true)
+    server.checkable = false
+    for round = 1, 3 do
+        host.clock += 2
+        words()
+        words()
+        host.check("unchecked: one poll at a time", count("http"), 1 + round)
+        host.check("unchecked: same request", string.find(host.requests[1 + round].url, id, 1, true) ~= nil, true)
+        server.serve()
+        host.check("unchecked: still waiting", words(), WAITING)
+    end
+    server.checkable = true
+    host.clock += 2
+    words()
+    server.serve()
+    local key = host.store.dimmerlyKey
+    host.check("unchecked: key collected", key ~= nil and server.keys[key], true)
+
+    -- With a key: it is kept, and works again afterwards.
+    server.checkable = false
+    host.clock += 2
+    words()
+    server.serve()
+    host.check("unchecked: key kept", host.store.dimmerlyKey, key)
+    server.checkable = true
+    host.clock += 2
+    words()
+    server.serve()
+    host.check("unchecked: displays back", slider(ctx, PHILIPS) ~= nil, true)
+end
+
+-- It never can: the request ends at its own deadline (two minutes to answer
+-- and five to collect the key), and nothing is asked after that.
+do
+    local server, _, _, words, click = connecting(1040)
+    click()
+    server.serve()
+    server.checkable = false
+    host.clock += 419
+    words()
+    server.serve()
+    host.check("unchecked: until the deadline", words(), "Waiting for Dimmerly… | Choose Allow in Dimmerly's window.")
+    host.clock += 2
+    words()
+    host.check("unchecked: ran out", words(), CONNECT .. "The request ran out. Connect again.")
+    local asked = count("http")
+    host.clock += 10
+    words()
+    host.check("unchecked: quiet after that", count("http"), asked)
+end
+
 -- Another app's request is open in Dimmerly.
 do
     local server, _, _, words, click = connecting(1100)
