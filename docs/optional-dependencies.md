@@ -42,7 +42,15 @@ Mullion talks to Dimmerly at `127.0.0.1:47321` only while Control Center is open
 
 Turning Local Control off in Dimmerly only pauses Mullion, which keeps its key and works again once it is back on. To end its access, remove Mullion in Dimmerly under **Settings > General > Local Control**. The next time you open Control Center, Mullion says that Dimmerly no longer accepts its key, drops it and offers **Connect Dimmerly…** again. Turning off Control Center's option only stops Mullion from using Dimmerly; the approval stays until you remove it there.
 
-**Where the key is kept.** Dimmerly gives Mullion a key, and Mullion keeps it with OmniWM's other widget data, in a `.store` file in `~/.local/state/omniwm/shell` (or under `$XDG_STATE_HOME`). OmniWM doesn't encrypt that file or put it in the Keychain, and backups of your home folder include it. Any software running in your account can read it and then set your displays' brightness. Other accounts on the Mac may be able to read it too: that depends on the permissions of the file and of the folders above it. Another account could also answer at Dimmerly's port while Local Control isn't running, and be sent the key. Neither is enough to use it: Dimmerly refuses connections from any account but the one it runs in, with or without a key. If you think the key was copied, remove Mullion in Dimmerly and connect again.
+**Where the key is kept.** Dimmerly gives Mullion a key, and Mullion keeps it with OmniWM's other widget data, in a `.store` file in `~/.local/state/omniwm/shell` (or under `$XDG_STATE_HOME`). OmniWM doesn't encrypt that file or put it in the Keychain, and backups of your home folder include it. Any software running in your account can read it, and so may other accounts on the Mac, depending on the permissions of the file and of the folders above it. Other software could also answer at Dimmerly's port while Local Control isn't running, and be sent the key.
+
+A copy of the key alone doesn't work: Dimmerly remembers the code signature of the OmniWM you approved and refuses the key from any other program, and from any other account. OmniWM can be updated or moved without connecting again. This has limits:
+
+- Dimmerly can't tell widgets apart. Every widget or style in OmniWM counts as OmniWM, so one that OmniWM allows to connect to `127.0.0.1` and that has the key can use it.
+- Software that can control OmniWM, or that acts as an administrator, isn't stopped.
+- An OmniWM without a developer's signature, such as one you built yourself, is protected by the key only. Dimmerly says so when it asks, and in **Settings > General > Local Control**.
+
+If you think the key was copied, remove Mullion in Dimmerly and connect again.
 
 ## iPhone, iPad and Apple Watch batteries (mullion-helper and libimobiledevice)
 
