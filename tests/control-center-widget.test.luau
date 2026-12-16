@@ -602,7 +602,9 @@ do
         return total
     end
 
-    -- Overview: System Stats footer row emits "shell toggle system-stats".
+    -- Overview: the System Stats footer row opens its detail in place. As a
+    -- popover of its own ("shell toggle system-stats"), a click on the bar's
+    -- Control Center button opened Control Center again instead of closing it.
     for _, hasMedia in { false, true } do
         local ctx = host.ctx({
             brightness = clamshell(),
@@ -623,12 +625,20 @@ do
             return controlCenter.panel(host.look, ctx, props, 0, 0)
         end
         local overview = draw(nil)
-        local statsRow = where(overview, function(n) return n.onClick == "shell toggle system-stats" end)
+        local statsRow = where(overview, function(n) 
+            return n.kind == "ui.row" and type(n[2]) == "table" and type(n[2][1]) == "table"
+                and n[2][1].text == "System Stats…"
+        end)
         host.check("overview (media=" .. tostring(hasMedia) .. "): System Stats row", statsRow ~= nil, true)
         host.check("overview (media=" .. tostring(hasMedia) .. "): no pinned header", host.find(overview, "cc-pinned-header"), nil)
         local expectedH = panelHeight(overview)
+        host.check("System Stats row: opens in place", type(statsRow and statsRow.onClick), "function")
+        if statsRow and type(statsRow.onClick) == "function" then
+            statsRow.onClick(ctx)
+        end
+        host.check("System Stats row: the detail", ctx.state.overviewDetail, "stats")
 
-        for _, detail in { "wifi", "bluetooth", "sound", "displays", "media" } do
+        for _, detail in { "wifi", "bluetooth", "sound", "displays", "media", "stats" } do
             local tree = draw(detail)
             local pinned = host.find(tree, "cc-pinned-header")
             local body = host.find(tree, "cc-body-" .. detail)
@@ -643,6 +653,23 @@ do
                     host.find(body, "sound-header") ~= nil, true)
             end
         end
+    end
+
+    -- System Stats detail: the panel's sections, with the battery's only on a
+    -- Mac that has one, and Back to the Overview.
+    for _, battery in { false, 80 } :: { any } do
+        local ctx = host.ctx({ cpu = 42, memory = 50, disk = 60, battery = battery or nil })
+        ctx.state.overviewDetail = "stats"
+        local tree = controlCenter.panel(host.look, ctx, widget.popout(ctx)[1], 0, 0)
+        local body = host.find(tree, "cc-body-stats")
+        local function shows(text: string): boolean
+            return where(body, function(n) return n.text == text end) ~= nil
+        end
+        host.check("stats: CPU", shows("CPU"), true)
+        host.check("stats: Download", shows("Download"), true)
+        host.check("stats: Battery", shows("Battery"), battery ~= false)
+        host.find(tree, "cc-pinned-header")[2].onClick(ctx)
+        host.check("stats: Back", ctx.state.overviewDetail, nil)
     end
 
     -- Standalone Sound panel still keeps its "Sound" title.

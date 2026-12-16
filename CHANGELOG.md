@@ -49,7 +49,7 @@ Approve **Mullion helper** again after updating: its provider changed.
 - Options describe the bar with auto-hide: showing it with Hyper, the
   reveal delays, Mouse Warp, and what stays hidden with it.
 - Control Center's Overview includes a **System Stats…** row at the bottom
-  that opens System Stats on the current display.
+  that opens System Stats in place, with a Back button.
 - Middle-click the volume tile to mute or unmute.
 - Truncated Wi-Fi, Bluetooth and Sound output rows show their full name in a
   tooltip on hover.

@@ -22,7 +22,8 @@ local rows = setmetatable({}, { __mode = "k" }) :: { [any]: number }
 local ROW_H, WRAP_PAD_Y = 24, 4
 
 -- L: the look table (lib/look.luau), passed in since look requires this.
-function footer.row(L: any, text: string, command: string, width: number, wrap: boolean?)
+-- command: what a click runs, an OmniWM command or a function.
+function footer.row(L: any, text: string, command: any, width: number, wrap: boolean?)
     local label = L.text{ text = text, size = 13, weight = "medium", maxWidth = width,
         lines = if wrap then 2 else 1 }
     local content = if wrap

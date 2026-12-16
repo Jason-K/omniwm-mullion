@@ -4,7 +4,7 @@
 -- Native macOS 27 Golden Gate Control Center: one smoky Liquid Glass sheet,
 -- like every other Mullion popover, holding the Overview's modules. A
 -- module opens its detail in place (Wi-Fi, Bluetooth, Now Playing, Sound,
--- Displays), with a Back button; there are no tabs.
+-- Displays, System Stats), with a Back button; there are no tabs.
 
 local footer = require("./footer")
 local glass = require("./glass")
@@ -17,19 +17,22 @@ local pills = require("./pills")
 local power = require("./power")
 local vars = require("./vars")
 local scrollHud = require("./scroll-hud")
+local statsModel = require("./stats-model")
+local systemStats = require("./system-stats")
 local util = require("./util")
 
 local controlCenter = {}
 
--- The details a module opens (ctx.state.overviewDetail). Wi-Fi, Bluetooth
--- and Now Playing are drawn here from their models; Sound and Displays are
--- the widget's body (widgets/control-center/init.luau).
+-- The details a module opens (ctx.state.overviewDetail). Wi-Fi, Bluetooth,
+-- Now Playing and System Stats are drawn here from their models; Sound and
+-- Displays are the widget's body (widgets/control-center/init.luau).
 local DETAILS = table.freeze({
     wifi = "Wi-Fi",
     bluetooth = "Bluetooth",
     media = "Now Playing",
     sound = "Sound",
     displays = "Displays",
+    stats = "System Stats",
 })
 
 -- The detail open, or nil for the Overview: anything else stored is dropped.
@@ -615,7 +618,10 @@ end
 -- The Overview's modules, top to bottom: Now Playing is the music widget's
 -- own (media-panel.luau), without lyrics, between hairlines, under a title
 -- that opens it with lyrics; then the toggles, Display and Sound pills, and
--- a calm System Stats utility row at the bottom.
+-- a calm System Stats utility row at the bottom. That row opens a detail, not
+-- the System Stats widget's own popover: with another widget's popover open, a
+-- click on the bar's Control Center button would open Control Center again
+-- instead of closing it.
 local function overviewModules(L, ctx, outerW: number, nowPlaying)
     local items = { heroRow(L, ctx, outerW), glass.divider(ctx, outerW),
         openingTitle(L, ctx, "Now Playing", outerW, "media") }
@@ -626,7 +632,7 @@ local function overviewModules(L, ctx, outerW: number, nowPlaying)
     items[#items + 1] = togglesRow(L, ctx, outerW)
     items[#items + 1] = displayPill(L, ctx, outerW)
     items[#items + 1] = soundPill(L, ctx, outerW)
-    items[#items + 1] = footer.row(L, "System Stats…", "shell toggle system-stats", outerW)
+    items[#items + 1] = footer.row(L, "System Stats…", opener("stats"), outerW)
     return items
 end
 
@@ -664,6 +670,25 @@ local function splitPinned(rows: { any }): (any, { any })
         body[#body + 1] = rows[index]
     end
     return header, body
+end
+
+-- The System Stats panel's sections (look.systemStatsPanel), between
+-- hairlines. Their feeds are read only here, so OmniWM samples them only
+-- while this detail shows.
+local STATS_SECTIONS = { "header", "metrics", "network", "battery", "details" }
+local function statsRows(L, ctx, width: number): { any }
+    local m = statsModel.read(L, ctx)
+    local rows = {}
+    for _, kind in STATS_SECTIONS do
+        local section = systemStats.section(L, ctx, kind, m, width)
+        if section then
+            if #rows > 0 then
+                rows[#rows + 1] = glass.divider(ctx, width)
+            end
+            rows[#rows + 1] = section
+        end
+    end
+    return rows
 end
 
 -- Native macOS 27 Golden Gate Control Center: one smoky Liquid Glass sheet
@@ -729,6 +754,9 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
             rows[#rows + 1] = row
         end
         return sheet(rows, ctx.state.panelTrack ~= nil, header)
+    end
+    if detail == "stats" then
+        return sheet(statsRows(L, ctx, innerW), hasMedia, header)
     end
     local content = props.body
     if detail == "sound" and type(content) == "table" and type(content[1]) == "table"

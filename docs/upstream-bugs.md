@@ -17,7 +17,7 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
 - **Expected:** a toggle started by a click opens the panel next to the element clicked, as `onClick = ui.popout` does.
 - **Likely cause:** `ShellWidgetHost.run(_:origin:for:)` handles `.toggle(widget)` with `toggle(widget, on: origin.monitor)`. It drops `origin.anchor`, which `runCommand` fills from the click. `togglePopout(of:on:anchor:)` already takes an explicit anchor, so passing `origin.anchor` through `toggle(_:on:)` would fix it.
 - **Workaround:** open the panel as the clicking widget's own popout (`popout = true` with an `onClick` that names the panel in `ctx.state`).
-- **Effect on Mullion:** the controls pill shows the batteries, volume and media panels as its own popout. System Stats still opens from its hidden slot above the pill, since its panel is OmniWM's own widget.
+- **Effect on Mullion:** the controls pill shows the batteries, volume and media panels as its own popout. Control Center shows System Stats as a detail of its own. Opened from a Live Activity alert, System Stats still appears at its hidden slot above the pill, since its panel is OmniWM's own widget.
 
 ## A panel toggled while the bar is auto-hidden opens at the top right
 

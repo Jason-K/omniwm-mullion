@@ -4,9 +4,9 @@
 --
 -- Modified by olujicz: 2026-12-15 to 2026-12-16.
 -- OmniWM's Default Control Center widget as one page without tabs, as on
--- macOS: the Overview, from which Sound, Now Playing, Displays, Wi-Fi and
--- Bluetooth open in place with a Back button (ctx.state.overviewDetail,
--- lib/mullion/control-center.luau). Displays lists every display's
+-- macOS: the Overview, from which Sound, Now Playing, Displays, Wi-Fi,
+-- Bluetooth and System Stats open in place with a Back button
+-- (ctx.state.overviewDetail, lib/mullion/control-center.luau). Displays lists every display's
 -- brightness: OmniWM's own, and with the "dimmerly" option (settings.luau)
 -- external monitors through Dimmerly's Local Control, which the user
 -- connects there (lib/mullion/dimmerly.luau). The helper's Control Center
@@ -123,8 +123,8 @@ local function displays(ctx)
 end
 
 -- The details drawn here. The glass sheet draws the Overview, Wi-Fi,
--- Bluetooth and Now Playing itself (lib/mullion/control-center.luau) from
--- its own models.
+-- Bluetooth, Now Playing and System Stats itself
+-- (lib/mullion/control-center.luau) from its own models.
 local DETAILS = {
     sound = function(ctx)
         return audio.content(ctx, CONTENT)
