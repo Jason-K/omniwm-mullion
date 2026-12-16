@@ -80,16 +80,7 @@ For another width on one display, see [Bar size per display](bar-size.md).
 
 ## Auto-hide
 
-The bar can hide at the screen edge and show when the pointer touches it. Use `tools/autohide.sh` to switch between frosted auto-hide (`autoHide = true`, `transparentBackground = false`, `backgroundOpacity = 0.05`) and docked over-wallpaper mode (`transparentBackground = true`):
-
-```sh
-sh tools/autohide.sh on      # frosted auto-hide over windows
-sh tools/autohide.sh off     # docked over-wallpaper mode
-sh tools/autohide.sh toggle  # switch between on and off
-sh tools/autohide.sh status  # print on, off, or custom
-```
-
-Or edit your profile in `~/.config/omniwm/shell/shell.luau` directly (holding Hyper then shows the bar too, with its shortcut hints):
+The bar can hide at the screen edge and show when the pointer touches it. Turn it on in your profile in `~/.config/omniwm/shell/shell.luau`. With `revealModifier`, holding Hyper shows the bar too, with its shortcut hints:
 
 ```lua
 profiles = { mullion = { workspaceBar = {
@@ -101,7 +92,20 @@ profiles = { mullion = { workspaceBar = {
 } } },
 ```
 
-A hidden bar reserves no space, so windows take the full width, and a shown bar covers their edge. With `transparentBackground = false` and `backgroundOpacity = 0.05`, OmniWM puts a velvety frosted blur strip behind the capsules so vertical tab bars or sidebars never show through the gaps; if you leave `transparentBackground = true` instead, Mullion automatically steps up its capsule opacity, workspace contrast and elevation shadow while `autoHide = true`. OmniWM's **Auto-Hide Reveal Delay** and **Auto-Hide Hide Delay** settings keep the bar from flashing when the pointer only passes the edge; 150 ms and 400 ms suit the left edge. With **Mouse Warp** taking the same edge to another display, pause at the edge to show the bar and keep pushing to cross. That needs an OmniWM canary from 2026-12-14 or later; 0.9.5 crosses at once.
+A hidden bar reserves no space, so windows take the full width, and a shown bar covers their edge. The two background lines put a frosted strip behind the capsules, so tabs and sidebars don't show through the gaps. Leave them out to keep the gaps clear: the capsules then turn nearly opaque, with a shadow and stronger workspace contrast.
+
+OmniWM's **Auto-Hide Reveal Delay** and **Auto-Hide Hide Delay** settings keep the bar from flashing when the pointer only passes the edge; 150 ms and 400 ms suit the left edge. With **Mouse Warp** taking the same edge to another display, pause at the edge to show the bar and keep pushing to cross. That needs an OmniWM canary from 2026-12-14 or later; 0.9.5 crosses at once.
+
+From a clone of this repository, `tools/autohide.sh` makes the same change for you. It isn't part of the Community install, and it needs `python3`:
+
+```sh
+sh tools/autohide.sh on      # auto-hide with the frosted strip
+sh tools/autohide.sh off     # back to the docked bar; removes the three settings
+sh tools/autohide.sh toggle  # switch between on and off
+sh tools/autohide.sh status  # print on, off or custom
+```
+
+It leaves `revealModifier` and your other settings alone.
 
 While the bar is hidden:
 

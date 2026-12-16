@@ -89,7 +89,15 @@ Both only carry forward an approval you already gave from this install folder: t
 - **Patch** (0.3.1): only a fix that cannot wait for the next batch.
 - **Major** (1.0.0 and later): from 1.0.0 on, any change that breaks an existing setup.
 
-Tag each release `v<version>` on the commit that raises it, and add its notes to [CHANGELOG.md](CHANGELOG.md).
+Raising `version` on `main` is the release. Community publishes whatever `main` holds under a version it hasn't listed yet. It ignores tags, doesn't wait for CI, and never changes a published version. So raise it last:
+
+1. Collect changes on `main` under the old version.
+2. Wait for CI to pass, and check the changes on screen.
+3. In one last commit, raise `version` and add the dated notes to [CHANGELOG.md](CHANGELOG.md). Push it.
+4. Tag that commit `v<version>`.
+5. Check that [Community's catalog](https://github.com/OmniNull/OmniWM-Community/tree/index) lists it; `skipped` in `index.json` gives the reason when it doesn't.
+
+The recipes in `flex/` have versions of their own and publish the same way. `mullion-helper` is released separately, with a `helper-v<version>` tag.
 
 ## Licence
 
