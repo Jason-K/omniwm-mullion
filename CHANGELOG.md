@@ -93,6 +93,11 @@ The first version in OmniWM's Community. After updating from 0.3.1, approve
 - The microphone tile stays hidden on a Mac without a microphone.
 - Right-clicking the microphone opens Sound settings at Input.
 
+### mullion-helper 0.1.5
+
+- An iPhone or iPad on USB that doesn't trust this Mac is reported, so
+  **Extras** can say to unlock it, reconnect the cable and tap Trust.
+
 ### mullion-helper 0.1.4
 
 - Battery readings skip iPhones and iPads this Mac doesn't trust, instead of
