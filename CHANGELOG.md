@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-16)
 
 The first version in OmniWM's Community. After updating from 0.3.1, approve
 **Mullion helper** again: its provider changed.
