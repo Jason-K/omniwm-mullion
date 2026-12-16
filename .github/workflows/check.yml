@@ -26,8 +26,8 @@ jobs:
         # default style. Mullion needs 0.9.5 or later (minOmniWM), so only
         # the newest release or canary tested.
         omniwm:
-          - name: v0.9.5
-            commit: ecc0cf6defba0c9b7140f6967ea82deefc6a2e9c
+          - name: canary 20261216
+            commit: 6dcadf1ecb5d02c56e79d2d475399906a3efc11d
     env:
       # Install only the versions and checksums recorded in mise.lock.
       MISE_LOCKED: "1"
