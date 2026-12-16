@@ -44,6 +44,7 @@ mise exec -- make check test
 ```sh
 make check      # type-check the style, OmniWM's widgets against the libs it replaces, and the Luau tests; the Flex recipe, Swift helper build, lint
 make test       # unit tests: all of tests/ (zsh and Luau, needs luau) plus swift test for the helper
+make community-check  # before a push: would OmniWM Community accept the last commit? Publishes nothing
 make install    # check, back up the installed copy, then update ~/.config/omniwm/shell/mullion in place, and flex/ recipes in ~/.config/omniwm/flex
 make uninstall  # switch to the default style if this one is in use, then move it to ~/.config/omniwm/shell/.backups/make-mullion-<date>, and the recipes to ~/.config/omniwm/flex/.backups
 ```
@@ -93,9 +94,10 @@ Raising `version` on `main` is the release. Community publishes whatever `main` 
 
 1. Collect changes on `main` under the old version.
 2. Wait for CI to pass, and check the changes on screen.
-3. In one last commit, raise `version` and add the dated notes to [CHANGELOG.md](CHANGELOG.md). Push it.
-4. Tag that commit `v<version>`.
-5. Check that [Community's catalog](https://github.com/OmniNull/OmniWM-Community/tree/index) lists it; `skipped` in `index.json` gives the reason when it doesn't.
+3. In one last commit, raise `version` and add the dated notes to [CHANGELOG.md](CHANGELOG.md).
+4. Run `make community-check`. It runs Community's own checker on that commit and gives the reason for any rejection. Push only when it says `ok`.
+5. Tag that commit `v<version>`.
+6. Check that [Community's catalog](https://github.com/OmniNull/OmniWM-Community/tree/index) lists it; `skipped` in `index.json` gives the reason when it doesn't.
 
 The recipes in `flex/` have versions of their own and publish the same way. `mullion-helper` is released separately, with a `helper-v<version>` tag.
 
