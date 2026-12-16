@@ -1,8 +1,24 @@
 # Changelog
 
+## 0.4.1 (2026-12-16)
+
+### Changed
+
+- **Auto-hide:** a bar shown over app windows is easier to read. Its capsules
+  are nearly opaque with a soft shadow, and the active, inactive and empty
+  workspaces stand out more. A bar that doesn't auto-hide looks the same.
+- The [auto-hide options](docs/options.md#auto-hide) explain how to put a
+  frosted strip behind the capsules instead.
+
+### Development
+
+- `tools/autohide.sh` switches auto-hide with the frosted strip on and off in
+  `shell.luau`.
+- The README lists the release steps for Community.
+
 ## 0.4.0 (2026-12-16)
 
-The first version in OmniWM's Community. After updating from 0.3.1, approve
+After updating from 0.3.1, approve
 **Mullion helper** again: its provider changed.
 
 ### Added
