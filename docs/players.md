@@ -16,7 +16,7 @@ From a checkout of this repository, `make install` installs the recipe where Com
 
 ## How it works
 
-- Every 5 seconds, and a second after a click, the recipe reads the running players: Spotifast through its command line (`Spotifast now-playing --raw`), Spotify and Music through AppleScript. A player that is not running is left alone, never launched.
+- Every 5 seconds while one plays, every 15 while none does, and a second after a click, the recipe reads the running players: Spotifast through its command line (`Spotifast now-playing --raw`), Spotify and Music through AppleScript. A player that is not running is left alone, never launched. One that doesn't answer is left out, and a new read starts only once the last one ended.
 - It shares the reading as `mullion.players` when it changes, and every minute in any case; the Live Activity drops the rows when the reading is over 150 seconds old, so turning the recipe off removes them.
 - A button runs `mullion-player-<id>-play` or `-pause` (`spotifast`, `spotify`, `music`). The button shows the new state at once, until a later reading confirms it.
 

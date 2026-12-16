@@ -184,6 +184,10 @@ local BUNDLES: { [string]: { bundle: string, app: string } } = {
     spotify = { bundle = "com.spotify.client", app = "Spotify" },
     music = { bundle = "com.apple.Music", app = "Music" },
 }
+-- How old mullion.players may be before the recipe counts as off: it
+-- publishes a change at once, and the same reading every minute
+-- (flex/mullion-players).
+hold.PLAYERS_STALE = 150
 -- How long a click shows as done before a reading confirms it, in seconds.
 local PLAYER_PENDING = 4
 

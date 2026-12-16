@@ -350,11 +350,6 @@ local function addMedia(ctx: Context, items, size: number)
         artOrb })))
 end
 
--- How old mullion.players may be before the recipe counts as off: it
--- publishes a change at once, and the same reading every minute
--- (flex/mullion-players).
-local PLAYERS_STALE = 150
-
 -- Music players besides the one in Now Playing, which media commands no
 -- longer reach once a video or call app took that place (hold.behind). The
 -- bar shows one, the first playing, else the first paused behind another
@@ -364,7 +359,7 @@ local PLAYERS_STALE = 150
 -- button (media-panel.luau reads state.playersBehind): the orb stays where
 -- it is, and what a click does is written on the button.
 local function addPlayers(ctx: Context, items, size: number)
-    local list = hold.behind(ctx.state, vars.read(ctx, "mullion.players", PLAYERS_STALE),
+    local list = hold.behind(ctx.state, vars.read(ctx, "mullion.players", hold.PLAYERS_STALE),
         ctx.select("media", "bundle"))
     ctx.state.playersBehind = list
     -- A paused one only while another app is in Now Playing: with none, a

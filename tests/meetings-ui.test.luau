@@ -33,6 +33,16 @@ host.reset()
 meetings.joinCall(host.ctx({}), URL)
 check("join without a player", commands(), "open " .. URL)
 
+-- Music behind a video is paused from any widget's Join: the calendar
+-- panel's has none of the Live Activity's state.
+host.reset()
+local behind = { ["mullion.players"] = host.encode({ at = NOW, players = {
+    { id = "spotify", playing = true, title = "Numb", artist = "Linkin Park" },
+    { id = "music", playing = false, title = "Creep", artist = "Radiohead" } } }) }
+meetings.joinButton(URL).onClick(host.ctx({ vars = behind, media = { playing = true, bundle = "com.viber.osx" } }))
+check("join with music behind a video", commands(),
+    "run media pause, flex mullion-player-spotify-pause, open " .. URL)
+
 -- The card's buttons answer the alert, then close the panel.
 local alert = { at = NOW, title = "Standup", start = NOW + 120, finish = NOW + 1800, url = URL, service = "Google Meet" }
 local card = meetings.alertCard(host.ctx({}), alert, "shell toggle live")
