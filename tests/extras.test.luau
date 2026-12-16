@@ -56,6 +56,7 @@ end
 do
     local PODS = "brew trust --formula raulgg/tap/pods-control; brew install raulgg/tap/pods-control"
     local HELPER = "brew trust --formula olujicz/tap/mullion-helper; brew install olujicz/tap/mullion-helper"
+    check("pods: not read yet", said("idevices", {}, "pods-control"), "checking | nil")
     check("pods: missing", said("airpods", { error = "not-installed" }, "pods-control"), "missing | " .. PODS)
     check("pods: no AirPods is fine", said("airpods", { error = "no-device" }, "pods-control"), "ready | nil")
     check("pods: no answer", said("airpods", { error = "bad-output" }, "pods-control"),
@@ -89,26 +90,45 @@ do
     check("dimmerly: not needed", row(running({}, displays(true)), "dimmerly"), nil)
 end
 
--- Copy Command copies, says so, and goes back.
+local function buttonLabel(btn: any): string?
+    if type(btn) ~= "table" then
+        return nil
+    end
+    for _, child in ipairs(btn) do
+        if type(child) == "table" and child.kind == "look.text" and type(child[1]) == "table" then
+            return child[1].text
+        end
+    end
+    return nil
+end
+
+-- Copy copies, shows the command in its tooltip, says Copied, and goes back.
 do
     host.reset()
     local ctx = running({ logitech = { error = "not-installed", devices = {} } })
     local function button(): any
         return find(extras.panel(ctx), "extras-action-openlogi")
     end
-    local function label(): any
-        return button()[2][1].text
-    end
-    check("copy: label", label(), "Copy Command")
+    check("copy: label", buttonLabel(button()), "Copy")
+    check("copy: tooltip names command", button().help, "Copy for Terminal: brew install --cask openlogi")
     button().onClick(ctx)
     check("copy: copied", host.calls[1][1] .. " " .. host.calls[1][2], "copy brew install --cask openlogi")
     check("copy: nothing run", #host.calls, 1)
-    check("copy: says so", label(), "Copied")
+    check("copy: says so", buttonLabel(button()), "Copied")
     host.fire()
-    check("copy: back", label(), "Copy Command")
+    check("copy: back", buttonLabel(button()), "Copy")
 end
 
--- The Batteries panel in controls leads here.
+-- Button labels name what they open.
+do
+    local helperBtn = find(extras.panel(host.ctx({})), "extras-action-helper")
+    check("helper: button label", buttonLabel(helperBtn), "Settings…")
+    local dimCtx = running({}, { brightness = { displays = { { id = "1", name = "PHL", available = false } } } })
+    local dimBtn = find(extras.panel(dimCtx), "extras-action-dimmerly")
+    check("dimmerly: button label", buttonLabel(dimBtn), "Download")
+end
+
+-- The Batteries panel in controls leads here with a Back header.
 do
     local controls = host.widget("controls")
     local ctx = running({})
@@ -128,12 +148,33 @@ do
         end
         return nil
     end
+    local function backRow(tree: any): any
+        if type(tree) ~= "table" then
+            return nil
+        elseif tree.help == "Back" and type(tree.onClick) == "function" then
+            return tree
+        end
+        for _, child in tree do
+            local found = backRow(child)
+            if found then
+                return found
+            end
+        end
+        return nil
+    end
     local open = rowNamed(controls.popout(ctx), "Extras…")
     check("batteries: Extras row", open ~= nil, true)
     if open then
         open.onClick(ctx)
     end
-    check("batteries: opens Extras", find(controls.popout(ctx), "extras-openlogi") ~= nil, true)
+    local extrasTree = controls.popout(ctx)
+    check("batteries: opens Extras", find(extrasTree, "extras-openlogi") ~= nil, true)
+    local back = backRow(extrasTree)
+    check("batteries: Extras has Back", back ~= nil, true)
+    if back then
+        back.onClick(ctx)
+    end
+    check("batteries: Back returns", ctx.state.panel, "batteries")
 end
 
 host.done("extras")

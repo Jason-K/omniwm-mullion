@@ -18,7 +18,9 @@
 
 local look = require("../look")
 local footer = require("./footer")
+local glass = require("./glass")
 local menubar = require("./menubar")
+local networkPanels = require("./network-panels")
 local vars = require("./vars")
 
 local extras = {}
@@ -45,8 +47,12 @@ export type Row = {
 
 local function airpodsRow(ctx): Row?
     local reading = vars.read(ctx, "mullion.airpods")
+    if not reading then
+        return { key = "pods-control", title = "AirPods noise control", symbol = "airpods", state = "checking",
+            text = "Looking for pods-control." }
+    end
     -- Off in the helper's options: nothing to set up.
-    if not reading or reading.off then
+    if reading.off then
         return nil
     end
     local row: Row = { key = "pods-control", title = "AirPods noise control", symbol = "airpods", state = "ready",
@@ -61,14 +67,14 @@ local function airpodsRow(ctx): Row?
 end
 
 local function idevicesRow(ctx): Row
-    local row: Row = { key = "mullion-helper", title = "iPhone, iPad and Watch", symbol = "iphone", state = "checking",
+    local row: Row = { key = "mullion-helper", title = "iPhone, iPad & Apple Watch", symbol = "iphone", state = "checking",
         text = "Looking for mullion-helper." }
     local reading = vars.read(ctx, "mullion.idevices")
     if not reading then
         return row
     end
     if reading.error == "not-installed" then
-        row.state, row.text = "missing", "Batteries, and shortcut hints on Hyper. Needs mullion-helper."
+        row.state, row.text = "missing", "Shows batteries and Hyper shortcut hints. Needs mullion-helper."
         row.copy = tapped("olujicz/tap/mullion-helper")
     elseif reading.error == "outdated" then
         row.state, row.text = "attention", "mullion-helper is too old or doesn't answer. Update it."
@@ -80,7 +86,7 @@ local function idevicesRow(ctx): Row
         row.state = "attention"
         row.text = "Unlock the iPhone or iPad, reconnect its cable and tap Trust."
     elseif #(reading.devices or {}) > 0 then
-        row.state, row.text = "ready", "Their batteries are in Batteries."
+        row.state, row.text = "ready", "Shown in Batteries. Hold Hyper for shortcut hints."
     else
         row.state, row.text = "ready", "Connect an iPhone or iPad by USB once and tap Trust."
     end
@@ -99,9 +105,9 @@ local function logitechRow(ctx): Row
     elseif reading.error == "not-running" then
         row.state, row.text, row.copy = "attention", "Open OpenLogi and keep it running.", "open -a OpenLogi"
     elseif #(reading.devices or {}) > 0 then
-        row.state, row.text = "ready", "Their batteries are in Batteries."
+        row.state, row.text = "ready", "Shown in Batteries via OpenLogi."
     else
-        row.state, row.text = "ready", "No Logitech device reports its battery now."
+        row.state, row.text = "ready", "No Logitech device is reporting a battery."
     end
     return row
 end
@@ -115,9 +121,10 @@ local function dimmerlyRow(ctx: any, displays: { any }?): Row?
     for _, display in displays or (brightness and brightness.displays) or {} do
         local name = display.name or "this display"
         if display.available ~= true then
-            return { key = "dimmerly", title = "External brightness", symbol = "sun.max", state = "optional",
-                text = "Dimmerly can dim " .. name
-                    .. ". If you haven't yet, connect it in Control Center > Display.", url = DIMMERLY }
+            local hint = if displays ~= nil then ". Install it, then connect it in Displays."
+                else ". Connect or check it in Control Center > Displays."
+            return { key = "dimmerly", title = "External display brightness", symbol = "sun.max", state = "optional",
+                text = "Dimmerly can dim " .. name .. hint, url = DIMMERLY }
         elseif display.dimmerly and not connected then
             connected = name
         end
@@ -125,8 +132,8 @@ local function dimmerlyRow(ctx: any, displays: { any }?): Row?
     if not connected then
         return nil
     end
-    return { key = "dimmerly", title = "External brightness", symbol = "sun.max", state = "ready",
-        text = "Dimmerly sets the brightness of " .. connected .. "." }
+    return { key = "dimmerly", title = "External display brightness", symbol = "sun.max", state = "ready",
+        text = "Dimmerly controls " .. connected .. "." }
 end
 
 -- The rows to show, in a fixed order, the helper first while it needs
@@ -143,13 +150,13 @@ function extras.model(ctx: any, displays: { any }?): { Row }
         rows[#rows + 1] = logitechRow(ctx)
     elseif helper == "off" then
         rows[#rows + 1] = { key = "helper", title = "Mullion helper", symbol = "puzzlepiece.extension",
-            state = "attention", text = "It isn't on the bar. Add it under Styles & Widgets > Bar.",
+            state = "attention", text = "Not on the bar. Add it in OmniWM Settings > Styles & Widgets > Bar.",
             run = "open-settings" }
     else
         rows[#rows + 1] = { key = "helper", title = "Mullion helper", symbol = "puzzlepiece.extension",
             state = "attention", run = "open-settings",
-            text = (if helper == "stopped" then "It stopped. Approve it again" else "Approve it")
-                .. " under Network & Permissions > Programs. Extras show here then." }
+            text = (if helper == "stopped" then "Stopped. Approve it again" else "Approve it")
+                .. " in OmniWM Settings > Network & Permissions > Programs." }
     end
     local dimmerly = dimmerlyRow(ctx, displays)
     if dimmerly then
@@ -166,15 +173,23 @@ local STATES: { [string]: { label: string, color: string } } = table.freeze({
     checking = { label = "Checking…", color = "secondaryForeground" },
 }) :: any
 
--- How long the button says Copied, in seconds.
+-- How long the button says Copied or Failed, in seconds.
 local COPIED = 2
 
 local function copy(state, row: Row)
     omniwm.clipboard.copy(row.copy :: string, function(result)
         if not result.ok then
             omniwm.log("mullion: could not copy the command: " .. tostring(result.error))
+            state.extrasCopied = nil
+            state.extrasCopyFailed = row.key
+            omniwm.after(COPIED, function()
+                if state.extrasCopyFailed == row.key then
+                    state.extrasCopyFailed = nil
+                end
+            end)
             return
         end
+        state.extrasCopyFailed = nil
         state.extrasCopied = row.key
         omniwm.after(COPIED, function()
             if state.extrasCopied == row.key then
@@ -184,45 +199,72 @@ local function copy(state, row: Row)
     end)
 end
 
-local COPY_W, OPEN_W = 108, 56
+-- Uniform compact width across Copy, Download and Settings… so the text
+-- column aligns cleanly across rows.
+local ACTION_W = 80
 
 -- The row's button and its width, or nil when there is nothing to press.
 local function button(ctx, row: Row): (Element?, number)
-    local label, width, onClick, help
+    local label, onClick, help, glyph, fill, hover, pressFill, ink
+    fill, hover, pressFill = "foreground/0.12", "foreground/0.18", "foreground/0.24"
     if row.copy then
-        label = if ctx.state.extrasCopied == row.key then "Copied" else "Copy Command"
-        width, help = COPY_W, "Copy for Terminal"
+        local copied = ctx.state.extrasCopied == row.key
+        local failed = ctx.state.extrasCopyFailed == row.key
+        if copied then
+            label, glyph, help = "Copied", "checkmark", "Copied for Terminal"
+            fill, hover, pressFill, ink = "accent/0.18", "accent/0.24", "accent/0.30", "accent"
+        elseif failed then
+            label, help = "Failed", "Could not copy command"
+            fill, hover, pressFill, ink = "error/0.18", "error/0.24", "error/0.30", "error"
+        else
+            label, help = "Copy", "Copy for Terminal: " .. row.copy
+        end
         onClick = function(next)
             copy(next.state, row)
         end
     elseif row.url then
         local url = row.url
-        label, width, help = "Open", OPEN_W, "Open the download page"
+        label, help = "Download", "Open download page in browser"
         onClick = function()
             omniwm.open(url)
         end
     elseif row.run then
-        label, width, onClick, help = "Open", OPEN_W, row.run, "Open OmniWM Settings"
+        label, onClick, help = "Settings…", row.run, "Open OmniWM Settings"
     else
         return nil, 0
     end
-    return ui.row(look.pressable({ key = "extras-action-" .. row.key, w = width, h = 24, gap = 0, radius = 12,
-        fill = "foreground/0.12", hover = "foreground/0.18", pressFill = "foreground/0.24",
+    local content: { [any]: any } = { key = "extras-action-" .. row.key, w = ACTION_W, h = 24, gap = 4, radius = 12,
+        fill = fill, hover = hover, pressFill = pressFill,
         onClick = onClick, help = help,
-        ui.box{ grow = 1, h = 1 },
-        look.text{ text = label, size = 12, weight = "medium", maxWidth = width - 12 },
-        ui.box{ grow = 1, h = 1 } }, 0.96)), width
+        ui.box{ grow = 1, h = 1 } }
+    if glyph then
+        content[#content + 1] = look.glyph{ name = glyph, size = 10, weight = "bold", color = ink }
+    end
+    content[#content + 1] = look.text{ text = label, size = 12, weight = "medium", color = ink,
+        maxWidth = ACTION_W - (if glyph then 24 else 12) }
+    content[#content + 1] = ui.box{ grow = 1, h = 1 }
+    return ui.row(look.pressable(content, 0.96)), ACTION_W
 end
 
--- The badge and the gaps beside it.
-local BADGE_ROOM = 42
+-- The 26 pt badge and the 10 pt gap beside it (rowView has no pad).
+local BADGE_ROOM = 36
+
+local function badgeView(ctx, row: Row): Element
+    if row.state == "attention" then
+        return glass.badge(true, look.glyph{ name = row.symbol, size = 13, w = 15, h = 15,
+            color = look.statusInk("warning", ctx), animate = glass.GENTLE },
+            look.statusFill("warning", "alert", ctx))
+    end
+    return look.badge(row.symbol, row.state == "ready")
+end
 
 local function rowView(ctx, row: Row, width: number): Element
     local action, actionW = button(ctx, row)
     local room = width - BADGE_ROOM - (if action then actionW + 10 else 0)
     local state = STATES[row.state]
-    local view: { [any]: any } = { key = "extras-" .. row.key, w = width, gap = 10,
-        look.badge(row.symbol, row.state == "ready"),
+    local help = if glass.textWidth(ctx, row.title, 13, "medium", 7.2) > room then row.title else nil
+    local view: { [any]: any } = { key = "extras-" .. row.key, w = width, gap = 10, help = help,
+        badgeView(ctx, row),
         ui.column{ gap = 1, grow = 1, center = false,
             look.text{ text = row.title, size = 13, weight = "medium", maxWidth = room },
             look.text{ text = state.label, size = 11, weight = "medium", color = state.color, maxWidth = room },
@@ -242,12 +284,14 @@ local function addRows(ctx, props: { [any]: any }, width: number, displays: { an
         copies = copies or row.copy ~= nil
     end
     if copies then
-        props[#props + 1] = look.text{ text = "Paste a copied command in Terminal. This list follows within a minute.",
+        props[#props + 1] = look.text{ text = "Paste a copied command in Terminal. Status updates within a minute.",
             size = 11, color = "secondaryForeground", maxWidth = width, lines = 2 }
     end
-    props[#props + 1] = footer.row(look, "Setup Guide…", function()
+    local guide = footer.row(look, "Setup Guide…", function()
         omniwm.open(GUIDE)
     end, width)
+    guide.help = "Open setup guide in browser"
+    props[#props + 1] = guide
 end
 
 -- The list without a title, for Control Center's detail, with its displays
@@ -258,10 +302,14 @@ function extras.content(ctx: Context, width: number, displays: { any }): Element
     return ui.column(props)
 end
 
-function extras.panel(ctx: Context)
+-- onBack: when opened in place from another panel (such as Batteries), a Back
+-- header returns there instead of leaving a dead end.
+function extras.panel(ctx: Context, onBack: ((any) -> ())?)
     local width = look.panelWidth("extras")
+    local header = if onBack then networkPanels.backHeader(look, "extras-back", onBack, "Extras", width)
+        else look.panelTitle("Extras", width)
     local props: { [any]: any } = { w = look.panelOuter(width), gap = 10, scroll = true,
-        look.panelTitle("Extras", width),
+        header,
         look.divider(ctx, width) }
     addRows(ctx, props, width)
     return look.panel(ctx, props)

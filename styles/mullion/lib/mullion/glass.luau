@@ -651,7 +651,10 @@ local MENU_CHAR_W = 7.2
 function glass.textWidth(ctx: Context?, text: string, size: number, weight: Weight, charWidth: number): number
     local format = if ctx then ctx.format else nil
     if format and format.measure then
-        return math.ceil((format.measure(text, { size = size, weight = weight })))
+        local measured = (format.measure(text, { size = size, weight = weight }))
+        if type(measured) == "number" then
+            return math.ceil(measured)
+        end
     end
     return (utf8.len(text) or #text) * charWidth
 end
