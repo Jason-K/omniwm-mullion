@@ -8,7 +8,9 @@
 
 local host = require("./host")
 local check = host.check
-local sources = require("./.sources")
+-- pcall, as in host.luau: the file is made by make test, so the type check
+-- may run before it is there.
+local _, sources = pcall(require, "./.sources")
 
 local now = 1000
 local reads: { (any) -> () } = {} -- the callbacks of the reads started

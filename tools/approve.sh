@@ -187,12 +187,18 @@ diff -u -L "${approved:-/dev/null}" -L "$script" "$from" "$snap/provider.zsh" ||
 # SHA-256 in it, so each changed one is shown too, against the backup's copy
 # when the approved script names that one's SHA-256, else whole. Found by
 # looking in the folder, not by reading the script's list, so none is missed.
-# One the script does not name cannot be what it loads: nothing is approved.
-(cd "$folder" && find . -type f ! -name provider.zsh ! -name '*.luau' ! -name .DS_Store | sort) >"$snap/parts"
+# One the script does not name cannot be what it loads, and a link or a
+# SHA-256 without its file cannot be shown: nothing is approved then.
+(cd "$folder" && find . ! -type d ! -path ./provider.zsh ! -name .DS_Store | sort) >"$snap/parts"
+: >"$snap/seen"
 while IFS= read -r name; do
     name=${name#./}
+    { [ -f "$folder/$name" ] && [ ! -L "$folder/$name" ]; } || fail "$folder/$name is not a regular file; left as it is"
     cp "$folder/$name" "$snap/part" || fail "could not read $folder/$name; left as it is"
     want=$(sum "$snap/part")
+    echo "$want" >>"$snap/seen"
+    # OmniWM reads the component's own .luau files; the script does not.
+    case $name in *.luau) grep -qF "$want" "$snap/provider.zsh" || continue ;; esac
     grep -qF "$want" "$snap/provider.zsh" \
         || fail "$folder/$name is not the file provider.zsh names; left as it is (run make pin, then make install)"
     from=/dev/null
@@ -209,6 +215,10 @@ while IFS= read -r name; do
     diff -u -L "$label" -L "$folder/$name" "$from" "$snap/part" || status=$?
     [ "$status" -le 1 ] || fail "could not show the diff of $name; left as it is"
 done <"$snap/parts"
+for want in $(grep -oE '[0-9a-f]{64}' "$snap/provider.zsh" || :); do
+    grep -qxF "$want" "$snap/seen" \
+        || fail "provider.zsh names a file that is not in $folder (SHA-256 $want); left as it is"
+done
 if [ "$mode" = approve ]; then
     printf 'Approve this provider.zsh in OmniWM? [y/N] '
     read -r answer || answer=

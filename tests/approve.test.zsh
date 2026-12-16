@@ -296,6 +296,23 @@ out=$(approve 2>&1)
 check "parts: swapped, fails" "$?" "1"
 check "parts: swapped, said" "$(grep -c 'part.zsh is not the file' <<<$out)" "1"
 check "parts: swapped, not approved" "$(grep -c "sha256 = \"$pinned\"" $OMNIWM_SETTINGS)" "1"
+# Nor with a linked file, which a plain listing of files would skip, nor
+# with one missing. A loaded .luau file is shown like any other.
+print -r -- 'part new' >|$WORK/elsewhere.zsh
+rm -f $helper/part.zsh
+out=$(approve 2>&1)
+check "parts: missing, said" "$? $(grep -c 'names a file that is not in' <<<$out)" "1 1"
+ln -s $WORK/elsewhere.zsh $helper/part.zsh
+out=$(approve 2>&1)
+check "parts: linked, said" "$? $(grep -c 'part.zsh is not a regular file' <<<$out)" "1 1"
+check "parts: neither approved" "$(grep -c "sha256 = \"$pinned\"" $OMNIWM_SETTINGS)" "1"
+rm -f $helper/part.zsh
+print -r -- 'part new' >|$helper/part.zsh
+print -r -- 'loaded luau' >|$helper/loaded.luau
+print -r -- 'own luau' >|$helper/component.luau
+print -r -- "$(pin $helper loaded.luau)" >>$helper/provider.zsh
+out=$(approve 2>&1)
+check "parts: loaded .luau shown, own not" "$? $(grep -c '^+loaded luau' <<<$out) $(grep -c 'own luau' <<<$out)" "0 1 0"
 
 # An empty OMNIWM_SETTINGS is a mistake, not the real settings.luau.
 OMNIWM_SETTINGS= sh $ROOT/tools/approve.sh check $DEST $BACKUPS >/dev/null 2>&1
