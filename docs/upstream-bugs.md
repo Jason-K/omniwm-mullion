@@ -35,7 +35,7 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
 - **What happens:** hover the volume until its tooltip shows "Volume 40%", then scroll to change the volume. The icon updates, but the tooltip keeps saying 40% until the pointer leaves the element.
 - **Expected:** the tooltip follows the element's `help`, as the icon does.
 - **Likely cause:** `ShellWidgetSurface.updateTooltip(at:)` reads the help text once, when the pointer reaches the element, and only runs again when the pointer moves to another element. `apply` never looks at the tooltip after a render.
-- **Fix (not filed yet):** local branch `fix/tooltip-follows-help` in the OmniWM checkout, uncommitted. It is based on 1b4577d8, and the patch still applies cleanly to `main` at 40f96d956 (not built or tested there). It reads the text when the tooltip appears and, after each render, shows the new text if the element's help changed. The test `testAShownTooltipFollowsItsHelpAcrossRenders` covers it.
+- **Proposed fix (not filed yet):** read the text when the tooltip appears and, after each render, show the new text if the element's help changed.
 - **Effect on Mullion:** the volume tooltip shows a stale percentage while scrolling.
 
 ## `shell toggle` on a widget without a panel breaks the widget

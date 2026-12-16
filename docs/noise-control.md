@@ -6,9 +6,11 @@ It needs [pods-control](optional-dependencies.md#airpods-noise-control-pods-cont
 
 ## Set it up
 
-Install the OmniFlex recipe **Mullion AirPods** from **Community** and choose **Turn On**. The panel can't reach the helper, which runs pods-control, so its rows run the recipe's commands instead. While the recipe is on, noise control sits in the sound panel. Turn it off, and noise control is back on the bar within three minutes.
+Install the OmniFlex recipe **Mullion AirPods** from **Community** and choose **Turn On**. If Community doesn't list it yet, install it from a checkout as below: **Add from GitHub…** loads only styles.
 
-From a checkout of this repository, `make install` installs the recipe where Community would. After each change, choose **Review…** once in **Community** on `mullion-airpods` (your copy, not the catalog's **Mullion AirPods**). Don't also keep a copy of it in `~/.config/omniwm/init.luau`: the recipe and a copy can't both be on, since they declare the same commands.
+The panel can't reach the helper, which runs pods-control, so its rows run the recipe's commands instead. While the recipe is on, noise control sits in the sound panel. Turn it off, and noise control is back on the bar within three minutes.
+
+From a checkout of this repository, `make install` installs the recipe where Community would. After the first install and each change, choose **Review…** once in **Community** on `mullion-airpods` (your copy, not the catalog's **Mullion AirPods**). Don't also keep a copy of it in `~/.config/omniwm/init.luau`: the recipe and a copy can't both be on, since they declare the same commands.
 
 ### A shortcut
 

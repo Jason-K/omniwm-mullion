@@ -1,3 +1,8 @@
 # Known issues
 
-None known with OmniWM 0.9.5. Bugs in OmniWM itself that Mullion runs into are in [OmniWM bugs to report](upstream-bugs.md).
+These come from OmniWM itself, seen with OmniWM 0.9.5. [OmniWM bugs to report](upstream-bugs.md) has the details.
+
+- **Panels opened by a shortcut while the bar is auto-hidden** appear at the top right of the screen. Show the bar first, then press the shortcut.
+- **Increase Contrast** has no effect on Mullion's separators, hairlines and grey symbols.
+- **A paused app at 100% volume** can stay in the Sound panel's list.
+- **Now Playing** shows only the player macOS picked. The recipe [Mullion Players](players.md) adds pause and play for Spotifast, Spotify and Music.

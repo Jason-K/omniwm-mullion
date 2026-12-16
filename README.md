@@ -4,9 +4,19 @@ An [OmniWM](https://github.com/OmniNull/OmniWM) shell style: a vertical Liquid G
 
 ## Install
 
-Mullion needs OmniWM 0.9.5 or later. In OmniWM, open **Community** (from the status menu, the command palette or **Settings > Styles & Widgets**), find **Mullion**, install it and choose **Use Style**. If it isn't listed, choose **Add from GitHub…** and paste this repository's URL.
+Mullion needs OmniWM 0.9.5 or later, which runs on Apple Silicon Macs with macOS 26 or later.
+
+1. In OmniWM, open **Community** from the status menu, the command palette or **Settings > Styles & Widgets**.
+2. Choose **Add from GitHub…**, paste `https://github.com/olujicz/omniwm-mullion` and click **Load**. Once Community lists **Mullion**, you can pick it there instead.
+3. Install it and choose **Use Style**.
 
 Then approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Meeting links, device batteries and hiding the tiles your menu bar already shows need it. Without it the rest of the bar works, and an orb on the bar reminds you and opens the way there.
+
+### Update or remove
+
+When an update is out, **Mullion** in **Community** offers **Update**. The **Updates** button there narrows the list to packages with an update.
+
+To remove Mullion, choose **Remove** on it in **Community**. If it is the style in use, OmniWM goes back to its default style. Recipes and tools you installed for Mullion stay until you remove them too.
 
 ## Optional dependencies
 
@@ -21,6 +31,8 @@ Open Control Center on the bar, then **Extras**, to see which are ready and copy
 - [How Mullion uses Dimmerly](docs/dimmerly.md)
 - [Options](docs/options.md)
 - [Batteries](docs/batteries.md)
+- [AirPods noise control](docs/noise-control.md)
+- [Music behind a video or call](docs/players.md)
 - [Bar size per display](docs/bar-size.md)
 - [Known issues](docs/known-issues.md)
 - [OmniWM bugs to report](docs/upstream-bugs.md)
@@ -31,7 +43,7 @@ Open Control Center on the bar, then **Extras**, to see which are ready and copy
 
 The style lives in `styles/mullion/`; `make install` installs that folder, and the OmniFlex recipes in `flex/` where Community would. The optional helper programs, `mullion-helper` and `mullion-helper-idevices`, live in `helper/` (Swift; see [helper/README.md](helper/README.md)) and are installed together with Homebrew.
 
-`flex/mullion-airpods/` is an OmniFlex recipe, listed in Community on its own: it puts AirPods noise control in the sound panel (see [docs/noise-control.md](docs/noise-control.md)). Raise its `version` in `package.luau` to publish a change.
+`flex/mullion-airpods/` is an OmniFlex recipe with a Community entry of its own, once accepted there. It puts AirPods noise control in the sound panel (see [docs/noise-control.md](docs/noise-control.md)). Raise its `version` in `package.luau` to publish a change.
 
 `flex/mullion-players/` is the same kind of recipe, listed as **Mullion Players**. It keeps Spotifast, Spotify or Music in reach after a video or call app took Now Playing (see [docs/players.md](docs/players.md)).
 

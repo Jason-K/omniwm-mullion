@@ -8,8 +8,8 @@ Mullion needs only OmniWM. The extras below are optional, and most take one comm
 | [iPhone, iPad and Apple Watch batteries](#iphone-ipad-and-apple-watch-batteries-mullion-helper) | `brew trust --formula olujicz/tap/mullion-helper; brew install olujicz/tap/mullion-helper` |
 | [Shortcut hints while holding Hyper](#shortcut-hints-mullion-helper) | The same `mullion-helper` |
 | [Logitech batteries](#logitech-batteries-openlogi) | `brew install --cask openlogi` |
-| [Brightness of monitors macOS can't dim](#external-monitor-brightness-dimmerly) | No command: [download Dimmerly](https://github.com/olujicz/Dimmerly/releases/latest) |
-| [Pause music behind a video or call](players.md) | No command: install the recipe **Mullion Players** from **Community** |
+| [Brightness of monitors macOS can't dim](#external-monitor-brightness-dimmerly) | No command: [download Dimmerly](https://github.com/olujicz/Dimmerly/releases/latest) 1.6.0 or later |
+| [Pause music behind a video or call](players.md) | No command: [install the recipe **Mullion Players**](players.md#install) |
 
 Before version 7, Homebrew doesn't know `brew trust`. You see an error for it, and the install still runs.
 
@@ -50,7 +50,7 @@ Some Logitech devices report their battery over Bluetooth, and those show withou
 
 macOS can set the brightness of only the built-in display and Apple displays. With Dimmerly, other monitors get a slider in Control Center too:
 
-1. Install the direct download of [Dimmerly](https://github.com/olujicz/Dimmerly), newer than 1.5.1. Earlier versions and the App Store edition have no Local Control.
+1. Install the direct download of [Dimmerly](https://github.com/olujicz/Dimmerly), 1.6.0 or later. Earlier versions and the App Store edition have no Local Control.
 2. In Dimmerly, turn on **Settings > General > Allow approved apps to control display brightness**.
 3. Open Control Center, click **Display**, then **Connect Dimmerly…**. You see it only with a monitor macOS can't dim.
 4. The first time, OmniWM asks to let Control Center connect to `127.0.0.1`, which is this Mac itself. Allow it and click **Connect Dimmerly…** again.
