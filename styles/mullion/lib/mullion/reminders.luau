@@ -36,11 +36,13 @@ local function priorityMark(priority: number?): string?
 end
 
 -- Fill the circle at once, then ask Reminders to complete it; the row goes
--- when the next snapshot leaves it out.
-local function complete(id: string)
+-- when the next snapshot leaves it out. A repeating reminder keeps its id and
+-- moves to its next date, so the date is remembered: the next one shows
+-- unticked.
+local function complete(id: string, due: number)
     return function(ctx)
         ctx.state.completing = ctx.state.completing or {}
-        ctx.state.completing[id] = true
+        ctx.state.completing[id] = due
         omniwm.run("reminders complete " .. id)
     end
 end
@@ -58,7 +60,7 @@ local function checkbox(item: any, done: boolean)
         ui.box{ w = RING, h = RING, radius = RING / 2, border = item.color, borderWidth = 1.5 } }
     if item.canComplete then
         props.hover = look.hover
-        props.onClick = complete(item.id)
+        props.onClick = complete(item.id, item.due)
         look.pressable(props, 0.88)
     end
     return ui.stack(props)
@@ -172,7 +174,7 @@ function reminders.section(ctx: any, width: number): Element?
             when = ctx.format.date(item.due, if item.allDay then "EEEdMMM" else "EEEdMMMjmm") or when
         end
         local name = if count > 1 and item.list ~= "" then item.list else nil
-        list[#list + 1] = row(ctx, item, when, overdue, name, completing[item.id] == true, width)
+        list[#list + 1] = row(ctx, item, when, overdue, name, completing[item.id] == item.due, width)
     end
     if #due == 0 then
         list[#list + 1] = ui.row{ key = "reminders-none", w = width,

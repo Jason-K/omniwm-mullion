@@ -1,0 +1,487 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 olujicz
+#
+# Meetings' call links from macOS Calendar, and their alerts.
+#
+# mullion.meetings, within MEETING_POLL seconds of a change in Calendar's
+# database, else every MEETING_REQUERY seconds: the video-call link of each
+# meeting still on or starting within 36 hours (one without an end counts as
+# on for ENDLESS seconds after it starts), read from macOS Calendar's
+# database (OmniWM's Full Disk Access covers this helper), for the calendar
+# panel's Join buttons:
+#   {"at": seconds, "meetings": [{start, finish, end, title, calendar, url}]}
+#   When the database cannot be read, the reading says so, with no meetings:
+#   {"at": seconds, "error": "no-access" | "query-failed", "meetings": []}
+#   no-access: OmniWM's Full Disk Access does not reach the helper;
+#   query-failed: the query or meetings.jq failed.
+#   start, finish: Unix seconds, as OmniWM's calendar events give them; end:
+#   when the meeting is over (finish, or ENDLESS after start without a
+#   valid finish, see meetings.jq). A
+#   minute before each one starts, the helper shows Mullion's meeting card,
+#   like a Calendar notification with Join, beside the Live Activity capsule
+#   of the focused display (it publishes the meeting as mullion.alert and
+#   asks the capsule to open its panel with "shell trigger live alert"; see
+#   lib/mullion/meetings.luau), or when
+#   OmniWM cannot show it, a macOS notification (click to join with
+#   terminal-notifier). The card shows one meeting: others starting at the
+#   same time get a notification. url: see
+#   meetings.jq (the running and soonest meetings that fit in 3,800 bytes,
+#   under OmniWM's 4,096-byte limit for a shell value; at most 50). item:
+#   the event's identifier, so Join goes with that event alone (see
+#   links.luau); each event is its own entry, the same invite in two
+#   calendars included. Cancelled and all-day events, and
+#   meetings you declined, are left out (see calendar_filters). calendar: the
+#   calendar's name; meetings in the calendars named in the quietCalendars
+#   option (a list of names, any case; an older comma-separated string still
+#   works) keep their Join button but get no alert: an invite in a quiet
+#   and another calendar still alerts, once. Meetings already alerted
+#   are remembered for a day in $CACHE/alerted (a private folder; a digest
+#   of each meeting's start and link, never the link, which often carries
+#   the passcode), so a restart of the provider
+#   (OmniWM restarts it when an option changes) does not alert again; the
+#   file is read and written under a lock, so two helper instances (two bars
+#   or profiles) alert each meeting once.
+#
+# One of the parts provider.zsh loads (SOURCE_SHA256 there): run make pin
+# after editing it.
+
+MEETING_POLL=60 # how often Calendar's database is checked for a change
+MEETING_REQUERY=300 # queried again without a change, and the reading sent (links.luau STALE: 600)
+ALERT_BEFORE=60
+ALERT_AFTER=60
+ALERT_KEEP=86400 # how long an alerted meeting is remembered
+ENDLESS=900 # how long a meeting without an end counts as on (for meetings.jq)
+CALENDAR_TIMEOUT=5 # sqlite3 waits up to 2 s for Calendar's lock itself
+CARD_TRIES=3 # passes that try the meeting card before a notification
+CARD_CHECK=8 # seconds after the meeting card before triggering it again (meeting_card)
+meeting_reading='{"meetings":[]}'
+typeset -a meeting_starts
+typeset -A alerted alert_tries card_at
+card_recheck=0
+CALENDAR_DB="$HOME/Library/Group Containers/group.com.apple.calendar/Calendar.sqlitedb"
+calendar_where=
+calendar_join=
+calendar_name="''"
+calendar_item="''"
+calendar_checked=
+
+# ---- Meeting links (macOS Calendar) ----
+
+# Core Data dates count from 2001-01-01.
+APPLE_EPOCH=978307200
+
+# Query Calendar's database read-only ($1: SQL; the rest: sqlite3 options)
+# into $JOBS/calendar.out, its errors into $JOBS/calendar.err; returns
+# sqlite3's status. Callers read both with calendar_read, which removes
+# them: the rows hold titles, links and descriptions (passcodes), which must
+# not stay on disk. Within CALENDAR_TIMEOUT seconds (see timed): this runs
+# in the loop, so a hung sqlite3 must not hold up actions and alerts.
+calendar_sql() {
+    local sql=$1
+    shift
+    # A busy timeout, so a moment's lock while Calendar writes is waited out
+    # instead of reading as a failed query.
+    TOOL_TIMEOUT=$CALENDAR_TIMEOUT TIMED_ERR=$JOBS/calendar.err timed $JOBS/calendar.out \
+        /usr/bin/sqlite3 -readonly -cmd '.timeout 2000' "$@" "file:$CALENDAR_DB?mode=ro" "$sql"
+}
+
+# calendar_sql's output ($1: out or err) into REPLY; removes both files.
+calendar_read() {
+    REPLY=$(<$JOBS/calendar.$1)
+    rm -f $JOBS/calendar.out $JOBS/calendar.err
+}
+
+# The columns of a table ($1) in Calendar's database, space-separated and
+# with a space at each end; just "  " when they cannot be read.
+calendar_columns() {
+    local columns= REPLY
+    if calendar_sql "select group_concat(name, ' ') from pragma_table_info('$1')"; then
+        calendar_read out && columns=$REPLY
+    else
+        calendar_read err
+    fi
+    print -r -- " $columns "
+}
+
+# The conditions that leave out cancelled and all-day events and meetings
+# you declined, for the columns this Calendar database has (Apple does not
+# document it): CalendarItem.status 3 is cancelled and Participant.status 3
+# is declined, as EKEventStatus and EKParticipantStatus number them. Read
+# once per provider run.
+calendar_filters() {
+    local item participant calendar
+    item=$(calendar_columns CalendarItem)
+    participant=$(calendar_columns Participant)
+    calendar=$(calendar_columns Calendar)
+    calendar_where=
+    calendar_join=
+    calendar_name="''"
+    calendar_item="''"
+    # The event's identifier (EKCalendarItem.calendarItemIdentifier, which
+    # OmniWM's calendar event ids start with), so Join goes with its own
+    # event (links.luau).
+    [[ $item == *' UUID '* ]] && calendar_item="coalesce(ci.UUID, '')"
+    if [[ $item == *' calendar_id '* && $calendar == *' title '* ]]; then
+        calendar_join="left join Calendar cal on cal.ROWID = ci.calendar_id"
+        calendar_name="coalesce(cal.title, '')"
+    fi
+    [[ $item == *' all_day '* ]] && calendar_where+=" and coalesce(ci.all_day, 0) = 0"
+    [[ $item == *' status '* ]] && calendar_where+=" and coalesce(ci.status, 0) != 3"
+    if [[ $item == *' self_attendee_id '* && $participant == *' status '* ]]; then
+        calendar_where+=" and not exists (select 1 from Participant p where p.ROWID = ci.self_attendee_id and p.status = 3)"
+    fi
+    # Only once the columns were read: a locked database at the first read
+    # must not leave the filters out for the rest of the run.
+    [[ $item == *[a-z]* ]] && calendar_checked=1
+}
+
+# A reading that says the meetings cannot be read ($1: no-access or
+# query-failed). Alerts go on from the last good reading meanwhile.
+meetings_failed() {
+    meetings_key=
+    publish_kept mullion.meetings "{\"at\":$EPOCHSECONDS,\"error\":\"$1\",\"meetings\":[]}" \
+        $MEETING_REQUERY "error $1"
+}
+
+# Calendar's database cannot be read: no-access when macOS refuses it (no
+# Full Disk Access for the helper) or it is not there, else query-failed.
+# $1: sqlite3's error output.
+meetings_error() {
+    if [[ ! -e $CALENDAR_DB || $1 == *(authoriz|ermission|unable to open|not permitted)* ]]; then
+        print -r -- no-access
+    else
+        print -r -- query-failed
+    fi
+}
+
+# jq: the meetings that may alert ($quiet: the quietCalendars, lower case);
+# meetings in a quiet calendar are left out.
+LOUD='def loud: select((.calendar // "" | ascii_downcase) as $c | $quiet | index($c) | not);'
+
+# Calendar's database is queried only when it changed (the database or its
+# write-ahead log, where Calendar writes first) or the reading was last sent
+# MEETING_REQUERY seconds ago, and the reading is sent only when it changed
+# or then (publish_kept): a meeting that ended may stay in the reading that
+# long, but the widgets judge it by its end (links.luau) and meetings_due by
+# the time now. meetings_key: the files' keys at the last good reading; a
+# failed one is tried again at the next pass.
+meetings_key=
+meetings_refresh() {
+    next_meetings=$(( SECONDS + MEETING_POLL ))
+    local REPLY key
+    file_key $CALENDAR_DB
+    key=$REPLY
+    file_key $CALENDAR_DB-wal
+    key+=" / $REPLY"
+    [[ -n $meetings_key && $key == "$meetings_key" ]] &&
+        (( SECONDS - ${sent_at[mullion.meetings]:-0} < MEETING_REQUERY )) && return
+    if [[ ! -r $CALENDAR_DB ]]; then
+        meeting_reading="{\"at\":$EPOCHSECONDS,\"meetings\":[]}"
+        meeting_starts=()
+        meetings_failed no-access
+        return
+    fi
+    if ! source_ok meetings.jq; then
+        meetings_failed query-failed
+        return
+    fi
+    [[ -n $calendar_checked ]] || calendar_filters
+    # From 12 hours back, so a meeting that is still on keeps its Join
+    # button until it ends (meetings.jq drops the finished ones).
+    local from=$(( EPOCHSECONDS - 12 * 3600 - APPLE_EPOCH )) to=$(( EPOCHSECONDS + 36 * 3600 - APPLE_EPOCH ))
+    # Occurrences, so repeating meetings count too, with the text a link can
+    # be in. Read-only: Calendar keeps writing the database meanwhile.
+    local rows
+    calendar_sql "
+        select cast(coalesce(oc.occurrence_start_date, oc.occurrence_date) + $APPLE_EPOCH as integer) as start,
+            cast(coalesce(oc.occurrence_start_date, oc.occurrence_date) + $APPLE_EPOCH
+                + coalesce(ci.end_date - ci.start_date, 0) as integer) as finish,
+            ci.summary as title,
+            $calendar_name as calendar,
+            $calendar_item as item,
+            coalesce(ci.conference_url, '') || ' ' || coalesce(ci.conference_url_detected, '') || ' ' ||
+            coalesce(ci.url, '') || ' ' || coalesce(l.title, '') || ' ' || coalesce(ci.description, '') as text
+        from OccurrenceCache oc
+        join CalendarItem ci on ci.ROWID = oc.event_id
+        left join Location l on l.ROWID = ci.location_id
+        $calendar_join
+        where coalesce(oc.occurrence_start_date, oc.occurrence_date) between $from and $to$calendar_where" \
+        -json
+    if (( $? )); then
+        calendar_read err
+        meetings_failed $(meetings_error "$REPLY")
+        return
+    fi
+    calendar_read out
+    rows=$REPLY
+    local reading
+    reading=$($JQ -c --argjson at $EPOCHSECONDS --argjson endless $ENDLESS \
+        -f "$(source_path meetings.jq)" <<<"${rows:-[]}" 2>/dev/null)
+    if [[ -z $reading ]]; then
+        meetings_failed query-failed
+        return
+    fi
+    meeting_reading=$reading
+    # meetings.jq keeps the reading under OmniWM's limit, but should OmniWM
+    # still refuse it, the panel would go on showing the last reading it
+    # took: replace that with an error, and say why in the provider's log.
+    if publish_kept mullion.meetings "$reading" $MEETING_REQUERY "${reading#\{\"at\":<->,}"; then
+        meetings_key=$key
+    else
+        print -ru2 -- "mullion helper: OmniWM did not take the meetings reading (${#reading} characters)"
+        meetings_failed query-failed
+    fi
+    # The meetings that may alert, "<start> <end> <link>" (meetings_due's
+    # order): quiet calendars are left out.
+    meeting_starts=(${(f)"$($JQ -r --argjson quiet "$quiet" "$LOUD"'
+        .meetings[] | loud | "\(.start) \(.end) \(.url // "")"' <<<"$reading" 2>/dev/null)"})
+}
+
+# Alert once per meeting, from ALERT_BEFORE seconds before a meeting with a
+# call until ALERT_AFTER seconds after it starts, unless it is over by then.
+# alerted is keyed by start and a digest of start and link (see alert_key),
+# so meetings starting at the same time each get one. The meeting card holds
+# one meeting: the first gets it, the others a notification. jq runs only
+# when a meeting not yet alerted is in that window, once for all due
+# meetings: four lines each (start, end, link, title on one line). The
+# alerted file is read again and written under a lock meanwhile, so a second
+# helper instance (another bar or profile) does not alert the same meeting.
+# While the other instance holds the lock, this pass leaves the alerts to it
+# and the next pass looks again; without a lock file to lock (an unwritable
+# cache), the alerts go out unlocked.
+meetings_alert() {
+    local key start end rest due= REPLY
+    # The meeting card's second trigger (meeting_card); a failure is left
+    # alone, as the card may well show.
+    if (( card_recheck && EPOCHSECONDS >= card_recheck )); then
+        card_recheck=0
+        TOOL_TIMEOUT=$CTL_TIMEOUT TIMED_ERR=/dev/null timed /dev/null "$CTL" shell trigger live alert
+    fi
+    for key in $meeting_starts; do
+        start=${key%% *} rest=${key#* }
+        end=${rest%% *}
+        [[ $start == <-> && $end == <-> ]] || continue
+        # Over already: meetings_due would skip it, so it is never alerted.
+        (( end > EPOCHSECONDS )) || continue
+        (( start - EPOCHSECONDS <= ALERT_BEFORE && EPOCHSECONDS - start <= ALERT_AFTER )) || continue
+        alert_key $start "${rest#* }" || continue
+        [[ ${alerted[$REPLY]:-} != 1 ]] && { due=1; break }
+    done
+    [[ -n $due ]] || return 0
+    local lock=
+    # flock needs the file to be there.
+    [[ -e $ALERTED.lock ]] || { cache_dir && : >>$ALERTED.lock } 2>/dev/null
+    if [[ -e $ALERTED.lock ]]; then
+        zsystem flock -t 0.3 -i 0.05 -f lock $ALERTED.lock 2>/dev/null
+        case $? in
+            0) ;;
+            2) return 0 ;; # held: the other instance is alerting
+            *) lock= ;;
+        esac
+    fi
+    alerted_load
+    meetings_due
+    [[ -n $lock ]] && zsystem flock -u $lock
+    return 0
+}
+
+# The due meetings' alerts (see meetings_alert). A meeting is over at its
+# end (meetings.jq works it out); the reading may be a minute old, so that
+# is checked again here. The reading holds each event, so an invite in two
+# calendars is there twice: quiet calendars are left out first, then one
+# alert goes out per start and link, so the copy in an audible calendar
+# still alerts.
+meetings_due() {
+    local start finish url title key card=1 changed= REPLY
+    local -a fields
+    fields=("${(@f)$($JQ -r --argjson now $EPOCHSECONDS --argjson before $ALERT_BEFORE \
+        --argjson after $ALERT_AFTER --argjson quiet "$quiet" "$LOUD"'
+        [.meetings[] | select(.start - $now <= $before and $now - .start <= $after) | loud
+            | select(.end > $now)]
+        | reduce .[] as $m ([]; if any(.[]; .start == $m.start and .url == $m.url) then . else . + [$m] end)
+        | .[]
+            | .start, .end, (.url // ""),
+              (if (.title // "") == "" then "Meeting" else .title end | gsub("[\\r\\n\\t]"; " "))' \
+        <<<"$meeting_reading" 2>/dev/null)}")
+    while (( ${#fields} >= 4 )); do
+        start=$fields[1] finish=$fields[2] url=$fields[3] title=$fields[4]
+        fields=("${(@)fields[5,-1]}")
+        alert_key $start "$url" || continue
+        key=$REPLY
+        [[ ${alerted[$key]:-} == 1 ]] && { card=0; continue }
+        meeting_alert $start $finish "$url" "$title" $card
+        [[ ${alerted[$key]:-} == 1 ]] && changed=1
+        card=0
+    done
+    [[ -n $changed ]] && alerted_save
+}
+
+# A meeting's key in alerted, alert_tries and the alerted file ($1: start,
+# $2: link), in REPLY: "<start> <SHA-256 of start and link>", so the link,
+# which often carries the passcode, is never written to disk. Each is
+# worked out once per run (alert_keys).
+typeset -A alert_keys
+alert_key() {
+    local plain="$1 $2" sum
+    REPLY=${alert_keys[$plain]:-}
+    [[ -n $REPLY ]] && return 0
+    [[ $1 == <-> ]] || return 1
+    sum=$(print -rn -- "$plain" | /usr/bin/shasum -a 256 2>/dev/null) || return 1
+    sum=${sum%% *}
+    [[ $sum =~ '^[0-9a-f]{64}$' ]] || return 1
+    REPLY="$1 $sum"
+    alert_keys[$plain]=$REPLY
+}
+
+# Meetings already alerted, kept in a file for a day: "<start> <digest>"
+# lines (see alert_key), added to the ones this run remembers. Lines of any
+# other form (an older helper's) are left out.
+ALERTED=$CACHE/alerted
+alerted_load() {
+    [[ -r $ALERTED ]] || return 0
+    local line
+    for line in ${(f)"$(<$ALERTED)"}; do
+        [[ $line =~ '^[0-9]+ [0-9a-f]{64}$' ]] && (( EPOCHSECONDS - ${line%% *} < ALERT_KEEP )) && alerted[$line]=1
+    done
+}
+
+# Keeps only the entries of the associative array named $1 whose key starts
+# with a start under ALERT_KEEP seconds old. The array is rebuilt rather
+# than unset key by key, as unset would read brackets in a link as part of
+# the subscript.
+alerts_prune() {
+    local key value
+    local -a fresh
+    for key value in "${(@Pkv)1}"; do
+        [[ ${key%% *} == <-> ]] && (( EPOCHSECONDS - ${key%% *} < ALERT_KEEP )) && fresh+=("$key" "$value")
+    done
+    set -A $1 "${fresh[@]}"
+}
+
+# Meetings over a day old leave the file and this run's memory alike
+# (alerted, alert_tries, card_at and alert_keys), so none grows for as long as the
+# provider runs. The file is written to a new private file (mktemp) and
+# renamed over the old one.
+alerted_save() {
+    local key tmp
+    local -a keep
+    alerts_prune alerted
+    alerts_prune alert_tries
+    alerts_prune card_at
+    alerts_prune alert_keys
+    for key in ${(k)alerted}; do
+        [[ ${alerted[$key]} == 1 ]] && keep+=$key
+    done
+    cache_dir || return 0
+    tmp=$(/usr/bin/mktemp $CACHE/alerted.XXXXXX 2>/dev/null) || return 0
+    if print -rl -- $keep >|$tmp 2>/dev/null; then
+        mv -f $tmp $ALERTED 2>/dev/null || rm -f $tmp
+    else
+        rm -f $tmp
+    fi
+}
+
+# The video service of a call link, by its host (as links.luau does), in
+# REPLY; empty for any other host.
+call_service() {
+    local host=${${1:l}#https://}
+    host=${host%%[/?#]*}
+    case $host in
+        meet.google.com) REPLY="Google Meet" ;;
+        zoom.us|*.zoom.us) REPLY="Zoom" ;;
+        teams.microsoft.com|teams.live.com|teams.cloud.microsoft) REPLY="Microsoft Teams" ;;
+        webex.com|*.webex.com) REPLY="Webex" ;;
+        *) REPLY= ;;
+    esac
+}
+
+# The meeting card ($1: start, $2: end, $3: link, $4: title, $5: its
+# alerted key): publishes the meeting as mullion.alert, then triggers the
+# live widget, which opens its panel for the card unless it is open already
+# (meetings.openCard in lib/mullion/meetings.luau). The alert keeps the
+# `at` of its first try, so trying again neither opens the card twice nor
+# brings back one answered. CARD_CHECK seconds later meetings_alert
+# triggers once more, so the widget can check that the panel did open.
+# OmniWM answers the trigger "not_found" (on stdout) when the live widget is
+# not on the bar; meeting_alert tells that apart from other failures. Fails
+# without showing the card.
+meeting_card() {
+    local card at=${card_at[$5]:-$EPOCHSECONDS}
+    card_at[$5]=$at
+    card=$($JQ -cn --arg title "$4" --arg url "$3" --argjson start $1 --argjson finish $2 \
+        --argjson at $at '{at: $at, title: $title, start: $start, finish: $finish, url: $url}') || return
+    publish mullion.alert "$card" || return
+    TOOL_TIMEOUT=$CTL_TIMEOUT TIMED_ERR=$JOBS/trigger.err timed $JOBS/trigger.out \
+        "$CTL" shell trigger live alert || return
+    card_recheck=$(( EPOCHSECONDS + CARD_CHECK ))
+}
+
+# One meeting's alert ($1: start, $2: end, as meetings.jq works it out, $3:
+# link, $4: title, $5: 1 to use the meeting card).
+meeting_alert() {
+    local start=$1 finish=$2 url=$3 title=$4
+    [[ $start == <-> && $finish == <-> ]] || return
+    local REPLY key
+    alert_key $start "$url" || return
+    key=$REPLY
+    alerted[$key]=1
+    if (( $5 )); then
+        : >|$JOBS/trigger.out >|$JOBS/trigger.err
+        meeting_card $start $finish "$url" "$title" $key && return
+        local answer
+        answer=$(<$JOBS/trigger.out)$'\n'$(<$JOBS/trigger.err)
+        # No Live Activity capsule: notify. Any other failure (OmniWM busy, a
+        # timeout) may still have shown the card, so try again on the next
+        # pass instead of notifying as well, up to CARD_TRIES passes: the
+        # widget opens each alert once (meeting_card), and an OmniWM that
+        # keeps failing still leaves a notification.
+        if [[ $answer != *not_found* ]]; then
+            alert_tries[$key]=$(( ${alert_tries[$key]:-0} + 1 ))
+            if (( alert_tries[$key] < CARD_TRIES )); then
+                alerted[$key]=0
+                return
+            fi
+        fi
+    fi
+    local detail from to
+    strftime -s from %H:%M $start
+    strftime -s to %H:%M $finish
+    detail="$from–$to"
+    call_service $url
+    [[ -n $REPLY ]] && detail+=" · $REPLY"
+    meetings_notify "$title" "$url" "$detail"
+}
+
+# terminal-notifier, looked up on every use so installing it later works
+# without restarting OmniWM.
+find_notifier() {
+    find_tool terminal-notifier
+}
+
+# terminal-notifier reads its arguments as macOS defaults, which take a value
+# starting with one of these as a list, a dictionary or a flag: a backslash
+# keeps it text.
+notifier_text() {
+    if [[ $1 == [\[\(\{\<\"-]* ]]; then
+        print -r -- "\\$1"
+    else
+        print -r -- "$1"
+    fi
+}
+
+# Without the meeting card, a macOS notification instead ($1: title, $2:
+# link, $3: detail). With terminal-notifier installed, clicking it opens the
+# call; otherwise it only tells.
+meetings_notify() {
+    local title=$1 url=$2 notifier
+    if notifier=$(find_notifier); then
+        "$notifier" -title "$(notifier_text "$title")" -message "$(notifier_text "$3")" \
+            -open "$url" -sound default -group "mullion.meeting.$url" >/dev/null 2>&1 &!
+    else
+        osascript - "$title" "$3" >/dev/null 2>&1 <<'APPLESCRIPT' &!
+on run argv
+    display notification (item 2 of argv) with title (item 1 of argv) sound name "default"
+end run
+APPLESCRIPT
+    fi
+}

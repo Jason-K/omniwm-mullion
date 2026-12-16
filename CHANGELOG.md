@@ -18,7 +18,8 @@ Approve **Mullion helper** again after updating: its provider changed.
   with a pause or play button, and the Live Activity shows its icon beside
   the video's, dimmed while paused, which opens that panel. It needs the new Flex recipe `mullion-players`
   (`make install`, then Review… in Community); macOS asks once to let
-  OmniWM control Spotify and Music. A meeting's **Join** pauses it too.
+  OmniWM control Spotify and Music. A meeting's **Join** pauses it too, from the card
+  and the calendar panel alike.
 - Now Playing shows a Lyrics section for other apps than Spotifast, Spotify
   and Music only when lyrics were found, so a video no longer gets "No
   lyrics found".
@@ -40,6 +41,8 @@ Approve **Mullion helper** again after updating: its provider changed.
   split with the load average, the memory breakdown (app, wired,
   compressed, swap), disk read and write speeds, fan speeds and the Mac's
   power draw. OmniWM reads them only while the panel is open.
+- Meetings with a Webex, `teams.cloud.microsoft` or Outlook Safe Links call
+  link get their **Join** button and alert too.
 - Options describe the bar with auto-hide: showing it with Hyper, the
   reveal delays, Mouse Warp, and what stays hidden with it.
 
@@ -71,7 +74,7 @@ Approve **Mullion helper** again after updating: its provider changed.
 - A switched AirPods noise mode shows at once instead of snapping back.
 - The meeting tile, the calendar card and the join shortcut agree on the
   current meeting: shown until 30 minutes after it starts. The join
-  shortcut opens only Meet, Zoom and Teams links.
+  shortcut opens only Meet, Zoom, Teams and Webex links.
 - Dim Inactive Windows shows "Unknown" once the helper has died.
 - Hyper hints don't stay up after the helper stops or restarts, and
   scratchpad hints that failed to publish are retried.
@@ -86,6 +89,8 @@ Approve **Mullion helper** again after updating: its provider changed.
   listed as a second player. Otherwise, of two players with the same song,
   the one that plays is listed, and a player just paused stays listed, so
   Play starts that one again.
+- A repeating reminder that is still overdue after you complete it shows
+  its next date unticked, instead of staying ticked.
 - Control Center's battery turns red at 10% or less, as it does elsewhere.
 
 ### mullion-helper
@@ -99,6 +104,10 @@ Approve **Mullion helper** again after updating: its provider changed.
 
 ### Development
 
+- The helper's `provider.zsh` is split into a file per reading, each used
+  only when its SHA-256 matches the one in `provider.zsh`. `make pin`
+  updates those after an edit, and `make install APPROVE=1` shows the diff
+  of every file that changed.
 - `make install` no longer runs the tests (`make test` and CI do), so it
   takes seconds instead of over a minute.
 - `make install` says so when reloading the profile leaves OmniWM on the

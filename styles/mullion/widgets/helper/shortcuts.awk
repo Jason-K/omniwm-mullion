@@ -11,7 +11,7 @@
 # them: either quote, with \ escapes, or [[ ]]; a brace or -- inside a
 # string, or anything in a comment, counts for nothing (as in
 # status-icon.awk).
-# Used by provider.zsh (shortcuts_read); tested in tests/provider.test.zsh.
+# Used by hyper.zsh (shortcuts_read); tested in tests/provider.test.zsh.
 
 # ---- Luau tokens (the same in status-icon.awk and shortcuts.awk) ----
 # Each line is split into tokens: tt[n] is "name" (a word or number),

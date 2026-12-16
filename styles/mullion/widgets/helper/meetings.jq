@@ -2,10 +2,10 @@
 # Copyright (C) 2026 olujicz
 #
 # The helper's meeting reading from Calendar rows (sqlite3 -json, see
-# meetings_refresh in provider.zsh): [{start, finish, title, calendar, item,
+# meetings_refresh in meetings.zsh): [{start, finish, title, calendar, item,
 # text}] in, {at, meetings: [{start, finish, end, title, calendar, url,
 # item?}]} out, $at being now and $endless how long a meeting without an end
-# counts as on (seconds, ENDLESS in provider.zsh). end is when the meeting is
+# counts as on (seconds, ENDLESS in meetings.zsh). end is when the meeting is
 # over (see ends below), which the provider's alerts read rather than work
 # out again. Every
 # event keeps its calendar and item (the event's identifier; left out when
@@ -14,9 +14,9 @@
 # (links.luau) and the provider filters quiet calendars per event before it
 # puts alerts together.
 #
-# url: the first Google Meet, Zoom or Teams link in the text. Hosts are
-# matched whole, so a lookalike (evilzoom.us, zoom.us.example.com) is no
-# link. Links in HTML notes lose their &amp; escapes, and punctuation that
+# url: the first Google Meet, Zoom, Teams or Webex link in the text. Hosts
+# are matched whole, so a lookalike (evilzoom.us, zoom.us.example.com) is no
+# link. A link Outlook rewrote (Safe Links) counts as the one it wraps. Links in HTML notes lose their &amp; escapes, and punctuation that
 # ends a sentence after a link is not part of it. Meetings without a link are
 # left out, and so are finished ones: the rows reach back 12 hours, so a
 # meeting that is still on keeps its link. A meeting without a valid end
@@ -30,8 +30,26 @@
 # sharing a start and title go in together or not at all, so a lone one
 # left is never another event's. At most 50 meetings either way.
 
+# Percent escapes decoded once, only to the characters a link can hold: any
+# other (a space, a quote, < or >, a control character) stays escaped.
+def unescape:
+  def digit: ascii_downcase | explode[0] | if . > 57 then . - 87 else . - 48 end;
+  gsub("%(?<a>[0-9a-f])(?<b>[0-9a-f])"; . as $hex
+    | ((.a | digit) * 16 + (.b | digit)) as $code
+    | if $code > 32 and $code < 127 and ([34, 39, 60, 62] | index($code) | not)
+      then [$code] | implode else "%" + $hex.a + $hex.b end; "i");
+
+# Outlook Safe Links (https://eur01.safelinks.protection.outlook.com/?url=…)
+# replaced by the link in their url parameter.
+def unwrap:
+  if test("safelinks"; "i") then
+    gsub("https://(?:[a-z0-9-]+\\.)+safelinks\\.protection\\.outlook\\.com/[^\\s<>\"'?]*\\?(?:[^\\s<>\"']*?&(?:amp;)?)?url=(?<target>[^\\s<>\"'&]+)[^\\s<>\"']*";
+      .target | unescape; "i")
+  else . end;
+
 def call_link:
-  [scan("https://(?:meet\\.google\\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}(?![a-z])|(?:[a-z0-9-]+\\.)*zoom\\.us/(?:j|my|w)/[^\\s<>\"']+|teams\\.microsoft\\.com/(?:l/meetup-join|meet)/[^\\s<>\"']+|teams\\.live\\.com/meet/[^\\s<>\"']+)"; "i")]
+  unwrap
+  | [scan("https://(?:meet\\.google\\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}(?![a-z])|(?:[a-z0-9-]+\\.)*zoom\\.us/(?:j|my|w)/[^\\s<>\"']+|teams\\.(?:microsoft\\.com|cloud\\.microsoft)/(?:l/meetup-join|meet)/[^\\s<>\"']+|teams\\.live\\.com/meet/[^\\s<>\"']+|(?:[a-z0-9-]+\\.)*webex\\.com/(?:(?:[a-z0-9._-]+/)?j\\.php\\?MTID=|(?:meet|join|m)/|(?:webappng|wbxmjs/joinservice)/sites/[^/\\s<>\"']+/meeting/)[^\\s<>\"']+)"; "i")]
   | map(gsub("&amp;"; "&") | sub("[).,;:!?\\]]+$"; ""))
   | .[0];
 

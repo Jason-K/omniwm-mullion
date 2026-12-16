@@ -18,8 +18,8 @@ local function trim(text: string): string
     return (string.gsub(text, "^%s*(.-)%s*$", "%1"))
 end
 
--- The video service of a call link: "Google Meet", "Zoom" or "Microsoft
--- Teams". Judged by the link's host, so a lookalike such as evilzoom.us or
+-- The video service of a call link: "Google Meet", "Zoom", "Microsoft
+-- Teams" or "Webex". Judged by the link's host, so a lookalike such as evilzoom.us or
 -- zoom.us.example.com is not one; nil for anything else, http included.
 -- The scheme is matched in any case, as the helper finds links. The host may
 -- end the link (https://meet.google.com) or carry a port (zoom.us:443); a
@@ -39,8 +39,10 @@ function links.service(url: string): string?
         return "Google Meet"
     elseif host == "zoom.us" or string.sub(host, -8) == ".zoom.us" then
         return "Zoom"
-    elseif host == "teams.microsoft.com" or host == "teams.live.com" then
+    elseif host == "teams.microsoft.com" or host == "teams.live.com" or host == "teams.cloud.microsoft" then
         return "Microsoft Teams"
+    elseif host == "webex.com" or string.sub(host, -10) == ".webex.com" then
+        return "Webex"
     end
     return nil
 end
@@ -119,7 +121,7 @@ function links.link(list: { any }?, event: { start: number, title: string?, cale
 end
 
 -- How long a helper meeting without an end counts as on, as the helper
--- counts it (ENDLESS in widgets/helper/provider.zsh and meetings.jq).
+-- counts it (ENDLESS in widgets/helper/meetings.zsh and meetings.jq).
 local ENDLESS = 15 * 60
 
 -- When a helper meeting is over: its end, or ENDLESS after its start when
@@ -177,7 +179,7 @@ end
 
 -- The meeting alert: when the meeting card (meetings.alertCard) shows and
 -- what it says. A minute before a meeting with a call, the helper
--- (widgets/helper, meeting_card in provider.zsh) publishes the meeting as
+-- (widgets/helper, meeting_card in meetings.zsh) publishes the meeting as
 -- the shell value mullion.alert, { at, title, start, finish, url }, then
 -- runs "shell trigger live alert": the Live Activity capsule's panel opens
 -- beside it (see "Opening the card" below), and shows the card instead of
@@ -191,7 +193,7 @@ export type Alert = {
     start: number,
     finish: number, -- when it is over: its end, or 15 minutes in without one (links.ends)
     url: string?, -- a call link of a known service (links.service), else nil
-    service: string?, -- "Google Meet", "Zoom" or "Microsoft Teams"
+    service: string?, -- as links.service names it
 }
 
 -- The alert the helper published, or nil when there is none or it is not

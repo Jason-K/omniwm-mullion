@@ -8,7 +8,7 @@
 # inside it counts. Strings and comments are read as Luau reads them, so a
 # brace or -- inside a string, or anything in a comment, counts for
 # nothing (as in shortcuts.awk).
-# Used by provider.zsh (omniwm_icon); tested in tests/helper.test.zsh.
+# Used by menubar.zsh (omniwm_icon); tested in tests/helper.test.zsh.
 
 # ---- Luau tokens (the same in status-icon.awk and shortcuts.awk) ----
 # Each line is split into tokens: tt[n] is "name" (a word or number),

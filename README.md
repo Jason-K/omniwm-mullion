@@ -71,7 +71,7 @@ OmniWM runs the helper's `provider.zsh` only while it approves the script's exac
 make install APPROVE=1
 ```
 
-It shows the diff from the approved copy (from the install backups; the whole script when none holds it) and asks before it writes the new SHA-256. It needs a terminal to ask; without one it only tells you, as a plain `make install` does.
+It shows the diff from the approved copy, of `provider.zsh` and of every file it loads (from the install backups; the whole script when none holds it), and asks before it writes the new SHA-256. It needs a terminal to ask; without one it only tells you, as a plain `make install` does.
 
 For automated updates, such as a script or a scheduled job, say so explicitly:
 

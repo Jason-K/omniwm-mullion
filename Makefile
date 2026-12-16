@@ -21,7 +21,7 @@ ifeq ($(strip $(STYLE)),)
 $(error STYLE must not be empty)
 endif
 
-.PHONY: check check-style check-swift format lint lint-swift test test-scripts test-swift install uninstall
+.PHONY: check check-style check-swift format lint lint-swift pin test test-scripts test-swift install uninstall
 
 # check-style type-checks the style, the Luau tests and the Flex recipes
 # against OmniWM's definitions (tools/check.sh); check-swift builds the
@@ -43,9 +43,14 @@ format:
 	@swift format --in-place --recursive --configuration helper/.swift-format \
 		helper/Package.swift helper/Sources helper/Tests
 
+# After editing a file the helper's provider.zsh loads: its new SHA-256.
+pin:
+	@sh tools/pin.sh
+
 # shellcheck for tools/*.sh and actionlint for the workflows, each skipped
 # with a warning when not installed. The zsh tests are checked by running.
 lint:
+	@sh tools/pin.sh check
 	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x tools/*.sh; \
 	else echo "lint: shell skipped (shellcheck not installed)"; fi
 	@if command -v actionlint >/dev/null 2>&1; then actionlint; \

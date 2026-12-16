@@ -11,7 +11,8 @@
 #   approve.sh approve <style folder> <backups folder>
 #     Carries an existing approval forward to the installed script: shows
 #     the diff from the approved copy (found among the install backups, or
-#     the whole script when none holds it), asks, then writes the new
+#     the whole script when none holds it) and of the files it loads (named
+#     with their SHA-256 in its SOURCE_SHA256), asks, then writes the new
 #     SHA-256 into that one entry. It needs a terminal to ask; without one
 #     it only says so, as check does.
 #   approve.sh unattended <style folder> <backups folder>
@@ -182,6 +183,32 @@ fi
 status=0
 diff -u -L "${approved:-/dev/null}" -L "$script" "$from" "$snap/provider.zsh" || status=$?
 [ "$status" -le 1 ] || fail "could not show the diff; left as it is"
+# The files beside it: the approval covers those it loads through their
+# SHA-256 in it, so each changed one is shown too, against the backup's copy
+# when the approved script names that one's SHA-256, else whole. Found by
+# looking in the folder, not by reading the script's list, so none is missed.
+# One the script does not name cannot be what it loads: nothing is approved.
+(cd "$folder" && find . -type f ! -name provider.zsh ! -name '*.luau' ! -name .DS_Store | sort) >"$snap/parts"
+while IFS= read -r name; do
+    name=${name#./}
+    cp "$folder/$name" "$snap/part" || fail "could not read $folder/$name; left as it is"
+    want=$(sum "$snap/part")
+    grep -qF "$want" "$snap/provider.zsh" \
+        || fail "$folder/$name is not the file provider.zsh names; left as it is (run make pin, then make install)"
+    from=/dev/null
+    label=/dev/null
+    if [ -n "$approved" ]; then
+        grep -qF "$want" "$snap/approved.zsh" && continue
+        if cp "$(dirname "$approved")/$name" "$snap/part.approved" 2>/dev/null \
+            && grep -qF "$(sum "$snap/part.approved")" "$snap/approved.zsh"; then
+            from=$snap/part.approved
+            label=$(dirname "$approved")/$name
+        fi
+    fi
+    status=0
+    diff -u -L "$label" -L "$folder/$name" "$from" "$snap/part" || status=$?
+    [ "$status" -le 1 ] || fail "could not show the diff of $name; left as it is"
+done <"$snap/parts"
 if [ "$mode" = approve ]; then
     printf 'Approve this provider.zsh in OmniWM? [y/N] '
     read -r answer || answer=

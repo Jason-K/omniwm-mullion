@@ -263,6 +263,40 @@ settings "{ command = { \"provider.zsh\" }, name = \"helper\", denied = false, s
 approve >/dev/null
 check "last field: approved" "$(grep -c "sha256 = \"$NEW\"" $OMNIWM_SETTINGS)" "1"
 
+# The files provider.zsh loads are shown too: a changed one against the
+# backup's copy, a new one whole, an unchanged one not at all.
+helper=$DEST/widgets/helper
+backup=$BACKUPS/make-mullion-2/widgets/helper
+mkdir -p $backup
+pin() { print -r -- "    $2 $(sha $1/$2)" }
+for folder in $backup $helper; do
+    print -r -- 'same words' >|$folder/same.awk
+done
+print -r -- 'part old' >|$backup/part.zsh
+print -r -- 'part new' >|$helper/part.zsh
+print -r -- 'added file' >|$helper/added.jq
+print -rl -- 'pins 1' "$(pin $backup same.awk)" "$(pin $backup part.zsh)" >|$backup/provider.zsh
+print -rl -- 'pins 2' "$(pin $helper same.awk)" $'\t'"$(pin $helper part.zsh)" "$(pin $helper added.jq)" >|$helper/provider.zsh
+pinned=$(sha $backup/provider.zsh)
+settings "$(entry helper $helper $pinned false)"
+out=$(approve)
+check "parts: approved" "$(grep -c "sha256 = \"$(sha $helper/provider.zsh)\"" $OMNIWM_SETTINGS)" "1"
+check "parts: changed one shown" "$(grep -cE '^(-part old|\+part new)$' <<<$out)" "2"
+check "parts: new one whole" "$(grep -c '^+added file' <<<$out)" "1"
+check "parts: unchanged one not shown" "$(grep -c 'same words' <<<$out)" "0"
+# A backup's file that is not the one approved is no baseline.
+print -r -- 'part new' >|$backup/part.zsh
+settings "$(entry helper $helper $pinned false)"
+out=$(approve)
+check "parts: other baseline, shown whole" "$(grep -c '^+part new' <<<$out)" "1"
+# An installed file other than the one provider.zsh names: not approved.
+print -r -- 'part swapped' >|$helper/part.zsh
+settings "$(entry helper $helper $pinned false)"
+out=$(approve 2>&1)
+check "parts: swapped, fails" "$?" "1"
+check "parts: swapped, said" "$(grep -c 'part.zsh is not the file' <<<$out)" "1"
+check "parts: swapped, not approved" "$(grep -c "sha256 = \"$pinned\"" $OMNIWM_SETTINGS)" "1"
+
 # An empty OMNIWM_SETTINGS is a mistake, not the real settings.luau.
 OMNIWM_SETTINGS= sh $ROOT/tools/approve.sh check $DEST $BACKUPS >/dev/null 2>&1
 check "empty settings path: refused" "$?" "2"

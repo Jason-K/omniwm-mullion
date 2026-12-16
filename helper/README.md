@@ -48,7 +48,7 @@ Why two binaries: turning library validation off lets a process load libraries n
 {"protocol":1,"version":"0.1.3","features":["watch-hyper","idevices"]}
 ```
 
-The provider asks each binary once, by its resolved path, which `brew upgrade` changes. It uses only the features listed, and only when `protocol` is the one it speaks (`MH_PROTOCOL` in `provider.zsh`).
+The provider asks each binary once, by its resolved path, which `brew upgrade` changes. It uses only the features listed, and only when `protocol` is the one it speaks (`MH_PROTOCOL` in `devices.zsh`).
 
 - Raise `protocol` only when an existing command's arguments or output change incompatibly. Then raise `MH_PROTOCOL` in the same change.
 - A new command adds a feature name and keeps the protocol.
@@ -73,7 +73,7 @@ To try `idevices` from a build, run `.build/debug/mullion-helper idevices --rout
 1. Put its logic in `Sources/MullionHelperCore`, with tests in `Tests/MullionHelperCoreTests`.
 2. Put its glue in a new file in `Sources/mullion-helper`, and a `case` in `main.swift` (plus a usage line). A command that loads a third-party library gets its own executable instead, as `idevices` does.
 3. Append its feature name to `Capabilities.features`.
-4. In `provider.zsh`, run it only when its feature is listed: `[[ -n ${mh_features[<name>]:-} ]]`.
+4. In the helper script (`devices.zsh` or a file of its own, then `make pin`), run it only when its feature is listed: `[[ -n ${mh_features[<name>]:-} ]]`.
 5. Document it here and in `docs/optional-dependencies.md`.
 
 ## Release

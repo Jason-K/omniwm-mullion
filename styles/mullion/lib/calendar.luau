@@ -13,7 +13,7 @@
 --   events of the week instead, so it is never empty while some are coming;
 -- * an event's countdown ("In 15 min") follows its times under the title,
 --   where a long title can't cut it off;
--- * the next meeting names its Google Meet, Zoom or Teams call (links read
+-- * the next meeting names its Google Meet, Zoom, Teams or Webex call (links read
 --   by the Mullion helper, widgets/helper) and gets a Join button from 30
 --   minutes before it starts.
 -- * under the agenda, Apple Reminders that are overdue or due today, with

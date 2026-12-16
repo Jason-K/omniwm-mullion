@@ -35,6 +35,25 @@ check "teams classic" "$(link_of 'https://teams.microsoft.com/l/meetup-join/19%3
     "https://teams.microsoft.com/l/meetup-join/19%3a/0?context=x"
 check "teams meet" "$(link_of 'https://teams.microsoft.com/meet/123?p=abc')" "https://teams.microsoft.com/meet/123?p=abc"
 check "teams live" "$(link_of 'https://teams.live.com/meet/9876')" "https://teams.live.com/meet/9876"
+check "teams cloud" "$(link_of 'https://teams.cloud.microsoft/meet/123?p=abc')" "https://teams.cloud.microsoft/meet/123?p=abc"
+check "teams cloud classic" "$(link_of 'https://teams.cloud.microsoft/l/meetup-join/19%3a/0')" "https://teams.cloud.microsoft/l/meetup-join/19%3a/0"
+check "teams cloud lookalike" "$(link_of 'https://teams.cloud.microsoft.evil.com/meet/1')" "none"
+check "webex" "$(link_of 'https://acme.webex.com/acme/j.php?MTID=m12ab')" "https://acme.webex.com/acme/j.php?MTID=m12ab"
+check "webex personal room" "$(link_of 'https://acme.webex.com/meet/some.one')" "https://acme.webex.com/meet/some.one"
+check "webex web app" "$(link_of 'https://acme.webex.com/webappng/sites/acme/meeting/info/12ab')" "https://acme.webex.com/webappng/sites/acme/meeting/info/12ab"
+check "webex help and dial-in" "$(link_of 'https://help.webex.com/article/1 https://acme.webex.com/acme/globalcallin.php?MTID=m1')" "none"
+check "webex lookalike" "$(link_of 'https://evilwebex.com/meet/1 https://webex.com.evil.com/meet/1')" "none"
+# Outlook Safe Links: the wrapped link, decoded once, held to the same hosts.
+safe=https://eur01.safelinks.protection.outlook.com
+check "safe link" "$(link_of "Join <$safe/?url=https%3A%2F%2Fteams.microsoft.com%2Fl%2Fmeetup-join%2F19%253ameeting_x%2540thread.v2%2F0%3Fcontext%3D%257b%2522Tid%2522%257d&data=05%7C01&reserved=0> now")" \
+    "https://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0?context=%7b%22Tid%22%7d"
+check "safe link in HTML" "$(link_of "<a href=\"$safe/?url=https%3A%2F%2Facme.zoom.us%2Fj%2F1%3Fpwd%3Dx%26from%3Daddon&amp;amp;data=05\">join</a>")" \
+    "https://acme.zoom.us/j/1?pwd=x&from=addon"
+check "safe link, url not first" "$(link_of "$safe/ap/t-1/?x=1&url=https%3A%2F%2Fzoom.us%2Fj%2F1&data=0")" "https://zoom.us/j/1"
+check "safe link order" "$(link_of "$safe/?url=https%3A%2F%2Fzoom.us%2Fj%2F1&data=0 https://zoom.us/j/2")" "https://zoom.us/j/1"
+check "safe link to a lookalike" "$(link_of "$safe/?url=https%3A%2F%2Fevilzoom.us%2Fj%2F1&data=0")" "none"
+check "safe link lookalike" "$(link_of 'https://safelinks.protection.outlook.com.evil.com/?url=https%3A%2F%2Fzoom.us%2Fj%2F1')" "none"
+check "safe link keeps unsafe escapes" "$(link_of "$safe/?url=https%3A%2F%2Fzoom.us%2Fj%2F1%3Fa%3D%22%3C%0A%20b&data=0")" "https://zoom.us/j/1?a=%22%3C%0A%20b"
 check "html escapes" "$(link_of '<a href="https://zoom.us/j/1?a=1&amp;b=2">join</a>')" "https://zoom.us/j/1?a=1&b=2"
 check "trailing punctuation" "$(link_of 'Join (https://zoom.us/j/1).')" "https://zoom.us/j/1"
 check "no link" "$(link_of 'Lunch at the usual place')" "none"
@@ -136,7 +155,7 @@ real_meetings_notify=$functions[meetings_notify]
 # ---- The files the provider loads: checked by their SHA-256 ----
 
 # The hashes in provider.zsh are the files' own: after editing one of
-# them, update SOURCE_SHA256.
+# them, run make pin.
 for name in ${(k)SOURCE_SHA256}; do
     check "hash of $name" "$(/usr/bin/shasum -a 256 $HELPER_DIR/$name | cut -d' ' -f1)" "$SOURCE_SHA256[$name]"
 done
@@ -145,12 +164,33 @@ verify_sources
 check "copies used" "$(source_ok meetings.jq && source_path meetings.jq)" "$JOBS/src/meetings.jq"
 # A changed file is reported and not used.
 mkdir -p $WORK/changed
-cp $HELPER_DIR/*.(awk|jq) $WORK/changed/
+cp $HELPER_DIR/*.(zsh|awk|jq) $WORK/changed/
 print '# changed' >>$WORK/changed/meetings.jq
 check "changed file reported" "$(HERE=$WORK/changed verify_sources)" \
     '["state","error","meetings.jq is not the file this helper was approved with: reinstall Mullion"]'
 HERE=$WORK/changed verify_sources >/dev/null
 check "changed file not used" "$(source_ok meetings.jq || print no)" "no"
+# The temporary folder's path may hold spaces.
+mkdir -p "$WORK/with space"
+check "temporary folder with a space" "$(zsh -c 'mktemp() { command mktemp -d "$work/with space/XXXXXX" }
+    work=$2; source "$1"; print -r -- $+functions[hyper_start]' zsh $HELPER_DIR/provider.zsh $WORK 2>&1)" "1"
+# make pin: a stale hash is told (make install stops on it), then updated.
+mkdir -p $WORK/pin
+cp $HELPER_DIR/*.(zsh|awk|jq) $WORK/pin/
+print '# changed' >>$WORK/pin/airpods.zsh
+HELPER_DIR=$WORK/pin sh $ROOT/tools/pin.sh check 2>/dev/null
+check "pin: stale one told" "$?" "1"
+HELPER_DIR=$WORK/pin sh $ROOT/tools/pin.sh
+check "pin: updated" "$(HELPER_DIR=$WORK/pin sh $ROOT/tools/pin.sh check 2>&1; print $?)" "0"
+# A changed part (.zsh) is never run: the helper says so and ends.
+mkdir -p $WORK/part
+cp $HELPER_DIR/*.(zsh|awk|jq) $WORK/part/
+print -r -- 'print ran >>$HOME/ran' >>$WORK/part/airpods.zsh
+out=$(zsh $WORK/part/provider.zsh </dev/null 2>&1)
+check "changed part: ends" "$?" "1"
+check "changed part reported" "$out" \
+    '["state","error","airpods.zsh is not the file this helper was approved with: reinstall Mullion"]'
+check "changed part not run" "$([[ -e $HOME/ran ]] && print ran || print no)" "no"
 check "unchanged file used" "$(source_ok status-icon.awk && print yes)" "yes"
 verify_sources
 
@@ -473,6 +513,9 @@ check "service zoom subdomain" "$(call_service 'https://acme.zoom.us/j/1?pwd=x';
 check "service zoom upper" "$(call_service https://ACME.ZOOM.US/j/1; print -r -- $REPLY)" "Zoom"
 check "service teams" "$(call_service https://teams.microsoft.com/l/meetup-join/x; print -r -- $REPLY)" "Microsoft Teams"
 check "service teams live" "$(call_service https://teams.live.com/meet/1; print -r -- $REPLY)" "Microsoft Teams"
+check "service teams cloud" "$(call_service https://teams.cloud.microsoft/meet/1; print -r -- $REPLY)" "Microsoft Teams"
+check "service webex" "$(call_service https://acme.webex.com/meet/1; print -r -- $REPLY)" "Webex"
+check "service webex lookalike" "$(call_service https://evilwebex.com/meet/1; print -r -- $REPLY)" ""
 check "service lookalike prefix" "$(call_service https://evilzoom.us/j/1; print -r -- $REPLY)" ""
 check "service lookalike suffix" "$(call_service https://zoom.us.evil.com/j/1; print -r -- $REPLY)" ""
 

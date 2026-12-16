@@ -1,0 +1,299 @@
+-- SPDX-License-Identifier: GPL-2.0-only
+-- Copyright (C) 2026 olujicz
+--
+-- The panels no other test draws with data: Reminders in the calendar
+-- panel, Batteries, Bluetooth and Wi-Fi. What each shows when, and what its
+-- rows do. Run: make test, or
+-- zsh tests/sources.zsh && luau tests/panels.test.luau
+
+local host = require("./host")
+local check = host.check
+
+-- Every text drawn in a tree, joined with "|", in order.
+local function texts(tree: any): string
+    local found = {}
+    local function walk(node: any)
+        if type(node) ~= "table" then
+            return
+        end
+        for _, key in { "text", "title", "subtitle" } do
+            if type(node[key]) == "string" then
+                table.insert(found, node[key])
+            end
+        end
+        for _, child in node do
+            if type(child) == "table" then
+                walk(child)
+            elseif type(child) == "string" and child ~= node.kind and child ~= node.text
+                and child ~= node.title and child ~= node.subtitle then
+                -- look.promptRow(text, command, …) and look.panelTitle(text, …)
+                table.insert(found, child)
+            end
+        end
+    end
+    walk(tree)
+    return table.concat(found, "|")
+end
+
+local function has(name: string, tree: any, text: string, want: boolean?)
+    check(name, string.find(texts(tree), text, 1, true) ~= nil, want ~= false)
+end
+
+-- The first node holding exactly this text, for its colour.
+local function textNode(tree: any, text: string): any
+    if type(tree) ~= "table" then
+        return nil
+    elseif tree.text == text then
+        return tree
+    end
+    for _, child in tree do
+        local found = textNode(child, text)
+        if found then
+            return found
+        end
+    end
+    return nil
+end
+
+local function color(tree: any, text: string): string?
+    local node = textNode(tree, text)
+    return node and node.color
+end
+
+-- The first node that does something on a click with this help text.
+local function button(tree: any, help: string): any
+    if type(tree) ~= "table" then
+        return nil
+    elseif tree.help == help and tree.onClick then
+        return tree
+    end
+    for _, child in tree do
+        local found = button(child, help)
+        if found then
+            return found
+        end
+    end
+    return nil
+end
+
+local function context(data: { [string]: any }): any
+    local ctx = host.ctx(data)
+    ctx.format = {
+        date = function(t: number, format: string?): string
+            return (os.date(if format == "yyyyMMdd" then "!%Y%m%d" elseif format == "jmm" then "!%H:%M"
+                elseif format == "EEEdMMM" then "!%d.%m" else "!%d.%m %H:%M", t)) :: string
+        end,
+        percent = function(v: number): string
+            return string.format("%d%%", math.round(v * 100))
+        end,
+        number = function(v: number, digits: number): string
+            return string.format("%." .. digits .. "f", v)
+        end,
+        measure = function(text: string): number
+            return #text * 7
+        end,
+    }
+    return ctx
+end
+
+-- ---- Reminders ----
+
+do
+    local reminders = host.lib("mullion/reminders")
+    local DAY = 86400
+    local midnight = host.now - host.now % DAY
+    local noon = midnight + DAY / 2
+    local real = host.now
+    host.now = noon
+    local function item(id: string, due: number?, more: { [string]: any }?): any
+        local made: { [string]: any } = { id = id, title = "Task " .. id, due = due, allDay = false, list = "Home",
+            color = "#FF0000FF", priority = 0, canComplete = true }
+        for key, value in more or ({} :: { [string]: any }) do
+            made[key] = value
+        end
+        return made
+    end
+    local function draw(items: { any }, more: { [string]: any }?): (any, any)
+        local data: { [string]: any } = { access = "full", items = items }
+        for key, value in more or ({} :: { [string]: any }) do
+            data[key] = value
+        end
+        local ctx = context({ reminders = data, settings = { reminders = 5 } })
+        return reminders.section(ctx, 300), ctx
+    end
+
+    check("reminders: no data, no section", reminders.section(context({}), 300), nil)
+    check("reminders: turned off", reminders.section(context({ reminders = { access = "full", items = {} },
+        settings = { reminders = 0 } }), 300), nil)
+    has("reminders: asks for access", draw({}, { access = "notDetermined" }), "reminders authorize")
+    has("reminders: refused, opens settings", draw({}, { access = "denied" }), "reminders settings")
+    has("reminders: none due", draw({ item("z", noon + DAY), item("u", nil) }), "Nothing due today")
+
+    local tree = draw({ item("old", noon - DAY), item("late", noon - 60), item("soon", noon + 60),
+        item("tomorrow", noon + DAY), item("undated", nil) })
+    check("reminders: overdue from before", host.find(tree, "reminder:old") ~= nil, true)
+    check("reminders: later today", host.find(tree, "reminder:soon") ~= nil, true)
+    check("reminders: not tomorrow's", host.find(tree, "reminder:tomorrow"), nil)
+    check("reminders: not undated ones", host.find(tree, "reminder:undated"), nil)
+    local function whenColor(id: string, when: string): any
+        local node = textNode(host.find(tree, "reminder:" .. id), when)
+        return node and node.color
+    end
+    check("reminders: overdue in red, with its day", whenColor("old", os.date("!%d.%m %H:%M", noon - DAY) :: string), "error")
+    check("reminders: overdue today in red", whenColor("late", "11:59"), "error")
+    check("reminders: not yet due in grey", whenColor("soon", "12:01"), "secondaryForeground")
+    has("reminders: one list, not named", tree, "Home", false)
+
+    tree = draw({ item("a", midnight, { allDay = true, priority = 1 }), item("b", noon, { list = "Work" }) })
+    check("reminders: all day today is not overdue",
+        color(host.find(tree, "reminder:a"), "Today"), "secondaryForeground")
+    has("reminders: priority", host.find(tree, "reminder:a"), "!!!")
+    has("reminders: two lists, named", host.find(tree, "reminder:b"), " · Work")
+
+    -- Over the limit: the rest is in Reminders.
+    local many = {}
+    for index = 1, 7 do
+        many[index] = item(tostring(index), noon + index)
+    end
+    tree = draw(many)
+    check("reminders: up to the option", host.find(tree, "reminder:6"), nil)
+    has("reminders: the rest counted", tree, "2 more in Reminders…")
+    host.reset()
+    host.find(tree, "reminders-more").onClick()
+    check("reminders: more opens the app", host.calls[1] and host.calls[1][1], "open")
+
+    -- Completing one: ticked at once, and asked for.
+    local ctx
+    tree, ctx = draw({ item("a", noon - DAY * 3), item("fixed", noon, { canComplete = false }) })
+    check("reminders: a list that can't change", button(tree, "This list can't be changed"), nil)
+    host.reset()
+    button(tree, "Complete").onClick(ctx)
+    check("reminders: completed by id", host.calls[1] and host.calls[1][2], "reminders complete a")
+    tree = reminders.section(ctx, 300)
+    check("reminders: ticked at once", button(tree, "Complete"), nil)
+    check("reminders: dimmed at once", host.find(tree, "reminder:a").opacity, 0.55)
+    -- A repeating one keeps its id and comes back with its next date.
+    ctx.data.reminders = { access = "full", items = { item("a", noon - DAY * 2) } }
+    tree = reminders.section(ctx, 300)
+    check("reminders: the next repeat is unticked", button(tree, "Complete") ~= nil, true)
+    -- A refused completion: unticked again, with the reason.
+    button(tree, "Complete").onClick(ctx)
+    ctx.data.reminders = { access = "full", items = { item("a", noon - DAY * 2) }, error = "Not allowed" }
+    tree = reminders.section(ctx, 300)
+    check("reminders: a failed one is unticked", button(tree, "Complete") ~= nil, true)
+    has("reminders: and says why", tree, "Not allowed")
+    host.now = real
+end
+
+-- ---- Batteries ----
+
+do
+    local panel = host.lib("mullion/batteries-panel").panel
+    -- OmniWM's battery.model: nil without a battery.
+    host.lib("battery").model = function(ctx: any): any
+        return if ctx.data.battery then { level = ctx.data.battery, charging = ctx.data.charging == true,
+            status = "Status", settings = "battery settings" } else nil
+    end
+
+    has("batteries: nothing to show", panel(context({})), "No connected device reports its battery.")
+    local tree = panel(context({ bluetooth = { access = "notDetermined", devices = {} } }))
+    has("batteries: asks for Bluetooth", tree, "bluetooth authorize")
+    has("batteries: asking, not empty", tree, "No connected device", false)
+
+    tree = panel(context({ battery = 18, power = { source = "battery", remaining = 125, full = 30, health = 75,
+        cycles = 312, temperature = 30.4, watts = -7.25, lowPower = true } }))
+    check("batteries: low in orange", color(tree, "18%"), "warning")
+    has("batteries: time left", tree, "Time Remaining 2h 5m")
+    has("batteries: cycles", tree, "312")
+    has("batteries: temperature", tree, "30°")
+    has("batteries: draw", tree, "7.2 W")
+    has("batteries: low power", tree, "Low Power")
+    check("batteries: worn health in orange", color(tree, "75%"), "warning")
+    check("batteries: opens settings", (button(tree, "Open Battery Settings") or {} :: any).onClick, "battery settings")
+    has("batteries: with a Mac, no empty text", tree, "No connected device", false)
+
+    tree = panel(context({ battery = 80, charging = true, power = { source = "ac", full = 61, adapter = 96,
+        watts = 0 } }))
+    has("batteries: time to full", tree, "Time to Full 1h 1m")
+    has("batteries: no watts, the adapter's", tree, "96 W")
+    tree = panel(context({ battery = 100, charging = true, power = { source = "ac", full = 0, charged = true } }))
+    has("batteries: full, no time", tree, "Time to Full", false)
+
+    -- Devices, lowest first, AirPods by their lower bud; not disconnected ones.
+    tree = panel(context({ bluetooth = { access = "granted", devices = {
+        { name = "Keys", kind = "keyboard", connected = true, battery = 60 },
+        { name = "Pods", kind = "headphones", connected = true, left = 9, right = 50, case = 70 },
+        { name = "Away", kind = "mouse", connected = false, battery = 5 },
+    } }, vars = { ["mullion.idevices"] = host.encode({ at = host.now, devices = {
+        { id = "p", name = "Phone", kind = "iphone", level = 42, charging = true } } }) } }))
+    local drawn = texts(tree)
+    local pods, phone, keys = string.find(drawn, "Pods", 1, true), string.find(drawn, "Phone", 1, true),
+        string.find(drawn, "Keys", 1, true)
+    check("batteries: every source, lowest first", pods ~= nil and phone ~= nil and keys ~= nil
+        and pods < phone and phone < keys, true)
+    check("batteries: critical in red", color(tree, "9%"), "error")
+    has("batteries: both buds", tree, "L 9%")
+    has("batteries: not a disconnected one", tree, "Away", false)
+end
+
+-- ---- Bluetooth and Wi-Fi ----
+
+do
+    local panels = host.lib("mullion/network-panels")
+    local L = host.look
+    local settings = { { text = "Settings…", command = "x settings" } }
+    local ask = { text = "Allow access", command = "x authorize", prompt = true }
+
+    has("bluetooth: no model", panels.bluetoothRows(L, context({}), nil, 300), "Unavailable")
+    local function bluetooth(m: { [string]: any }): any
+        m.actions = m.actions or settings
+        m.devices = m.devices or {}
+        return panels.bluetoothRows(L, context({}), m, 300)
+    end
+    has("bluetooth: on, no devices", bluetooth({ power = true }), "No Devices")
+    has("bluetooth: off, says nothing of devices", bluetooth({ power = false }), "No Devices", false)
+    local rows = bluetooth({ power = true, actions = { settings[1], ask } })
+    has("bluetooth: no access, not \"No Devices\"", rows, "No Devices", false)
+    has("bluetooth: asks for access", rows, "x authorize")
+    local drawn = texts(rows)
+    check("bluetooth: the prompt above settings", (string.find(drawn, "Allow access", 1, true) or math.huge)
+        < (string.find(drawn, "Settings…", 1, true) or 0), true)
+    rows = bluetooth({ power = true, devices = {
+        { name = "Magic Mouse", kind = "other", connected = true, battery = 15, batteryText = "15%", lowBattery = true },
+        { name = "Speaker", kind = "speaker", connected = false },
+    } })
+    has("bluetooth: device", rows, "Magic Mouse")
+    has("bluetooth: its battery", rows, "15%")
+    has("bluetooth: one not connected too", rows, "Speaker")
+
+    has("wifi: no model", panels.wifiRows(L, context({}), nil, 300), "Unavailable")
+    local function wifi(m: { [string]: any }, data: any?, back: any?): any
+        m.actions, m.details, m.level = settings, m.details or {}, 2
+        return panels.wifiRows(L, context({ wifi = data }), m, 300, back)
+    end
+    has("wifi: off, no network line", wifi({ available = true, power = false }), "Not Connected", false)
+    has("wifi: on, not connected", wifi({ available = true, power = true }), "Not Connected")
+    has("wifi: the network's name", wifi({ available = true, power = true, connected = true, name = "Attic" }), "Attic")
+    rows = wifi({ wired = true, available = false })
+    has("wifi: Ethernet", rows, "Ethernet")
+    has("wifi: Ethernet only, no Wi-Fi", rows, "Wi-Fi", false)
+
+    -- In Control Center: one Back button, on the first header.
+    local back = function() end
+    rows = wifi({ wired = true, available = true, power = false }, nil, back)
+    local count = 0
+    local function walk(node: any)
+        if type(node) == "table" then
+            if node.help == "Back" and node.onClick == back then
+                count += 1
+            end
+            for _, child in node do
+                walk(child)
+            end
+        end
+    end
+    walk(rows)
+    check("wifi: one Back", count, 1)
+end
+
+host.done("panels")
