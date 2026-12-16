@@ -77,6 +77,31 @@ do
         lyrics = { access = "ok", status = "loading", message = "Loading lyrics…" } })), "panel-lyrics"), nil)
     check("browser: lyrics found, section",
         host.find(rows(model({ bundle = "com.apple.Safari", lyrics = lyrics })), "panel-lyrics") ~= nil, true)
+
+    -- No system Now Playing: "Nothing is playing" shows only when no background
+    -- player rows are listed.
+    local function hasText(tree, want: string): boolean
+        if type(tree) ~= "table" then
+            return false
+        end
+        if tree.text == want then
+            return true
+        end
+        for _, child in pairs(tree) do
+            if hasText(child, want) then
+                return true
+            end
+        end
+        return false
+    end
+    local emptyRows = panel.rows(host.look, host.ctx(), nil, 300)
+    check("idle without players: shows Nothing is playing", hasText(emptyRows, "Nothing is playing"), true)
+    local behindCtx = host.ctx()
+    behindCtx.state.playersBehind = { { id = "spotify", app = "Spotify", bundle = "com.spotify.client",
+        title = "Numb", artist = "Linkin Park", playing = true } }
+    local behindRows = panel.rows(host.look, behindCtx, nil, 300)
+    check("idle with playing app: omits Nothing is playing", hasText(behindRows, "Nothing is playing"), false)
+    check("idle with playing app: shows player row", host.find(behindRows, "panel-player:spotify") ~= nil, true)
 end
 
 if failures > 0 then

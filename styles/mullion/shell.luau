@@ -60,14 +60,14 @@ return {
         "power",
         -- Hidden menu bar items, while OmniWM's Hidden Bar is on.
         "tray",
-        -- Notifications bell (hidden while in the macOS menu bar; kept above
-        -- controls so its hidden anchor never widens the gap above Clock).
+        -- Notifications bell and Control Center (hidden while in the macOS
+        -- menu bar; kept above controls so their hidden 1x1 anchors never
+        -- widen the gap above Clock).
         "notifications",
-        -- Unified System & Connectivity capsule (Wi-Fi, Bluetooth, keyboard
-        -- layout, batteries, volume), flowing into Control Center and Clock
-        -- with even spacing, matching macOS's menu bar order.
-        "controls",
         "control-center",
+        -- Unified System & Connectivity capsule (Wi-Fi, Bluetooth, keyboard
+        -- layout, batteries, volume), flowing into Clock with even spacing.
+        "controls",
         -- Hours over minutes and the date; click for the calendar. Owns the
         -- bottom corner anchor.
         "clock",

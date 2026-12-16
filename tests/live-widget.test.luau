@@ -429,6 +429,12 @@ do
     local zero = host.widget("live").render(ringCtx(0))
     check("ring at 0: tile", find(zero, "meeting") ~= nil, true)
     check("ring at 0: no minutes", find(zero, "meeting-minutes"), nil)
+    check("ring at 0: no empty ring", find(zero, "meeting-ring"), nil)
+    local lightHotCtx = ringCtx(3 * 60)
+    lightHotCtx.data.appearance = "light"
+    local lightHot = host.widget("live").render(lightHotCtx)
+    local hotTrack = find(lightHot, "meeting-track")
+    check("ring light hot: translucent white track", hotTrack and hotTrack.border, "#FFFFFF40")
 end
 
 -- Keep Awake, Secure Input and Wi-Fi tiles: what a click does. Wi-Fi needs a
@@ -447,6 +453,9 @@ do
     check("secure input: tile", secure ~= nil, true)
     check("secure input: no click", secure and secure.onClick, nil)
     check("secure input: help fits", secure and #secure.help <= 75, true)
+    local omniwmShown = menubarVars({ at = host.now, items = {}, modes = { omniwm = "always" } })
+    local secureDup = find(live.render(host.ctx({ vars = omniwmShown, bar = { style = { secureInput = true } } })), "secure-input")
+    check("secure input: skipped when omniwm tile shows", secureDup, nil)
 
     local wifiLive = host.widget("live")
     local wifiCtx = host.ctx({ vars = NEVER, wifi = { power = false }, media = { playing = true }, mediaState = PLAYING })

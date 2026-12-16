@@ -113,6 +113,7 @@ export type GaugeOpts = {
     size: number,
     fraction: number,
     color: string,
+    trackColor: string?,
     center: Element?,
 }
 
@@ -139,7 +140,7 @@ function gauges.ringStack(ctx: Context?, opts: GaugeOpts, track: string, arc: st
             h = ringSize,
             viewBox = { 0, 0, 24, 24 },
             d = track,
-            border = glass.emptyTrack(ctx),
+            border = opts.trackColor or glass.emptyTrack(ctx),
             borderWidth = stroke,
             decorative = true,
         },

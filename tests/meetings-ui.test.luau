@@ -70,7 +70,9 @@ local alert = { at = NOW, title = "Standup", start = NOW + 120, finish = NOW + 1
 local card = meetings.alertCard(host.ctx({}), alert, "shell toggle live")
 local join, dismiss = find(card, "join"), find(card, "dismiss")
 check("card: join button", type(join and join.onClick), "function")
-check("card: dismiss button", type(dismiss and dismiss.onClick), "function")
+check("card: ignore button", type(dismiss and dismiss.onClick), "function")
+check("card: ignore label", dismiss and dismiss[2] and dismiss[2][1] and dismiss[2][1].text, "Ignore")
+check("card: ignore tooltip", dismiss and dismiss.help, "Ignore this meeting: hides its tile and alert")
 
 host.reset()
 join.onClick(host.ctx({ media = { playing = true } }))

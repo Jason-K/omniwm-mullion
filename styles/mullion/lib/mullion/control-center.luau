@@ -474,7 +474,7 @@ local function togglesRow(L, ctx, outerW: number)
                 w = outerW - PILL_H * 3 - GAP * 3, h = PILL_H, active = true,
                 tint = power.tint(level, charging) or "success",
                 symbol = L.batterySymbol(level, charging), title = ctx.format.percent(level / 100),
-                subtitle = "Battery", onClick = "battery settings",
+                subtitle = "Battery", onClick = "battery settings", help = "Open Battery Settings",
             }) }
     end
 

@@ -432,16 +432,18 @@ function media.rows(L, ctx, fresh, contentW: number, opts: { lyrics: boolean?, t
         state.panelHasLyrics = nil
         state.panelTrack = nil
         state.panelTrackAt = nil
-        local idle = L.text{ text = "Nothing is playing", size = 13, color = "secondaryForeground" }
+        local players = playerRows(L, ctx, contentW)
         local rows: { [any]: any } = if opts and opts.title == false
-            then { w = glass.panelOuter(contentW), gap = 10, idle }
+            then { w = glass.panelOuter(contentW), gap = 10 }
             else { w = glass.panelOuter(contentW), gap = 10,
                 L.panelTitle("Media", contentW),
-                glass.divider(ctx, contentW),
-                idle }
-        -- Music that plays though no app is in Now Playing (hold.behind).
-        for _, row in playerRows(L, ctx, contentW) do
-            rows[#rows + 1] = row
+                glass.divider(ctx, contentW) }
+        if #players > 0 then
+            for _, row in players do
+                rows[#rows + 1] = row
+            end
+        else
+            rows[#rows + 1] = L.text{ text = "Nothing is playing", size = 13, color = "secondaryForeground" }
         end
         return rows
     end

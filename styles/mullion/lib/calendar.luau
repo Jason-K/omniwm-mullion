@@ -231,6 +231,7 @@ local function agendaRow(event, width: number)
     local textRoom = width - 22 - (if join then 32 else 0)
     local whenRoom = if event.countdown then math.max(40, textRoom - 68) else textRoom
     local row = { w = width, gap = 8, pad = 3, radius = look.radius(8), hover = look.hover, onClick = event.open,
+        help = "Open in Calendar",
         opacity = if event.past then 0.55 else nil,
         ui.box{ w = 3, h = 26, radius = 1.5, fill = event.color },
         ui.column{ gap = 2, center = false,
@@ -277,7 +278,7 @@ local function upcomingCard(event, width: number)
         look.text{ text = detail, size = 11, color = "secondaryForeground", maxWidth = room } }
     return ui.column(look.pressable({ w = width, pad = 10, radius = 14, fill = "accent/0.14",
         hover = "accent/0.20", pressFill = "accent/0.26",
-        center = false, onClick = event.open,
+        center = false, onClick = event.open, help = "Open in Calendar",
         ui.row{ w = inner, gap = 8, text,
             if join then meetings.joinButton(join) else nil },
         -- How far a running meeting has got.

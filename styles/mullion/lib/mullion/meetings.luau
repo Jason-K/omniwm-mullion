@@ -361,10 +361,10 @@ function meetings.alertCard(ctx: Context, a: Card, close: string)
     local three = eventId ~= nil and a.url ~= nil
     local width = if three then BUTTON_W3 else BUTTON_W
     local dismiss = answer()
-    buttons[1] = cardButton("dismiss", "Dismiss", nil, false, width, function(clicked: Context)
+    buttons[1] = cardButton("dismiss", "Ignore", nil, false, width, function(clicked: Context)
         meetings.ignore(a)
         dismiss(clicked)
-    end, "Ignore this meeting")
+    end, "Ignore this meeting: hides its tile and alert")
     if eventId then
         -- The full label does not fit a third of the row.
         buttons[2] = cardButton("open-event", if three then "Calendar" else "Open in Calendar", nil, false, width, function()

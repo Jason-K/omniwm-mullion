@@ -56,7 +56,7 @@ end
 -- The meeting countdown on the vertical bar: a closed ring draining to the
 -- start around `center` (the minutes left, or the event's symbol).
 local function meetingGaugeTile(ctx: Context, size: number, fraction: number, center: any, color: string,
-    props: { [any]: any })
+    trackColor: string?, props: { [any]: any })
     local ringSize = gauges.compactRingSize(size)
     props.key = "meeting"
     props.h = size
@@ -65,6 +65,7 @@ local function meetingGaugeTile(ctx: Context, size: number, fraction: number, ce
         size = ringSize,
         fraction = fraction,
         color = color,
+        trackColor = trackColor,
         center = center,
     })
     return slot(size, ring, props, ctx)
@@ -177,23 +178,32 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
         local glyphColor = if tileColor and statusKind then look.statusInk(tileColor, ctx) else tileColor
         if vertical then
             local ringColor = glyphColor or look.controlTint
-            local ringSize = gauges.compactRingSize(size)
-            local center = if minutes >= 1 and minutes <= 99
-                then ui.text{ key = "meeting-minutes", text = tostring(minutes),
-                    size = math.max(10, math.round(ringSize * 0.40)), weight = "semibold", style = "rounded",
-                    color = ringColor }
-                else look.barGlyph(ctx, { name = if callUrl then "video.fill" else "calendar",
-                    size = math.max(10, math.round(ringSize * 0.44)), color = ringColor })
-            items[#items + 1] = meetingGaugeTile(ctx, size, gauges.meetingFraction(remaining, if soon > 0 then soon else SOON),
-                center, ringColor, {
-                    fill = fill,
-                    hover = hover,
-                    pressFill = pressFill,
-                    onClick = onClick,
-                    popout = true,
-                    onRightClick = onRightClick,
-                    help = help,
-                })
+            local tileProps = {
+                key = "meeting",
+                h = size,
+                fill = fill,
+                hover = hover,
+                pressFill = pressFill,
+                onClick = onClick,
+                popout = true,
+                onRightClick = onRightClick,
+                help = help,
+            }
+            if minutes <= 0 then
+                items[#items + 1] = slot(size, look.barGlyph(ctx, { name = if callUrl then "video.fill" else "calendar",
+                    size = glyph, color = ringColor }), tileProps, ctx)
+            else
+                local ringSize = gauges.compactRingSize(size)
+                local center = if minutes <= 99
+                    then ui.text{ key = "meeting-minutes", text = tostring(minutes),
+                        size = math.max(10, math.round(ringSize * 0.40)), weight = "semibold", style = "rounded",
+                        color = ringColor }
+                    else look.barGlyph(ctx, { name = if callUrl then "video.fill" else "calendar",
+                        size = math.max(10, math.round(ringSize * 0.44)), color = ringColor })
+                local trackColor = if fill and glass.isLight(ctx) then "#FFFFFF40" else nil
+                items[#items + 1] = meetingGaugeTile(ctx, size, gauges.meetingFraction(remaining, if soon > 0 then soon else SOON),
+                    center, ringColor, trackColor, tileProps)
+            end
         else
             local props = { key = "meeting", onClick = onClick, popout = true, onRightClick = onRightClick,
                 fill = fill, hover = hover, pressFill = pressFill, help = help }
@@ -253,7 +263,9 @@ local function addLiveStatus(ctx: Context, items, size: number, glyph: number)
                 onRightClick = "shell menu", help = "Keep Awake is on. Click to turn it off" }, ctx), ctx)
     end
 
-    if setting(ctx, "secureInput", true) and ctx.select("bar", "style", "secureInput") then
+    -- Skipped when the OmniWM button already shows the Secure Input lock.
+    if setting(ctx, "secureInput", true) and not menubar.shows(ctx, "omniwm")
+        and ctx.select("bar", "style", "secureInput") then
         items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "lock.shield.fill", size = glyph, color = warnInk }),
             alertProps("warning", { key = "secure-input", h = size,
                 help = "Secure Input is on: a password field has it. Option shortcuts are paused" }, ctx), ctx)
