@@ -51,6 +51,20 @@ do
         "x-apple.systempreferences:com.apple.Sound-Settings.extension?input")
     local capabilities = host.manifest("mic").capabilities
     check("mic: may open links", capabilities and capabilities.files, true)
+
+    -- Without an input device OmniWM sends neither control, yet an app
+    -- (Spotifast) can still count as using the microphone: no mic tile.
+    local function tiles(data: { [string]: any }): (boolean, boolean)
+        local drawn = host.widget("mic").render(context(data))
+        return host.find(drawn, "mic") ~= nil, host.find(drawn, "camera") ~= nil
+    end
+    local micShown = tiles({ privacy = { microphone = true, camera = false }, microphone = {} })
+    check("mic: no input device, no tile", micShown, false)
+    local both, camera = tiles({ privacy = { microphone = true, camera = true }, microphone = {} })
+    check("mic: no input device beside the camera", both, false)
+    check("mic: camera stays without an input device", camera, true)
+    local volumeOnly = tiles({ privacy = { microphone = true, camera = false }, microphone = { volume = 50 } })
+    check("mic: volume but no mute still shows", volumeOnly, true)
 end
 
 -- columns: a bar per Niri column; a click focuses its focused window, or

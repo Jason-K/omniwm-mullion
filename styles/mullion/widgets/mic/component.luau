@@ -16,7 +16,11 @@ local audio = require("../lib/audio")
 return {
     views = {
         bar = function(ctx)
-            local micOn = ctx.select("privacy", "microphone") == true
+            -- An app can hold audio input open with no input device (Spotifast
+            -- does). OmniWM then sends neither a volume nor a mute; a device
+            -- with neither control looks the same and is left out too.
+            local hasMic = ctx.select("microphone", "volume") ~= nil or ctx.select("microphone", "muted") ~= nil
+            local micOn = hasMic and ctx.select("privacy", "microphone") == true
             local cameraOn = ctx.select("privacy", "camera") == true
             if not (micOn or cameraOn) then
                 return ui.box{ w = 0, h = 0 }

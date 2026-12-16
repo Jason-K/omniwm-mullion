@@ -121,6 +121,8 @@ Approve **Mullion helper** again after updating: its provider changed.
 - The meeting card opens on the display you are working on, instead of on
   any of them.
 - Right-clicking the microphone opens Sound settings at Input again.
+- The microphone tile stays hidden on a Mac without a microphone, even when
+  an app such as Spotifast has audio input open.
 
 ### mullion-helper
 
