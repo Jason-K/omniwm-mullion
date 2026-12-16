@@ -245,7 +245,8 @@ end
 
 -- Volume: scroll changes it (briefly showing the level as a number in the
 -- tile for ~1.2 s so continuous scroll steps read clearly without opening
--- the popover), click opens the sound panel, right-click the Sound menu.
+-- the popover), click opens the sound panel, middle-click mutes or unmutes,
+-- right-click opens the Sound menu.
 -- Shows the volume only: Bluetooth headphones show their own symbol, and
 -- their charge is in Batteries (and a low-battery tile). Every state is one
 -- slot under key = "volume", so the tile is never rebuilt; other outputs use

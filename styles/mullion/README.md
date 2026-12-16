@@ -26,7 +26,7 @@ A vertical bar of Liquid Glass capsules floats over the wallpaper along the left
 | OmniWM | The OmniWM menu | — | The same menu |
 | Wi-Fi, Bluetooth | Their panel | — | — |
 | Battery | Batteries panel | — | Battery settings (the Mac's battery) |
-| Volume | Sound panel | Change the volume | Sound menu: outputs, Sound Settings… |
+| Volume | Sound panel (middle-click: mute) | Change the volume | Sound menu: outputs, Sound Settings… |
 | Keyboard layout | Input Source menu | — | — |
 | AirPods orb | Switch noise control | — | — |
 | Microphone | Mute or unmute | — | Input settings |

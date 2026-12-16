@@ -339,14 +339,21 @@ end
 local VOLUME_STEP = 2
 
 -- Adds the volume button behaviour to a pill's props: scroll changes the
--- volume, click opens the sound panel (its mute button mutes).
+-- volume, click opens the sound panel, middle-click mutes or unmutes (as
+-- the panel's mute button does).
 -- inPlace: the click opens the panel as the pill's own popout, next to the
 -- button (the widget's popout shows it when ctx.state.panel is "volume");
 -- otherwise "shell trigger controls volume" opens it through controls.
 -- hudKey: optional ctx.state key for transient scroll-HUD feedback (scroll-hud.luau).
 function audio.volumeControls(props: { [any]: any }, inPlace: boolean?, hudKey: string?): { [any]: any }
-    props.onClick = function(next)
-        if inPlace then
+    props.onClick = function(next, event)
+        if event.button == "middle" then
+            if inPlace then
+                -- No panel named, so the click's popout stays closed.
+                next.state.panel = nil
+            end
+            omniwm.run("volume mute")
+        elseif inPlace then
             next.state.panel = "volume"
         else
             omniwm.run("shell trigger controls volume")

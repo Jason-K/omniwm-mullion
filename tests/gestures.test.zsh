@@ -37,6 +37,8 @@ KEPT=(
     'widgets/controls/init.luau: if event.button == "right" and event.phase == "down" then'
     'widgets/controls/init.luau: local volumeProps = menuOnRightClick('
     'widgets/controls/init.luau: props.onRightClick = ui.popout'
+    # Mute: the sound panel's mute button.
+    'lib/audio.luau: if event.button == "middle" then'
     # Input settings: the sound panel's "Sound Settings…" (Input is a tab).
     'widgets/mic/component.luau: onRightClick = audio.openInputSettings }), ctx)'
     # The OmniWM menu: the click opens it too.

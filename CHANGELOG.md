@@ -50,6 +50,7 @@ Approve **Mullion helper** again after updating: its provider changed.
   reveal delays, Mouse Warp, and what stays hidden with it.
 - Control Center's Overview includes a **System Stats…** row at the bottom
   that opens System Stats on the current display.
+- Middle-click the volume tile to mute or unmute.
 - Truncated Wi-Fi, Bluetooth and Sound output rows show their full name in a
   tooltip on hover.
 

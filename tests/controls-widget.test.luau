@@ -65,6 +65,22 @@ do
     host.check("volume hud: short", #shown.help <= MAX, true)
 end
 
+-- Middle-click mutes or unmutes without opening the panel; click opens it.
+do
+    host.reset()
+    local clickCtx = host.ctx({ volume = 40 })
+    local tile = host.find(controls.render(clickCtx), "volume")
+    tile.onClick(clickCtx, { button = "middle", phase = "up" })
+    host.check("volume middle-click: one command", #host.calls, 1)
+    host.check("volume middle-click: mutes", host.calls[1] and host.calls[1][2], "volume mute")
+    host.check("volume middle-click: no panel", controls.popout(clickCtx), nil)
+    host.reset()
+    tile.onClick(clickCtx, { button = "left", phase = "up" })
+    host.check("volume click: no command", #host.calls, 0)
+    host.check("volume click: sound panel", clickCtx.state.panel, "volume")
+    host.reset()
+end
+
 -- Triggers select the panel on every bar and toggle controls once.
 do
     host.reset()
