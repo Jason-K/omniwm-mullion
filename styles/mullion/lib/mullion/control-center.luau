@@ -4,7 +4,7 @@
 -- Native macOS 27 Golden Gate Control Center: one smoky Liquid Glass sheet,
 -- like every other Mullion popover, holding the Overview's modules. A
 -- module opens its detail in place (Wi-Fi, Bluetooth, Now Playing, Sound,
--- Displays, System Stats), with a Back button; there are no tabs.
+-- Displays, System Stats, Extras), with a Back button; there are no tabs.
 
 local footer = require("./footer")
 local glass = require("./glass")
@@ -24,8 +24,8 @@ local util = require("./util")
 local controlCenter = {}
 
 -- The details a module opens (ctx.state.overviewDetail). Wi-Fi, Bluetooth,
--- Now Playing and System Stats are drawn here from their models; Sound and
--- Displays are the widget's body (widgets/control-center/init.luau).
+-- Now Playing and System Stats are drawn here from their models; Sound,
+-- Displays and Extras are the widget's body (widgets/control-center/init.luau).
 local DETAILS = table.freeze({
     wifi = "Wi-Fi",
     bluetooth = "Bluetooth",
@@ -33,6 +33,7 @@ local DETAILS = table.freeze({
     sound = "Sound",
     displays = "Displays",
     stats = "System Stats",
+    extras = "Extras",
 })
 
 -- The detail open, or nil for the Overview: anything else stored is dropped.
@@ -626,8 +627,9 @@ end
 -- The Overview's modules, top to bottom: Now Playing is the music widget's
 -- own (media-panel.luau), without lyrics, between hairlines, under a title
 -- that opens it with lyrics; then the toggles, Display and Sound pills, and
--- a calm System Stats utility row at the bottom. That row opens a detail, not
--- the System Stats widget's own popover: with another widget's popover open, a
+-- calm System Stats and Extras rows at the bottom (Extras is here because a
+-- Mac without a battery may show no battery tile to reach it from). System
+-- Stats opens a detail, not its widget's own popover: with another widget's popover open, a
 -- click on the bar's Control Center button would open Control Center again
 -- instead of closing it.
 local function overviewModules(L, ctx, outerW: number, nowPlaying)
@@ -641,14 +643,15 @@ local function overviewModules(L, ctx, outerW: number, nowPlaying)
     items[#items + 1] = displayPill(L, ctx, outerW)
     items[#items + 1] = soundPill(L, ctx, outerW)
     items[#items + 1] = footer.row(L, "System Stats…", opener("stats"), outerW)
+    items[#items + 1] = footer.row(L, "Extras…", opener("extras"), outerW)
     return items
 end
 
 -- The Overview's height, adapting to whether Now Playing is active so an
 -- idle sheet doesn't carry ~100 pt of empty void below Sound (HIG › Popovers:
 -- make a popover only big enough to display its contents). Exact sum of the
--- 10 items (hero, divider, title, media, divider, toggles, Display, Sound,
--- footer divider, System Stats row) and the 9 gaps between them. Details keep
+-- 11 items (hero, divider, title, media, divider, toggles, Display, Sound,
+-- footer divider, System Stats row, Extras row) and the 10 gaps between them. Details keep
 -- the same height (deducting their pinned Back header + divider from the
 -- scroll viewport) so opening a detail never jumps the sheet.
 local IDLE_MEDIA_H = 16
@@ -659,7 +662,7 @@ local function overviewHeight(ctx, hasMedia: boolean): number
     local toggles = if ctx.data.battery ~= nil then PILL_H else PILL_H * 2 + GAP
     local mediaH = if hasMedia then media.ART else IDLE_MEDIA_H
     return PILL_H + hairline + TITLE_H + mediaH + hairline + toggles + 2 * SLIDER_PILL_H
-        + hairline + FOOTER_ROW_H + 9 * GAP
+        + hairline + 2 * FOOTER_ROW_H + 10 * GAP
 end
 
 -- Whether `node` is a glass.divider hairline box, so detail rows that emit a

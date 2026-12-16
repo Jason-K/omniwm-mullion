@@ -24,8 +24,8 @@ The first version in OmniWM's Community. After updating from 0.3.1, approve
   Local Control (needs a Dimmerly newer than 1.5.1). **Connect Dimmerly…** shows
   in Displays when macOS can't dim a monitor.
 - **Extras** lists the optional tools, whether each is ready, and what to do
-  when it isn't, with a button that copies the command. Open it from the
-  Batteries panel or with `shell trigger controls extras`.
+  when it isn't, with a button that copies the command. Open it from
+  Control Center, the Batteries panel or with `shell trigger controls extras`.
 - **System Stats** shows each CPU core, the load average, the memory
   breakdown, disk speeds, fans and power draw. It also opens from Control
   Center.

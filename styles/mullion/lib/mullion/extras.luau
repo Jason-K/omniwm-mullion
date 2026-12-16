@@ -5,14 +5,16 @@
 -- The Extras panel: each optional tool Mullion can use, whether it is ready,
 -- and the next step when it isn't, with a button that copies the command to
 -- paste in Terminal or opens what is needed. Mullion never runs Homebrew
--- itself. Opened by the Live Activity's helper orb, the Batteries panel's
--- "Extras…" row, and "shell trigger controls extras".
+-- itself. Opened by the Live Activity's helper orb, the "Extras…" row of the
+-- Batteries panel and of Control Center (in place), and "shell trigger
+-- controls extras".
 --
 -- What is installed comes from the helper's readings (mullion.airpods,
 -- mullion.idevices, mullion.logitech; widgets/helper), so until the helper
 -- runs the panel shows only how to approve it. Dimmerly is not read by the
--- helper: it is suggested while macOS can't dim a display, and Control
--- Center says whether it is connected.
+-- helper: it is suggested while macOS can't dim a display. Only Control
+-- Center knows whether it is connected (OmniWM keeps each widget's store
+-- apart), so only its list can say Ready.
 
 local look = require("../look")
 local footer = require("./footer")
@@ -104,22 +106,32 @@ local function logitechRow(ctx): Row
     return row
 end
 
--- Only with a display macOS can't dim.
-local function dimmerlyRow(ctx: any): Row?
+-- Only with a display macOS can't dim. displays: Control Center's rows
+-- (controlCenter.brightnessDisplays), where `dimmerly` marks one Dimmerly
+-- sets; OmniWM's own reading without them.
+local function dimmerlyRow(ctx: any, displays: { any }?): Row?
     local brightness = ctx.data.brightness
-    for _, display in (brightness and brightness.displays) or {} do
+    local connected: string? = nil
+    for _, display in displays or (brightness and brightness.displays) or {} do
+        local name = display.name or "this display"
         if display.available ~= true then
             return { key = "dimmerly", title = "External brightness", symbol = "sun.max", state = "optional",
-                text = "Dimmerly can dim " .. (display.name or "this display")
-                    .. ". Connect it in Control Center > Display.", url = DIMMERLY }
+                text = "Dimmerly can dim " .. name
+                    .. ". If you haven't yet, connect it in Control Center > Display.", url = DIMMERLY }
+        elseif display.dimmerly and not connected then
+            connected = name
         end
     end
-    return nil
+    if not connected then
+        return nil
+    end
+    return { key = "dimmerly", title = "External brightness", symbol = "sun.max", state = "ready",
+        text = "Dimmerly sets the brightness of " .. connected .. "." }
 end
 
 -- The rows to show, in a fixed order, the helper first while it needs
--- approval.
-function extras.model(ctx: any): { Row }
+-- approval. displays: see dimmerlyRow.
+function extras.model(ctx: any, displays: { any }?): { Row }
     local rows: { Row } = {}
     local helper = menubar.helperState(ctx)
     if helper == "on" then
@@ -139,7 +151,7 @@ function extras.model(ctx: any): { Row }
             text = (if helper == "stopped" then "It stopped. Approve it again" else "Approve it")
                 .. " under Network & Permissions > Programs. Extras show here then." }
     end
-    local dimmerly = dimmerlyRow(ctx)
+    local dimmerly = dimmerlyRow(ctx, displays)
     if dimmerly then
         rows[#rows + 1] = dimmerly
     end
@@ -221,12 +233,9 @@ local function rowView(ctx, row: Row, width: number): Element
     return ui.row(view)
 end
 
-function extras.panel(ctx: Context)
-    local width = look.panelWidth("extras")
-    local rows = extras.model(ctx)
-    local props: { [any]: any } = { w = look.panelOuter(width), gap = 10, scroll = true,
-        look.panelTitle("Extras", width),
-        look.divider(ctx, width) }
+-- Adds everything under the title to `props`, `width` wide.
+local function addRows(ctx, props: { [any]: any }, width: number, displays: { any }?)
+    local rows = extras.model(ctx, displays)
     local copies = false
     for _, row in rows do
         props[#props + 1] = rowView(ctx, row, width)
@@ -239,6 +248,22 @@ function extras.panel(ctx: Context)
     props[#props + 1] = footer.row(look, "Setup Guide…", function()
         omniwm.open(GUIDE)
     end, width)
+end
+
+-- The list without a title, for Control Center's detail, with its displays
+-- (see dimmerlyRow).
+function extras.content(ctx: Context, width: number, displays: { any }): Element
+    local props: { [any]: any } = { w = width, gap = 10, center = false }
+    addRows(ctx, props, width, displays)
+    return ui.column(props)
+end
+
+function extras.panel(ctx: Context)
+    local width = look.panelWidth("extras")
+    local props: { [any]: any } = { w = look.panelOuter(width), gap = 10, scroll = true,
+        look.panelTitle("Extras", width),
+        look.divider(ctx, width) }
+    addRows(ctx, props, width)
     return look.panel(ctx, props)
 end
 

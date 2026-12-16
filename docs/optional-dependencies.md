@@ -16,7 +16,7 @@ Homebrew before version 7 doesn't know `brew trust`; it says so and goes on to t
 ## See what is ready
 
 1. Approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Until then an orb on the bar leads there.
-2. Click the battery on the bar, then **Extras…**. Or run `omniwmctl shell trigger controls extras`.
+2. Open Control Center on the bar, then **Extras…**. It is also in the Batteries panel, or run `omniwmctl shell trigger controls extras`.
 
 **Extras** lists each tool as Ready, Not installed or Needs attention, with the next step. **Copy Command** copies what to paste in Terminal; Mullion never installs anything itself. A tool you install shows within a minute, with no restart.
 

@@ -2,11 +2,10 @@
 -- Copyright (C) 2026 olujicz
 --
 -- Tests for the Displays detail of Control Center (styles/mullion/widgets/
--- control-center) and its Display pill: OmniWM's own brightness, and with
--- the "dimmerly" option external monitors through Dimmerly's Local Control
+-- control-center) and its Display pill: OmniWM's own brightness, and
+-- external monitors through Dimmerly's Local Control
 -- (lib/mullion/dimmerly.luau), answered by the fake in dimmerly.luau.
--- Dimmerly is optional: with the option off nothing connects to it, and with
--- it on nothing does until the user clicks Connect.
+-- Dimmerly is optional: nothing connects to it until the user clicks Connect.
 -- Run: zsh tests/sources.zsh && luau tests/control-center-widget.test.luau
 
 local host = require("./host")
@@ -85,6 +84,12 @@ do
     local node = slider(ctx, PHILIPS)
     host.check("on: slider", node ~= nil, true)
     host.check("on: level", node and node.value, 0.66)
+    -- Extras, here in Control Center, then has nothing left to open.
+    ctx.state.overviewDetail = "extras"
+    local listed = widget.popout(ctx)
+    host.check("on: Extras lists Dimmerly", host.find(listed, "extras-dimmerly") ~= nil, true)
+    host.check("on: Extras says it is ready", host.find(listed, "extras-action-dimmerly"), nil)
+    ctx.state.overviewDetail = "displays"
 
     -- Releasing it sends the level to Dimmerly, not to OmniWM.
     release(node, ctx, 0.4)
@@ -643,8 +648,17 @@ do
             statsRow.onClick(ctx)
         end
         host.check("System Stats row: the detail", ctx.state.overviewDetail, "stats")
+        -- The way to Extras on a Mac that shows no battery tile.
+        local extrasRow = where(overview, function(n)
+            return type(n[2]) == "table" and type(n[2][1]) == "table" and n[2][1].text == "Extras…"
+        end)
+        host.check("overview: Extras row", extrasRow ~= nil, true)
+        if extrasRow then
+            extrasRow.onClick(ctx)
+            host.check("Extras row: opens in place", host.find(widget.popout(ctx), "extras-helper") ~= nil, true)
+        end
 
-        for _, detail in { "wifi", "bluetooth", "sound", "displays", "media", "stats" } do
+        for _, detail in { "wifi", "bluetooth", "sound", "displays", "media", "stats", "extras" } do
             local tree = draw(detail)
             local pinned = host.find(tree, "cc-pinned-header")
             local body = host.find(tree, "cc-body-" .. detail)

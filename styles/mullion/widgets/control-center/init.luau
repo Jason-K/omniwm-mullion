@@ -5,11 +5,12 @@
 -- Modified by olujicz: 2026-12-15 to 2026-12-16.
 -- OmniWM's Default Control Center widget as one page without tabs, as on
 -- macOS: the Overview, from which Sound, Now Playing, Displays, Wi-Fi,
--- Bluetooth and System Stats open in place with a Back button
--- (ctx.state.overviewDetail, lib/mullion/control-center.luau). Displays lists every display's
--- brightness: OmniWM's own, and external monitors
--- through Dimmerly's Local Control once the user connects it there (lib/mullion/dimmerly.luau). The helper's Control Center
--- tile choice decides whether it shows (lib/mullion/menubar.luau).
+-- Bluetooth, System Stats and Extras open in place with a Back button
+-- (ctx.state.overviewDetail, lib/mullion/control-center.luau). Displays
+-- lists every display's brightness: OmniWM's own, and external monitors
+-- through Dimmerly's Local Control once the user connects it there
+-- (lib/mullion/dimmerly.luau). The helper's Control Center tile choice
+-- decides whether it shows (lib/mullion/menubar.luau).
 
 -- Redraws on timed updates (the clock, the sampled stats) at most once a
 -- minute; the open sheet redraws every second anyway (keepAlive in
@@ -24,6 +25,7 @@ local actions = require("../lib/actions")
 local audio = require("../lib/audio")
 local media = require("../lib/media")
 local controlCenter = require("../lib/mullion/control-center")
+local extras = require("../lib/mullion/extras")
 local sliderDrag = require("../lib/mullion/slider-drag")
 
 local CONTENT = look.panelWidth("control-center")
@@ -129,6 +131,9 @@ local DETAILS = {
         return audio.content(ctx, CONTENT)
     end,
     displays = displays,
+    extras = function(ctx)
+        return extras.content(ctx, CONTENT, controlCenter.brightnessDisplays(ctx))
+    end,
 }
 
 function render(ctx: Context)

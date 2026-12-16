@@ -12,7 +12,7 @@ Then approve **Mullion helper** under **Settings > Network & Permissions > Progr
 
 Mullion needs nothing besides OmniWM. With the matching device and one more tool you also get AirPods noise control, iPhone, iPad, Apple Watch and Logitech batteries, brightness for monitors macOS can't dim, and shortcut hints while you hold Hyper.
 
-Click the battery on the bar, then **Extras…**, to see which are ready and copy the command for the rest. Or see [Optional dependencies](docs/optional-dependencies.md), with the steps for each.
+Open Control Center on the bar, then **Extras…**, to see which are ready and copy the command for the rest. Or see [Optional dependencies](docs/optional-dependencies.md), with the steps for each.
 
 ## Documentation
 
