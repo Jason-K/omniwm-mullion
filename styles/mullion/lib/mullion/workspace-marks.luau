@@ -22,8 +22,10 @@ local inner = glass.inner
 local WORKSPACE_IDLE = "foreground/0.82"
 marks.WORKSPACE_IDLE = WORKSPACE_IDLE
 -- Label tones: inactive labels in Duo, the active one on a display without
--- keyboard focus, and a shown shortcut hint.
+-- keyboard focus, and a shown shortcut hint. When auto-hide reveals the bar
+-- over app windows, inactive tones step up so workspace sections stay crisp.
 local QUIET_SYMBOL, SOFT_SYMBOL, HINT_TONE = "foreground/0.76", "foreground/0.88", "foreground/0.92"
+local OVER_WINDOW_IDLE, OVER_WINDOW_QUIET = "foreground/0.92", "foreground/0.86"
 -- Label symbol sizes and frame heights, as parts of the icon size; quiet
 -- ones for inactive labels in Duo.
 local LABEL_SIZE, QUIET_LABEL_SIZE = 0.62, 0.56
@@ -129,8 +131,10 @@ function marks.workspaceMarker(ctx, workspace, style, m, occupied)
     -- Refined header scale matching macOS 27's 13 pt sidebar/toolbar symbols.
     local size = math.round(m.icon * (if compact then (if vertical then 0.50 else QUIET_LABEL_SIZE)
         elseif duoQuiet then QUIET_LABEL_SIZE else LABEL_SIZE))
+    local floating = glass.overWindow(ctx)
     local idle = if style.textColor ~= nil then "foreground"
-        elseif duoQuiet then QUIET_SYMBOL else WORKSPACE_IDLE
+        elseif duoQuiet then (if floating then OVER_WINDOW_QUIET else QUIET_SYMBOL)
+        else (if floating then OVER_WINDOW_IDLE else WORKSPACE_IDLE)
     local color, hintColor = labelTone(ctx, focused, render.displayHasFocus(ctx, workspace), idle, "foreground/0.9")
     local weight = if focused then "semibold" else "medium"
     local help = string.format("Focus workspace %s", workspace.name)
@@ -173,8 +177,10 @@ function marks.scratchpadLabel(scratchpad, style, m, _text, _width)
     local vertical = style.vertical
     local active = scratchpad.revealed or scratchpad.focused
     local duoQuiet = vertical and not active
+    local floating = glass.overWindow(ctx)
     local color, hintColor = labelTone(ctx, active, render.displayFocused,
-        if duoQuiet then QUIET_SYMBOL else WORKSPACE_IDLE, HINT_TONE)
+        if duoQuiet then (if floating then OVER_WINDOW_QUIET else QUIET_SYMBOL)
+        else (if floating then OVER_WINDOW_IDLE else WORKSPACE_IDLE), HINT_TONE)
     local cross = inner(m)
     local w = if vertical then cross else math.max(18, math.round(cross * 0.72))
     local h = if vertical then math.round(m.icon * (if duoQuiet then QUIET_LABEL_H else LABEL_H)) else cross

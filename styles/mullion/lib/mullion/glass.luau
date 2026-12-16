@@ -23,6 +23,16 @@ local glass = {}
 -- silhouette over both pitch-black wallpapers and bright streaks.
 local TINT = table.freeze({ light = "#ECECEC66", dark = "#3A3A3C73" })
 local COLUMN_TINT = table.freeze({ light = "#ECECEC6E", dark = "#3A3A3C7A" })
+-- Over-window Liquid Glass tint when the bar auto-hides and slides directly
+-- over app windows instead of resting over wallpaper: near-opaque smoked
+-- frosted glass (~96%) modeled on macOS 27's Popovers/Sidebars so bright
+-- icons and text underneath (vertical browser tabs, editors) never bleed
+-- through the capsule rim or Live orb gutter.
+local OVER_WINDOW_TINT = table.freeze({ light = "#F5F5F7F5", dark = "#16161AF5" })
+local OVER_WINDOW_COLUMN_TINT = table.freeze({ light = "#F5F5F7F5", dark = "#16161AF5" })
+local OVER_WINDOW_RIM = table.freeze({ light = "#00000026", dark = "#FFFFFF2B" })
+local OVER_WINDOW_SHADOW = table.freeze({ light = "#00000040", dark = "#000000A6" })
+local OVER_WINDOW_SHADOW_OFFSET = table.freeze({ x = 0, y = 3 })
 local POPOVER_TINT = table.freeze({ light = "background/0.10", dark = "background/0.28" })
 local SELECTION_TINT = table.freeze({ light = "accent/0.82", dark = "accent/0.58" })
 -- Active workspace lens over Liquid Glass: neutral frosted glass lens with
@@ -35,12 +45,25 @@ local SIDEBAR_TINT = table.freeze({ light = "foreground/0.09", dark = "foregroun
 local SIDEBAR_AWAY_TINT = table.freeze({ light = "foreground/0.07", dark = "foreground/0.06" })
 local SIDEBAR_RIM = table.freeze({ light = "foreground/0.14", dark = "foreground/0.16" })
 local SIDEBAR_AWAY_RIM = table.freeze({ light = "foreground/0.08", dark = "foreground/0.07" })
+-- Stronger lens contrast when auto-hide reveals the bar over app windows.
+local OVER_WINDOW_SIDEBAR_TINT = table.freeze({ light = "foreground/0.15", dark = "foreground/0.19" })
+local OVER_WINDOW_SIDEBAR_AWAY_TINT = table.freeze({ light = "foreground/0.09", dark = "foreground/0.10" })
+local OVER_WINDOW_SIDEBAR_RIM = table.freeze({ light = "foreground/0.22", dark = "foreground/0.26" })
+local OVER_WINDOW_SIDEBAR_AWAY_RIM = table.freeze({ light = "foreground/0.12", dark = "foreground/0.12" })
 local SIDEBAR_ACTIVE_SYMBOL = table.freeze({ light = "accent", dark = "accent" })
 
 -- Whether the widget draws in Light Mode. Without a context or a reported
 -- appearance it is Dark Mode, the look Mullion's glass is tuned for.
 function glass.isLight(ctx: Context?): boolean
     return ctx ~= nil and ctx.data.appearance == "light"
+end
+
+-- Whether transparent capsules are floating over app windows (autoHide on)
+-- rather than resting in a reserved strip over the wallpaper.
+function glass.overWindow(ctx: Context?): boolean
+    return ctx ~= nil
+        and ctx.select("bar", "style", "autoHide") == true
+        and ctx.select("bar", "style", "transparent") ~= false
 end
 
 local function tint(ctx: Context?, tints: { read light: string, read dark: string }): string
@@ -93,6 +116,17 @@ end
 
 -- Hairline dividers between sections of a panel, and in the bottom pills.
 glass.SEPARATOR = "foreground/0.16"
+local OVER_WINDOW_SEPARATOR = "foreground/0.26"
+
+function glass.separatorFor(ctx: Context?): string
+    return if glass.overWindow(ctx) then OVER_WINDOW_SEPARATOR else glass.SEPARATOR
+end
+
+-- Opacity of an empty workspace tile: quieter over wallpaper, firmer when
+-- floating over app windows in auto-hide.
+function glass.emptyWorkspaceOpacity(ctx: Context?): number
+    return if glass.overWindow(ctx) then 0.70 else 0.50
+end
 
 -- The subtle fill of a card or module inside a glass popover (look.group,
 -- Control Center's modules). Nested Liquid Glass would double
@@ -120,7 +154,7 @@ function glass.insetRule(ctx: Context?, size: number, upright: boolean?, props: 
     local hairline, span = glass.hairlineFor(ctx), glass.insetSpan(size)
     rule.w = if upright then hairline else span
     rule.h = if upright then span else hairline
-    rule.fill = rule.fill or glass.SEPARATOR
+    rule.fill = rule.fill or glass.separatorFor(ctx)
     rule.decorative = true
     return ui.box(rule)
 end
@@ -345,8 +379,19 @@ local BAR_CAPSULE_FILL = table.freeze({ light = "#FFFFFF4A", dark = "foreground/
 -- the glass takes the Dark Mode tint and the 48 pt capsule radius.
 function glass.props(items: any, ctx: Context?)
     local opaqueBar = ctx ~= nil and ctx.select("bar", "style", "transparent") == false
-    items.material = "glass"
-    items.fill = if opaqueBar then tint(ctx, BAR_CAPSULE_FILL) else tint(ctx, TINT)
+    local floating = glass.overWindow(ctx)
+    items.material = if floating then "ultraThick" else "glass"
+    items.fill = if opaqueBar then tint(ctx, BAR_CAPSULE_FILL)
+        elseif floating then tint(ctx, OVER_WINDOW_TINT)
+        else tint(ctx, TINT)
+    if floating then
+        items.blurRadius = 24
+        items.border = tint(ctx, OVER_WINDOW_RIM)
+        items.borderWidth = glass.hairlineFor(ctx)
+        items.shadow = tint(ctx, OVER_WINDOW_SHADOW)
+        items.shadowRadius = if glass.isLight(ctx) then 10 else 12
+        items.shadowOffset = OVER_WINDOW_SHADOW_OFFSET
+    end
     items.radius = glass.capsuleRadius(ctx)
     items.pad = glass.capsulePad(ctx)
     return items
@@ -363,10 +408,16 @@ glass.SEL_SYMBOL = "accentForeground"
 
 -- The vertical bar's selection lens and its symbol, focus pill and counts.
 function glass.sidebarSelectionFill(ctx: Context?, away: boolean?): string
+    if glass.overWindow(ctx) then
+        return tint(ctx, if away then OVER_WINDOW_SIDEBAR_AWAY_TINT else OVER_WINDOW_SIDEBAR_TINT)
+    end
     return tint(ctx, if away then SIDEBAR_AWAY_TINT else SIDEBAR_TINT)
 end
 
 function glass.sidebarSelectionRim(ctx: Context?, away: boolean?): string
+    if glass.overWindow(ctx) then
+        return tint(ctx, if away then OVER_WINDOW_SIDEBAR_AWAY_RIM else OVER_WINDOW_SIDEBAR_RIM)
+    end
     return tint(ctx, if away then SIDEBAR_AWAY_RIM else SIDEBAR_RIM)
 end
 
@@ -493,7 +544,7 @@ function glass.panel(items: any, ctx: Context?, horizontal: boolean?)
     items.pad = 0
     glass.props(items, ctx)
     if ctx == nil or ctx.select("bar", "style", "transparent") ~= false then
-        items.fill = tint(ctx, COLUMN_TINT)
+        items.fill = tint(ctx, if glass.overWindow(ctx) then OVER_WINDOW_COLUMN_TINT else COLUMN_TINT)
     end
     local wrapped = glass.capsulePresence(items, ctx)
     return if horizontal then ui.row(wrapped) else ui.column(wrapped)

@@ -67,7 +67,7 @@ function hooks.workspacePill(pill, workspace, style, m, occupied)
     end
     pill.gap = 2
     -- Empty workspaces stay in place but recede, brightening on hover.
-    pill.opacity = if occupied or workspace.focused then 1 else 0.50
+    pill.opacity = if occupied or workspace.focused then 1 else glass.emptyWorkspaceOpacity(render.ctx)
     pill.hoverOpacity = 1
 end
 

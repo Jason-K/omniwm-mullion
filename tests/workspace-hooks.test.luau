@@ -387,6 +387,67 @@ do
     check("scratchpads: ctx dropped", render.ctx, nil)
 end
 
+-- ---- autoHide over-window contrast tier ----
+do
+    local active = workspace("1", true, { window("a") })
+    local quiet = workspace("2", false, { window("b") })
+    local empty = workspace("3")
+    local function pill(id: string)
+        return { key = "ws-" .. id, onClick = "switch " .. id, target = "workspace " .. id,
+            { h = 4 }, { _kind = "stack", h = 16, help = "Workspace " .. id } }
+    end
+    local cells = {
+        { workspace = active, occupied = true, length = 80 },
+        { workspace = quiet, occupied = true, length = 60 },
+        { workspace = empty, occupied = false, length = 30 },
+    }
+
+    local darkAuto = context({ active, quiet, empty }, "1")
+    darkAuto.data.bar.style.autoHide = true
+    check("autoHide dark: overWindow", glass.overWindow(darkAuto), true)
+    check("autoHide dark: separator", glass.separatorFor(darkAuto), "foreground/0.26")
+    check("autoHide dark: empty opacity", glass.emptyWorkspaceOpacity(darkAuto), 0.70)
+    local darkGroup = duo.group(darkAuto, { pill("1"), pill("2"), pill("3") }, cells, M)
+    check("autoHide dark: ultraThick material", darkGroup.material, "ultraThick")
+    check("autoHide dark: backdrop blur", darkGroup.blurRadius, 24)
+    check("autoHide dark: denser column tint", darkGroup.fill, "#16161AF5")
+    check("autoHide dark: capsule rim", darkGroup.border, "#FFFFFF2B")
+    check("autoHide dark: elevation shadow", darkGroup.shadow, "#000000A6")
+    check("autoHide dark: shadow radius", darkGroup.shadowRadius, 12)
+    local darkLens = find(darkGroup, "selection")
+    check("autoHide dark: stronger lens fill", darkLens and darkLens.fill, "foreground/0.19")
+    check("autoHide dark: stronger lens rim", darkLens and darkLens.border, "foreground/0.26")
+    local darkEmpty = find(darkGroup, "ws-3")
+    check("autoHide dark: empty tile firmer", darkEmpty and darkEmpty.opacity, 0.70)
+
+    local lightAuto = context({ active, quiet, empty }, "1")
+    lightAuto.data.appearance = "light"
+    lightAuto.data.bar.style.autoHide = true
+    local lightGroup = duo.group(lightAuto, { pill("1"), pill("2"), pill("3") }, cells, M)
+    check("autoHide light: ultraThick material", lightGroup.material, "ultraThick")
+    check("autoHide light: denser column tint", lightGroup.fill, "#F5F5F7F5")
+    check("autoHide light: capsule rim", lightGroup.border, "#00000026")
+    check("autoHide light: elevation shadow", lightGroup.shadow, "#00000040")
+    check("autoHide light: shadow radius", lightGroup.shadowRadius, 10)
+    local lightLens = find(lightGroup, "selection")
+    check("autoHide light: stronger lens fill", lightLens and lightLens.fill, "foreground/0.15")
+    check("autoHide light: stronger lens rim", lightLens and lightLens.border, "foreground/0.22")
+
+    local awayAuto = context({ active, quiet, empty }, "9")
+    awayAuto.data.bar.style.autoHide = true
+    local awayLens = capsule.slidingSelection(awayAuto, cells, {}, M, 7)
+    check("autoHide away: softer lens fill", awayLens and awayLens.fill, "foreground/0.10")
+    check("autoHide away: softer lens rim", awayLens and awayLens.border, "foreground/0.12")
+
+    -- Opaque bar keeps its own capsule fill and skips over-window shadow/tint.
+    local opaqueAuto = context({ active, quiet, empty }, "1")
+    opaqueAuto.data.bar.style.autoHide = true
+    opaqueAuto.data.bar.style.transparent = false
+    check("autoHide opaque: not overWindow", glass.overWindow(opaqueAuto), false)
+    local opaqueGroup = duo.group(opaqueAuto, { pill("1"), pill("2"), pill("3") }, cells, M)
+    check("autoHide opaque: no shadow", opaqueGroup.shadow, nil)
+end
+
 if failures > 0 then
     error(string.format("%d workspace hook check(s) failed", failures))
 end

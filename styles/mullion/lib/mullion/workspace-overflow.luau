@@ -120,7 +120,7 @@ local function overflowCue(ctx, m, horizontal: boolean, leading: boolean, count:
     local button = ui.stack(glass.pressable(btnProps, 0.94))
 
     local rule = glass.insetRule(ctx, cross, horizontal,
-        { fill = if hasUnread then "badge/0.35" else glass.SEPARATOR, animate = glass.GENTLE })
+        { fill = if hasUnread then "badge/0.35" else glass.separatorFor(ctx), animate = glass.GENTLE })
     local sepSlot = ui.stack{
         key = key .. "-sep",
         w = if horizontal then CUE_SEP_SLOT else cross,

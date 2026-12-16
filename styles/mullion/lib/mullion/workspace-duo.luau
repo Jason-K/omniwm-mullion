@@ -99,19 +99,19 @@ end
 -- hit target), or a unified folder-style preview (horizontal pair for 2 apps,
 -- 2x2 grid for 3+ apps, its last cell an ellipsis past 4) where clicking anywhere on the
 -- workspace tile switches cleanly to that workspace and expands its full icons.
-local function duoMiniCluster(apps, w: number, m)
+local function duoMiniCluster(apps, w: number, m, opacity: number)
     local count = #apps
     if count == 1 then
         local size = math.round(m.icon * 0.72)
         local hitH = math.max(20, size + 2)
-        return ui.stack{ w = w, h = hitH, opacity = 0.88, miniIcon(apps[1], size, math.max(20, size + 6), hitH) }, hitH
+        return ui.stack{ w = w, h = hitH, opacity = opacity, miniIcon(apps[1], size, math.max(20, size + 6), hitH) }, hitH
     end
     local gap = 2
     local size = math.max(9, math.floor((w - 8 - gap) / 2))
     local row1 = ui.row{ gap = gap, center = true, decorative = true,
         previewIcon(apps[1], size), previewIcon(apps[2], size) }
     if count == 2 then
-        return ui.stack{ w = w, h = size, opacity = 0.88, decorative = true, row1 }, size
+        return ui.stack{ w = w, h = size, opacity = opacity, decorative = true, row1 }, size
     end
     local second
     if count == 3 then
@@ -129,7 +129,7 @@ local function duoMiniCluster(apps, w: number, m)
         second = ui.row{ gap = gap, center = true, decorative = true, previewIcon(apps[3], size), more }
     end
     local totalH = size * 2 + gap
-    return ui.column{ w = w, h = totalH, gap = gap, center = true, opacity = 0.88, decorative = true,
+    return ui.column{ w = w, h = totalH, gap = gap, center = true, opacity = opacity, decorative = true,
         row1, second }, totalH
 end
 
@@ -168,6 +168,8 @@ function duo.group(ctx, pills, cells, m)
     local w = inner(m)
     local tileRadius = glass.tileRadiusFor(ctx)
     local emptyH = math.max(22, math.round(w * 0.72))
+    local emptyOpacity = glass.emptyWorkspaceOpacity(ctx)
+    local clusterOpacity = if glass.overWindow(ctx) then 0.95 else 0.88
 
     -- OmniWM's strip gives each pill one cell with its workspace. Anything
     -- else keeps the strip as it came, so cells and pills never fall out of
@@ -211,7 +213,7 @@ function duo.group(ctx, pills, cells, m)
             if #apps > 0 and not m.hideInactiveIcons then
                 local markH = if type(mark) == "table" and type(mark.h) == "number"
                     then mark.h else math.round(m.icon * 0.68)
-                local cluster, clusterH = duoMiniCluster(apps, w, m)
+                local cluster, clusterH = duoMiniCluster(apps, w, m, clusterOpacity)
                 local innerGap = if #apps == 1 then 2 else 3
                 local padTop = 5
                 local padBottom = if #apps == 1 then 5 else 7
@@ -232,7 +234,7 @@ function duo.group(ctx, pills, cells, m)
                 w = w,
                 h = tileH,
                 radius = math.min(tileRadius, tileH / 2),
-                opacity = if occupied then 1 else 0.50,
+                opacity = if occupied then 1 else emptyOpacity,
                 hover = glass.HOVER,
                 help = help,
             }, 0.96)
