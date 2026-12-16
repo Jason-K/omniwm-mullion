@@ -31,7 +31,7 @@ A vertical bar of Liquid Glass capsules floats over the wallpaper along the left
 | AirPods orb | Switch noise control | — | — |
 | Microphone | Mute or unmute | — | Input settings |
 | Now Playing | Media panel | — | — |
-| Meeting countdown | Meeting details, with Join | — | Open the event |
+| Meeting countdown | Meeting card: Join, Dismiss | — | Open the event |
 | System alert (CPU, heat, disk, memory) | System Stats panel | — | — |
 | Keep Awake | Turn Keep Awake off | — | OmniWM's menu |
 | Wi-Fi off | Wi-Fi panel | — | — |

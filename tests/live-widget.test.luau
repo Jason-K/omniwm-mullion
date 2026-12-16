@@ -159,7 +159,7 @@ do
     check("tie + alert: join opens B", (host.calls[#host.calls] or {})[2], URL_B)
 end
 
--- Card off, a matching fresh alert: the tile's manual card has no Dismiss.
+-- Card off, a matching fresh alert: the tile's manual card has Dismiss too.
 host.clock += 1
 do
     local offAlert = {
@@ -172,7 +172,7 @@ do
     find(offAlertLive.render(offAlertCtx), "meeting").onClick(offAlertCtx)
     local offCard = offAlertLive.popout(offAlertCtx)
     check("card off + alert: open in Calendar", find(offCard, "open-event") ~= nil, true)
-    check("card off + alert: no dismiss", find(offCard, "dismiss"), nil)
+    check("card off + alert: dismiss", find(offCard, "dismiss") ~= nil, true)
 end
 
 host.clock += 1
@@ -256,6 +256,36 @@ end
 check("manual Join: opens the link first", host.calls[1] and host.calls[1][2], URL_A)
 check("manual Join: then pauses", host.calls[2] and host.calls[2][2], "media pause")
 check("manual Join: an earlier answer survives", host.store[meetings.ALERT_ANSWERED], 12345)
+
+-- Dismiss on the manual card ignores the meeting: no tile, no card, and the
+-- alert the helper publishes for it later opens nothing. The next one shows.
+do
+    local t = later(600)
+    local data = linked(t)
+    local ctx = host.ctx(data)
+    clickTile(ctx)
+    local dismiss = find(live.popout(ctx), "dismiss")
+    check("manual card: dismiss", dismiss ~= nil, true)
+    host.reset()
+    if dismiss then
+        dismiss.onClick(ctx)
+    end
+    check("manual dismiss: only closes", #host.calls == 1 and host.calls[1][2], "shell toggle live")
+    check("manual dismiss: no tile", find(live.render(ctx), "meeting"), nil)
+    check("manual dismiss: Now Playing", live.popout(ctx).kind, "look.mediaPanel")
+    data.vars["mullion.alert"] = host.encode({ at = t, title = "Review", start = t + 600, finish = t + 2400, url = URL_A })
+    later(10)
+    table.clear(host.calls)
+    live.trigger(ctx, { name = "alert" })
+    check("manual dismiss: its alert opens nothing", #host.calls, 0)
+    check("manual dismiss: its alert shows no card", live.popout(ctx).kind, "look.mediaPanel")
+    check("manual dismiss: its alert shows no tile", find(live.render(ctx), "meeting"), nil)
+    table.insert(data.calendar.events, event("N@" .. t + 660, "Next", t + 660))
+    local nextTile = find(live.render(ctx), "meeting")
+    check("manual dismiss: the next meeting shows",
+        nextTile ~= nil and string.find(nextTile.help, "Next", 1, true) ~= nil, true)
+    host.reset()
+end
 
 -- A long title is cut so the tooltip stays within 75 characters.
 local long = clickTile(host.ctx(linked(T, string.rep("Quarterly planning ", 8))))

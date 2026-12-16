@@ -11,6 +11,8 @@ The first version in OmniWM's Community. After updating from 0.3.1, approve
   card like a macOS Calendar notification, with **Join** and **Dismiss**. It
   replaces Signpost's alerts. Options turn off the card and the countdown
   tile separately.
+- **Dismiss** is on every meeting card, also one opened from the countdown
+  tile. It ignores that meeting: no tile and no alert for it any more.
 - **Join** opens the call and pauses the music or video that is playing.
 - Webex, `teams.cloud.microsoft` and Outlook Safe Links meetings get **Join**
   and the card too.

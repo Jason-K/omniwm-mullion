@@ -81,15 +81,26 @@ host.reset()
 dismiss.onClick(host.ctx({ media = { playing = true } }))
 check("dismiss: only closes", commands(), "run shell toggle live")
 check("dismiss: answered", host.store[meetings.ALERT_ANSWERED], NOW)
+check("dismiss: ignored", meetings.ignored(alert), true)
+check("dismiss: another start is not", meetings.ignored({ title = "Standup", start = NOW + 86520, url = URL }), false)
+check("dismiss: another call at that time is not",
+    meetings.ignored({ title = "Standup", start = NOW + 120, url = "https://meet.google.com/ddd-eeee-fff" }), false)
+check("dismiss: without a link, by title", meetings.ignored({ title = "Standup", start = NOW + 120 }), true)
+
+-- A second dismissal keeps the first; one over is dropped.
+meetings.ignore({ title = "Over", start = NOW - 3600, finish = NOW - 60 })
+meetings.ignore({ title = "Other", start = NOW + 300, finish = NOW + 900 })
+check("dismiss two: first kept", meetings.ignored(alert), true)
+check("dismiss two: ended one dropped", #host.store[meetings.IGNORED], 2)
 
 -- No call link: no Join button.
 local noLink = meetings.alertCard(host.ctx({}), { at = NOW, title = "1:1", start = NOW + 120, finish = NOW + 1800 }, "x")
 check("card without link: no join", find(noLink, "join"), nil)
 
--- A card opened by hand (no `at`): Open in Calendar instead of Dismiss.
+-- A card opened by hand (no `at`): Open in Calendar too.
 local byHand = meetings.alertCard(host.ctx({}), { title = "Review", start = NOW + 600, finish = NOW + 2400,
     url = URL, service = "Google Meet", eventId = "R@1" }, "shell toggle live")
-check("card by hand: no dismiss", find(byHand, "dismiss"), nil)
+check("card by hand: dismiss", find(byHand, "dismiss") ~= nil, true)
 check("card by hand: open in Calendar", find(byHand, "open-event") ~= nil, true)
 check("card by hand: join", find(byHand, "join") ~= nil, true)
 

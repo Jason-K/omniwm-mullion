@@ -62,9 +62,9 @@ How the tests work, the fake OmniShell they load widgets with, and the rules for
 To check the meeting card on screen without a real meeting, `tools/scenario.sh alert` publishes one starting in 2 minutes and opens the card; `tools/scenario.sh clear` takes it away. After a change to the card or the Live widget, check by hand:
 
 - the card opens with music playing and with nothing playing
-- Join opens the call and pauses the music; Dismiss only closes
+- Join opens the call and pauses the music; Dismiss closes the card and removes the meeting's tile
 - a click outside closes the card, and the panel then shows Now Playing
-- a click on the meeting tile opens its card, with Open in Calendar for an event; a click on the media orb then shows Now Playing
+- a click on the meeting tile opens its card, with Dismiss, and Calendar for an event; a click on the media orb then shows Now Playing
 
 CI runs the same checks against OmniWM's own sources at the commits listed under `matrix.omniwm` in `.github/workflows/check.yml`: 0.9.5, the oldest release Mullion supports, and the newest release or canary it was tested with, so move that one when you install a newer one. Mullion needs 0.9.5 or later (`minOmniWM` in `styles/mullion/style.luau`): it uses shell API added after 0.9.0, and Community installs packages with programs only from 0.9.5.
 

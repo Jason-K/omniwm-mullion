@@ -100,7 +100,8 @@ end
 -- macOS Calendar notification with Join and Dismiss. When it shows and
 -- what it says: "The meeting alert" in links.luau. Like any popover, a
 -- click elsewhere closes it; the meeting tile keeps the countdown, and a
--- click on it opens the card again (meetings.cardOf).
+-- click on it opens the card again (meetings.cardOf). Dismiss ignores the
+-- meeting: no tile and no alert for it any more (meetings.ignore).
 --
 -- Sizes from the macOS 27 UI Kit's notification: 344 pt wide, 20 pt
 -- corners, a 32 pt app icon 14 pt in, the text 58 pt in, the title SF Pro
@@ -113,10 +114,50 @@ local TEXT = WIDTH - ICON - GAP
 local BUTTON_H = 28
 local BUTTON_GAP = 8
 local BUTTON_W = (WIDTH - BUTTON_GAP) / 2
+local BUTTON_W3 = (WIDTH - 2 * BUTTON_GAP) / 3 -- with three in the row
 
 -- The store key that remembers the last alert answered (its `at`), so the
 -- panel goes back to Now Playing once Join or Dismiss was clicked.
 meetings.ALERT_ANSWERED = "meetingAnswered"
+
+-- The store key of the meetings Dismiss was clicked for, [{title, start,
+-- finish, url}], kept until they end, so a reload does not bring them back.
+meetings.IGNORED = "meetingsIgnored"
+
+type Meeting = { read title: string, read start: number, read url: string? }
+
+-- Whether two readings (a calendar event, the helper's alert) are the same
+-- meeting: one start, and one call link or, when either has none, one title.
+local function sameMeeting(a: Meeting, b: Meeting): boolean
+    if a.start ~= b.start then
+        return false
+    end
+    return if a.url ~= nil and b.url ~= nil then a.url == b.url else a.title == b.title
+end
+
+-- Whether Dismiss was clicked for `m`. A meeting moved to another time
+-- counts as new.
+function meetings.ignored(m: Meeting): boolean
+    for _, one in omniwm.store.get(meetings.IGNORED) or {} do
+        if sameMeeting(one, m) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Ignores `m` until it ends: the Live Activity shows no tile and no card for
+-- it. The calendar panel still lists it, with Join.
+function meetings.ignore(m: { read title: string, read start: number, read finish: number, read url: string? })
+    local now = os.time()
+    local list = { { title = m.title, start = m.start, finish = links.ends(m :: any), url = m.url } }
+    for _, one in omniwm.store.get(meetings.IGNORED) or {} do
+        if one.finish > now and not sameMeeting(one, m) then
+            list[#list + 1] = one
+        end
+    end
+    omniwm.store.set(meetings.IGNORED, list)
+end
 
 -- "15:00–15:45" in the user's 12- or 24-hour clock ("jmm" follows it).
 function meetings.timeRange(ctx: Context, m: { start: number, finish: number }): string?
@@ -128,9 +169,9 @@ function meetings.timeRange(ctx: Context, m: { start: number, finish: number }):
     return from
 end
 
-local function cardButton(key: string, label: string, symbol: string?, primary: boolean, onClick: any, help: string?)
+local function cardButton(key: string, label: string, symbol: string?, primary: boolean, width: number, onClick: any, help: string?)
     local color = if primary then "accentForeground" else "foreground"
-    local props = { key = key, w = BUTTON_W, h = BUTTON_H, gap = 6, radius = BUTTON_H / 2, help = help,
+    local props = { key = key, w = width, h = BUTTON_H, gap = 6, radius = BUTTON_H / 2, help = help,
         fill = if primary then "accent" else "foreground/0.17",
         hover = if primary then "accent/0.86" else "foreground/0.21",
         pressFill = if primary then "accent/0.74" else "foreground/0.25",
@@ -139,7 +180,7 @@ local function cardButton(key: string, label: string, symbol: string?, primary: 
         props[#props + 1] = look.glyph{ name = symbol, size = 11, color = color }
     end
     props[#props + 1] = look.text{ text = label, size = 13, weight = "medium", color = color, lines = 1,
-        maxWidth = BUTTON_W - 40 }
+        maxWidth = width - 24 }
     -- Spacers on both sides centre the label, as in a push button.
     props[#props + 1] = ui.box{ key = "trail", grow = 1, h = 1 }
     return ui.row(look.pressable(props, 0.96))
@@ -162,6 +203,7 @@ export type Shown = {
 --    current meeting" in agenda.luau), looking meetingMinutes ahead;
 -- 2. else, with Live's meetingCard on, the fresh helper alert (freshAlert),
 --    so the card has a tile.
+-- Either way, not a meeting Dismiss was clicked for (meetings.ignored).
 function meetings.shown(ctx: Context): Shown?
     local minutes = util.setting(ctx, "meetingMinutes", 15)
     local cardOn = util.setting(ctx, "meetingCard", true)
@@ -172,13 +214,14 @@ function meetings.shown(ctx: Context): Shown?
         local list = meetings.list(ctx)
         local first, firstUrl = nil, nil
         for _, event in data.events do
-            if agenda.isNext(event, now, minutes * 60, meetings.JOIN_BEFORE) then
-                local url = meetings.link(list, event :: any)
-                local same = false
-                if fresh and fresh.start == event.start then
-                    same = if url ~= nil and fresh.url ~= nil then fresh.url == url else fresh.title == event.title
-                end
-                if same and fresh then
+            local url = nil
+            local candidate = agenda.isNext(event, now, minutes * 60, meetings.JOIN_BEFORE)
+            if candidate then
+                url = meetings.link(list, event :: any)
+                candidate = not meetings.ignored({ title = event.title, start = event.start, url = url })
+            end
+            if candidate then
+                if fresh and sameMeeting(fresh :: any, { title = event.title, start = event.start, url = url }) then
                     -- Events tied at one start: the one the alert is about.
                     return { title = event.title, start = event.start, finish = event["end"], url = url,
                         eventId = event.id, alertAt = fresh.at }
@@ -235,13 +278,19 @@ local function cardOpener(): links.Opener
     return opener :: links.Opener
 end
 
+-- The published alert, or nil when there is none or its meeting is ignored.
+local function liveAlert(ctx: Context): links.Alert?
+    local a = links.alert(ctx)
+    return if a and not meetings.ignored(a :: any) then a else nil
+end
+
 -- Opens the card for the published alert when it is due and not open yet
 -- (links.cardToggle), with `toggle`, the command that toggles the panel, on
 -- the display with keyboard focus (links.cardTurn).
 -- From the widget's trigger: omniwm.run needs a handler.
 function meetings.openCard(ctx: Context, toggle: string)
     local o = cardOpener()
-    local alert, now = links.alert(ctx), os.time()
+    local alert, now = liveAlert(ctx), os.time()
     if not links.cardTurn(o, alert, now, render.barDisplayFocused(ctx)) then
         return
     end
@@ -258,14 +307,14 @@ end
 -- (links.panelAlert). Call it from the popout, on every draw: the draws
 -- tell whether the panel is open.
 function meetings.panelAlert(ctx: Context): links.Alert?
-    return links.panelAlert(cardOpener(), links.alert(ctx), os.time(), omniwm.store.get(meetings.ALERT_ANSWERED))
+    return links.panelAlert(cardOpener(), liveAlert(ctx), os.time(), omniwm.store.get(meetings.ALERT_ANSWERED))
 end
 
 -- The published alert while its card is due (links.alertFresh), or nil:
 -- the live widget draws a meeting tile for it, so the card's panel has a
 -- tile to open from when nothing else shows.
 function meetings.freshAlert(ctx: Context): links.Alert?
-    local a = links.alert(ctx)
+    local a = liveAlert(ctx)
     if a and links.alertFresh(a, os.time(), omniwm.store.get(meetings.ALERT_ANSWERED)) then
         return a
     end
@@ -273,10 +322,10 @@ function meetings.freshAlert(ctx: Context): links.Alert?
 end
 
 -- The card for `a`. `close` is the command that closes the panel it sits
--- in ("shell toggle live"). For an alert (`a.at` set), Join and Dismiss
--- answer it, then run `close`. Opened by hand, it has Open in Calendar and
--- Join, and stores nothing, so an earlier answer stays. Join also
--- pauses what plays (meetings.joinCall).
+-- in ("shell toggle live"). Dismiss ignores the meeting (meetings.ignore);
+-- Join opens the call and pauses what plays (meetings.joinCall). For an
+-- alert (`a.at` set) both answer it; both then run `close`. A card opened by
+-- hand also has Open in Calendar for a calendar event.
 function meetings.alertCard(ctx: Context, a: Card, close: string)
     local now = os.time()
     local detail = meetings.timeRange(ctx, a) or ""
@@ -309,16 +358,22 @@ function meetings.alertCard(ctx: Context, a: Card, close: string)
 
     local buttons: { [any]: any } = { key = "buttons", w = WIDTH, gap = BUTTON_GAP }
     local eventId = a.eventId
-    if at ~= nil then
-        buttons[1] = cardButton("dismiss", "Dismiss", nil, false, answer())
-    elseif eventId then
-        buttons[1] = cardButton("open-event", "Open in Calendar", nil, false, function()
+    local three = eventId ~= nil and a.url ~= nil
+    local width = if three then BUTTON_W3 else BUTTON_W
+    local dismiss = answer()
+    buttons[1] = cardButton("dismiss", "Dismiss", nil, false, width, function(clicked: Context)
+        meetings.ignore(a)
+        dismiss(clicked)
+    end, "Ignore this meeting")
+    if eventId then
+        -- The full label does not fit a third of the row.
+        buttons[2] = cardButton("open-event", if three then "Calendar" else "Open in Calendar", nil, false, width, function()
             omniwm.run("calendar open " .. eventId)
             omniwm.run(close)
-        end)
+        end, "Open in Calendar")
     end
     if a.url then
-        buttons[#buttons + 1] = cardButton("join", "Join", "video.fill", true, answer(a.url),
+        buttons[#buttons + 1] = cardButton("join", "Join", "video.fill", true, width, answer(a.url),
             if a.service then string.format("Join on %s", a.service) else "Join")
     end
     if #buttons == 1 then

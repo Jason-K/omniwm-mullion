@@ -448,8 +448,8 @@ end
 -- 1. a meeting alert is due, with meetingCard on: its card (meetings.alertCard in
 --    lib/mullion/meetings.luau), which the helper opens with "shell trigger
 --    live alert" (see trigger below);
--- 2. the meeting tile was clicked ("meeting") and that meeting is not over:
---    its card;
+-- 2. the meeting tile was clicked ("meeting") and that meeting is neither
+--    over nor dismissed: its card;
 -- 3. the Wi-Fi tile was clicked ("wifi"): Controls' Wi-Fi panel;
 -- 4. Now Playing (the media orb's click, or nothing clicked yet).
 -- panelAlert runs first on every draw: its draws tell whether the panel is open.
@@ -463,7 +463,7 @@ function popout(ctx: Context)
     if due then
         -- A links.Alert is a Card with `at` set; Luau's tables are invariant.
         return meetings.alertCard(ctx, due :: any, "shell toggle live")
-    elseif panel == "meeting" and meeting and os.time() < meeting.finish then
+    elseif panel == "meeting" and meeting and os.time() < meeting.finish and not meetings.ignored(meeting) then
         return meetings.alertCard(ctx, meeting, "shell toggle live")
     elseif panel == "wifi" and wifiAlerting(ctx) then
         return wifi.popout(ctx)
