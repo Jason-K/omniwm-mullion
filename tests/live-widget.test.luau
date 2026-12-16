@@ -508,10 +508,13 @@ do
     meetings.joinCall(ctx, URL_A)
     check("players: Join pauses it", host.calls[2] and host.calls[2][2], "mullion-player-spotifast-pause")
 
-    -- A later reading wins over the click.
+    -- A later reading (still playing) wins over the click.
+    local joined = find(w.render(ctx), "background-player")
+    check("players: paused by Join", joined and joined.help, "Spotifast: Numb is paused. Click for controls")
     host.now = START + 5
     ctx.data.vars = reading({ SONG })
-    check("players: a later reading shows", find(w.render(ctx), "background-player") ~= nil, true)
+    local reread = find(w.render(ctx), "background-player")
+    check("players: a later reading shows", reread and reread.help, "Spotifast: Numb is playing. Click for controls")
     host.now = START
 
     -- Spotifast in Now Playing itself: nothing besides it.
@@ -537,6 +540,29 @@ do
     check("players: the one playing stands for the song", secondOrb and secondOrb.help,
         "Spotify: Numb is playing. Click for controls")
     check("players: the paused one is not listed", find(panelRows(secondCtx), "panel-player:spotifast"), nil)
+    -- Paused from its row, it stays the one listed once the reading has both
+    -- paused, so Play starts the player that was paused.
+    local secondRow = find(panelRows(secondCtx), "panel-player:spotify")
+    if secondRow then
+        secondRow.onClick(secondCtx)
+    end
+    host.now = START + 5
+    local MIRROR_PAUSED = { id = "spotify", playing = false, title = "Numb", artist = "Linkin Park" }
+    secondCtx.data.vars = reading({ PAUSED, MIRROR_PAUSED })
+    secondOrb = find(second.render(secondCtx), "background-player")
+    check("players: the one paused stays", secondOrb and secondOrb.help, "Spotify: Numb is paused. Click for controls")
+    secondRow = find(panelRows(secondCtx), "panel-player:spotify")
+    host.reset()
+    if secondRow then
+        secondRow.onClick(secondCtx)
+    end
+    check("players: Play starts it again", host.calls[1] and host.calls[1][2], "mullion-player-spotify-play")
+    -- The other one starts: it is the one to reach.
+    host.now = START + 10
+    secondCtx.data.vars = reading({ SONG, MIRROR_PAUSED })
+    secondOrb = find(second.render(secondCtx), "background-player")
+    check("players: the other one starts", secondOrb and secondOrb.help, "Spotifast: Numb is playing. Click for controls")
+    host.now = START
 
     -- Paused behind Viber: an orb and a row to play it.
     local paused = host.widget("live")

@@ -38,7 +38,7 @@ local function countCapsule(size: number, props, label)
 end
 
 -- A count badge on a window icon: 14 pt or about half the icon. In a narrow
--- slot (the 40 pt vertical bar, horizontal bars) the badge would be smaller
+-- slot (horizontal bars) the badge would be smaller
 -- than that, too small for a 10 pt count, so there is none (nil).
 local function iconBadgeSize(m): number?
     local size = badgeSize(m, COUNT_BADGE, 0.52)

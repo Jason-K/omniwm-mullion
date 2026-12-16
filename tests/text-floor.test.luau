@@ -6,7 +6,7 @@
 -- and finds no text under 10 pt. On a window icon too narrow for a 10 pt
 -- count (a badge under 14 pt), the unread badge becomes the dot and the
 -- window count goes; the scratchpad count stands alone and always fits.
--- Run: luau tests/text-floor.test.luau
+-- Run: zsh tests/sources.zsh && luau tests/text-floor.test.luau
 
 local glass = require("../styles/mullion/lib/mullion/glass")
 local pills = require("../styles/mullion/lib/mullion/pills")
@@ -72,10 +72,17 @@ local function context(height: number, vertical: boolean)
     }
 end
 
--- OmniWM's workspace metrics for a bar this thick (Mullion's look.size:
--- icon 16.5 and slot 18.5 per 32 pt; the item is the bar less 4 pt).
+-- Mullion's look.size, per 32 pt of bar, read from lib/look.luau so the
+-- sizes tested are the ones drawn.
+local source = (require("./.sources") :: any)["styles/mullion/lib/look"]
+local iconText, slotText = string.match(source, "size = { icon = ([%d%.]+), slot = ([%d%.]+)")
+local ICON = assert(tonumber(iconText), "no look.size icon in lib/look.luau")
+local SLOT = assert(tonumber(slotText), "no look.size slot in lib/look.luau")
+
+-- OmniWM's workspace metrics for a bar this thick (the item is the bar less
+-- 4 pt).
 local function metrics(height: number)
-    return { icon = 16.5 * height / 32, slot = 18.5 * height / 32, item = height - 4 }
+    return { icon = ICON * height / 32, slot = SLOT * height / 32, item = height - 4 }
 end
 
 -- Vertical bars from docs/bar-size.md; horizontal at OmniWM's 32 pt default
@@ -88,6 +95,7 @@ local BARS = {
 
 check("caption size", glass.CAPTION_SIZE, FLOOR)
 
+-- Every vertical bar has room for counts; horizontal ones this slim do not.
 for _, bar in BARS do
     local name = string.format("%s %d pt", if bar.vertical then "vertical" else "horizontal", bar.height)
     local ctx = context(bar.height, bar.vertical)
@@ -106,6 +114,7 @@ for _, bar in BARS do
     -- A 10 pt count needs a 14 pt badge; icons in a slot under 24 pt get a
     -- smaller one.
     local fits = m.slot >= 24
+    check(name .. " fits a count", fits, bar.vertical)
 
     local count = hooks.countBadge("3", m)
     check(name .. " count text", floorHolds(name .. " count"), if fits then "3" else "")

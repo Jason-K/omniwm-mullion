@@ -504,4 +504,69 @@ do
     host.check("pill: asks nothing", count("http"), 0)
 end
 
+-- Each detail, as the widget opens it: its own content under a header that
+-- goes back to the Overview, and its settings row, whose highlight reaches
+-- 6 pt into the sheet's margin on both sides while its text stays put.
+do
+    host.reset()
+    host.clock = 1500
+    local WIDTH = 320 -- host.look.panelWidth
+    local function where(node: any, matches: (any) -> boolean): any
+        if type(node) ~= "table" then
+            return nil
+        end
+        if matches(node) then
+            return node
+        end
+        for _, child in ipairs(node) do
+            local found = where(child, matches)
+            if found then
+                return found
+            end
+        end
+        return nil
+    end
+    for _, case in {
+        { detail = "wifi", shows = "oluja", settings = "wifi settings" },
+        { detail = "bluetooth", shows = "Mouse", settings = "bluetooth settings" },
+        { detail = "sound", shows = "Sound", settings = host.lib("audio").openSoundSettings },
+        { detail = "displays", shows = "Brightness", settings = "brightness settings" },
+        { detail = "media", shows = "Now Playing" },
+    } :: { any } do
+        local name: string = case.detail
+        local ctx = host.ctx({ brightness = clamshell(), volume = 50, mediaState = { title = "Numb" },
+            wifi = { power = true, connected = true, ssid = "oluja" },
+            bluetooth = { access = "granted", power = true, devices = { { name = "Mouse", kind = "mouse" } } } })
+        ctx.state.overviewDetail = name
+        -- look.controlCenterPanel, which the fake look only records.
+        local props = widget.popout(ctx)[1]
+        local tree = controlCenter.panel(host.look, ctx, props, 0, 0)
+        local shown = where(tree, function(node)
+            return node.text == case.shows or node.title == case.shows or node[1] == case.shows
+        end)
+        host.check(name .. ": shows its content", shown ~= nil, true)
+        if case.settings then
+            local row = where(tree, function(node)
+                return node.onClick == case.settings
+            end)
+            host.check(name .. ": settings row", row ~= nil, true)
+            host.check(name .. ": highlight reaches both margins", row and row.w, WIDTH + 12)
+            host.check(name .. ": text stays put", row and (row.dx or 0) + row[1].w, 0)
+            -- OmniWM ignores dx outside a stack.
+            local holder = where(tree, function(node)
+                return row ~= nil and node[1] == row
+            end)
+            host.check(name .. ": in a stack of the content's width", holder and holder.kind == "ui.stack" and holder.w, WIDTH)
+        end
+        local back = where(tree, function(node)
+            return node.help == "Back" and node.onClick ~= nil
+        end)
+        host.check(name .. ": has Back", back ~= nil, true)
+        if back then
+            back.onClick(ctx)
+        end
+        host.check(name .. ": Back opens the Overview", ctx.state.overviewDetail, nil)
+    end
+end
+
 host.done("control-center-widget")

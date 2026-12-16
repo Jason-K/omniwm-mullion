@@ -335,15 +335,21 @@ function load(target: string): any
 end
 
 -- A widget's hooks (render, popout, trigger), loaded once with its own
--- globals so two widgets don't share them.
+-- globals so two widgets don't share them. A component (component.luau: mic,
+-- helper) has only render, its bar view.
 function host.widget(name: string): { [string]: any }
     local folder = STYLE .. "widgets/" .. name
-    local source = assert(read(folder .. "/init.luau"), "no widget " .. name)
-    -- init.luau: requires are relative to widgets/, as in OmniShell.
-    local globals = setmetatable({ require = requirer(STYLE .. "widgets") }, { __index = env })
-    local chunk = assert(loadstring(source, "@" .. folder .. "/init.luau"))
+    local path = folder .. (if read(folder .. "/init.luau") then "/init.luau" else "/component.luau")
+    local source = assert(read(path), "no widget " .. name)
+    -- Requires are relative to widgets/, as in OmniShell.
+    local globals: { [string]: any } = setmetatable({ require = requirer(STYLE .. "widgets") }, { __index = env }) :: any
+    local chunk = assert(loadstring(source, "@" .. path))
     setfenv(chunk, globals)
-    chunk()
+    local component = chunk()
+    if component then
+        -- A component returns its views; the bar's is its render.
+        globals.render = component.views.bar
+    end
     return globals
 end
 
@@ -360,8 +366,8 @@ end
 function host.widgets(): { string }
     local list = {}
     for path in sources do
-        local name = string.match(path, "^" .. STYLE .. "widgets/([^/]+)/init$")
-        if name then
+        local name, file = string.match(path, "^" .. STYLE .. "widgets/([^/]+)/([^/]+)$")
+        if name and (file == "init" or file == "component") then
             table.insert(list, name)
         end
     end

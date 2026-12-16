@@ -80,10 +80,12 @@ Approve **Mullion helper** again after updating: its provider changed.
 - Two helper instances no longer drop each other's AirPods device.
 - The AirPods recipe also finds pods-control in `~/.local/bin`.
 - A panel's settings row ("Wi-Fi Settings…") highlights into the panel's
-  margin again instead of ending at its text.
+  margin again instead of ending at its text, in Control Center's details
+  too.
 - With Spotify in Now Playing, Spotifast playing the same song is no longer
   listed as a second player. Otherwise, of two players with the same song,
-  the one that plays is listed.
+  the one that plays is listed, and a player just paused stays listed, so
+  Play starts that one again.
 - Control Center's battery turns red at 10% or less, as it does elsewhere.
 
 ### mullion-helper

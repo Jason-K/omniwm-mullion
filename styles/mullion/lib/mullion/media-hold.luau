@@ -197,6 +197,7 @@ end
 -- paused one only while no music player is in Now Playing, so a paused
 -- Spotify does not crowd out the one playing. A click shows at once
 -- (hold.setPlayer) until a later reading or PLAYER_PENDING.
+-- state.playerStands: by song, the id of the player that stood for it last.
 function hold.behind(state: { [string]: any }, reading: any, bundle: string?): { any }
     local list = {}
     if type(reading) ~= "table" or type(reading.players) ~= "table" then
@@ -206,9 +207,12 @@ function hold.behind(state: { [string]: any }, reading: any, bundle: string?): {
     local pending = state.playerPending
     -- Spotify follows the Spotify Connect session another client plays, so
     -- both report the same song: the one in Now Playing stands for both,
-    -- else the one that plays, else the first one listed.
+    -- else the one that plays, else the one that stood for it last (so a
+    -- player just paused stays the one Play starts), else the first listed.
+    local last = state.playerStands or {}
     local function rank(entry: any): number
-        return if BUNDLES[entry.id].bundle == bundle then 2 elseif entry.playing == true then 1 else 0
+        return if BUNDLES[entry.id].bundle == bundle then 3 elseif entry.playing == true then 2
+            elseif last[songKey(entry)] == entry.id then 1 else 0
     end
     local stands: { [string]: any } = {}
     for _, entry in reading.players do
@@ -217,6 +221,11 @@ function hold.behind(state: { [string]: any }, reading: any, bundle: string?): {
             stands[song] = entry
         end
     end
+    local ids: { [string]: string } = {}
+    for song, entry in stands do
+        ids[song] = entry.id
+    end
+    state.playerStands = ids
     for _, entry in reading.players do
         local info = BUNDLES[entry.id]
         if info and info.bundle ~= bundle and stands[songKey(entry)] == entry then

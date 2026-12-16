@@ -2,8 +2,9 @@
 -- Copyright (C) 2026 olujicz
 --
 -- Tests for weather.toCelsius, weather.tempColor and weather.todayDot in
--- styles/mullion/lib/mullion/weather-panel.luau.
--- Run: luau tests/weather-panel.test.luau
+-- styles/mullion/lib/mullion/weather-panel.luau, and the panel drawn from
+-- OmniWM's model through the fake host.
+-- Run: zsh tests/sources.zsh && luau tests/weather-panel.test.luau
 
 local weather = require("../styles/mullion/lib/mullion/weather-panel")
 
@@ -57,6 +58,45 @@ end
 -- ---- panel nil guard ----
 
 check("panel nil model returns nil", weather.panel({}, {} :: any, nil, 280), nil)
+
+-- ---- panel with a forecast ----
+
+do
+    local host = require("./host")
+    local panel = host.lib("mullion/weather-panel").panel
+    -- Every text in the tree, each between spaces.
+    local function texts(node: any): string
+        if type(node) ~= "table" then
+            return ""
+        end
+        local all = if type(node.text) == "string" then " " .. node.text .. " " else ""
+        for _, child in ipairs(node) do
+            all ..= texts(child)
+        end
+        return all
+    end
+    local function has(tree: string, text: string): boolean
+        return string.find(tree, " " .. text .. " ", 1, true) ~= nil
+    end
+    local hours, days = {}, {}
+    for index = 1, 7 do
+        hours[index] = { label = "h" .. index, symbol = "sun.max", temp = index .. "°", condition = "Clear" }
+        days[index] = { label = "d" .. index, symbol = "sun.max", condition = "Clear", rain = if index == 2 then "40%" else nil,
+            low = "-3°", high = "9°", from = 0, to = 1, reading = { low = -3, high = 9 } }
+    end
+    local m: { [string]: any } = { place = "Belgrade", temp = "2°", symbol = "cloud", condition = "Cloudy",
+        rain = "40% chance of rain", reading = { temp = 2, low = -3, high = 9, unit = "°C" },
+        hours = hours, days = days, attribution = "Weather by Open-Meteo.com" }
+    local drawn = texts(panel(host.look, host.ctx(), m, 280))
+    for _, text in { "Belgrade", "2°", "H:9° L:-3°", "40% rain", "40%", "h5", "d5", "Weather by Open-Meteo.com" } do
+        check("panel shows " .. text, has(drawn, text), true)
+    end
+    check("panel: five hours", has(drawn, "h6"), false)
+    check("panel: five days", has(drawn, "d6"), false)
+    m.stale = "Last update failed"
+    drawn = texts(panel(host.look, host.ctx(), m, 280))
+    check("panel: stale", has(drawn, "Last update failed"), true)
+end
 
 if failures > 0 then
     error(string.format("%d weather-panel test(s) failed", failures))

@@ -6,6 +6,7 @@
 -- module opens its detail in place (Wi-Fi, Bluetooth, Now Playing, Sound,
 -- Displays), with a Back button; there are no tabs.
 
+local footer = require("./footer")
 local glass = require("./glass")
 local controls = require("./controls-ui")
 local dimmerly = require("./dimmerly")
@@ -654,12 +655,19 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
     keepAlive(ctx)
     local function sheet(rows, hasMedia: boolean)
         local bodyH = overviewHeight(ctx, hasMedia)
-        local body: { [any]: any } = { key = "cc-body-" .. (detail or "overview"), w = innerW, h = bodyH,
-            gap = GAP, center = false, scroll = true }
+        local content: { [any]: any } = { w = innerW, gap = GAP, center = false }
         for _, row in ipairs(rows) do
-            body[#body + 1] = row
+            content[#content + 1] = row
         end
-        return L.panel(ctx, { w = outerW, gap = GAP, open = panelOpen, close = panelClose, ui.column(body) })
+        footer.inline(content, glass.hairlineFor(ctx))
+        -- The scrolling body reaches footer.BLEED into the margin on both
+        -- sides, so it doesn't clip a settings row's highlight there.
+        local bleed = footer.BLEED
+        local body = { key = "cc-body-" .. (detail or "overview"), w = innerW + 2 * bleed, h = bodyH,
+            gap = 0, center = false, scroll = true,
+            ui.row{ gap = 0, center = false, ui.box{ w = bleed, h = 1 }, ui.column(content) } }
+        return L.panel(ctx, { w = outerW, pad = glass.PANEL_PAD - bleed, gap = 0, open = panelOpen, close = panelClose,
+            ui.box{ w = 1, h = bleed }, ui.column(body), ui.box{ w = 1, h = bleed } })
     end
     if detail == nil then
         local rows = overviewModules(L, ctx, innerW, props.media)

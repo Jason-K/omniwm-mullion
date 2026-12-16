@@ -72,9 +72,9 @@ local function context(workspaces: { any }, keyboard: string?, room: number?, ve
     }
 end
 
--- OmniWM's metrics for a 48 pt bar (look.size: icon 16.5 and slot 18.5 per
+-- OmniWM's metrics for a 48 pt bar (look.size: icon 16.5 and slot 19.5 per
 -- 32 pt; the item is the bar less 4 pt).
-local M = { icon = 24.75, slot = 27.75, item = 44, vertical = true }
+local M = { icon = 24.75, slot = 29.25, item = 44, vertical = true }
 
 -- The first node with `key` in a tree, depth first.
 local function find(node: any, key: string): any
@@ -307,7 +307,7 @@ do
     hooks.windowIcon(icon, glyph, { id = "t2", focused = true }, { vertical = false }, M)
     check("window icon: background tab recedes", icon.opacity, 0.72)
     check("window icon: away dot", icon[1] and icon[1].fill, "foreground/0.40")
-    hooks.workspaceGroup(ctx, {}, {}, {}, { item = 44, icon = 24.75, slot = 27.75, vertical = false })
+    hooks.workspaceGroup(ctx, {}, {}, {}, { item = 44, icon = 24.75, slot = 29.25, vertical = false })
     check("group: ctx dropped", render.ctx, nil)
     check("group: focus kept", render.displayFocused, false)
     -- Scratchpads begin their own render: focus worked out afresh.

@@ -43,7 +43,7 @@ end
 
 -- Widens a footer row by `bleed` on each side, into the panel's margin, by
 -- growing its leading and trailing spacers: its text stays where it was
--- while its hover highlight reaches out (footer.layout, for a panel's footer).
+-- while its hover highlight reaches out (footer.layout and footer.inline).
 function footer.widen(row: any, bleed: number)
     local width = rows[row]
     if not width or bleed <= 0 or type(row.w) ~= "number" then
@@ -67,7 +67,7 @@ local function separateActions(column: any, hairline: number)
     local index = 2
     while column[index] ~= nil do
         local width = rows[column[index]]
-        if width and not rows[column[index - 1]] then
+        if width and not rows[column[index - 1]] and not separators[column[index - 1]] then
             local line = ui.box{ w = width, h = hairline, fill = glass.SEPARATOR }
             separators[line] = true
             table.insert(column, index, line)
@@ -121,6 +121,31 @@ local function footerOf(node: any, depth: number): { any }?
     return taken
 end
 
+-- How far a footer row's highlight reaches into the panel's margin.
+footer.BLEED = 6
+
+-- Sets apart and widens the footer rows of `column` (and of the columns in
+-- it) where they are, for content that scrolls (Control Center's details):
+-- they stay with it rather than move to the panel's edge. The scrolling
+-- column clips, so it must leave footer.BLEED free on both sides of `column`.
+function footer.inline(column: any, hairline: number)
+    separateIn(column, hairline, 2)
+    local function widenIn(node: any, depth: number)
+        for index, child in ipairs(node) do
+            local width = rows[child]
+            if width then
+                footer.widen(child, footer.BLEED)
+                -- OmniWM offsets (dx) only a stack's children.
+                child.align, child.dx = "leading", -footer.BLEED
+                node[index] = ui.stack{ w = width, h = child.h, child }
+            elseif depth > 1 and type(child) == "table" then
+                widenIn(child, depth - 1)
+            end
+        end
+    end
+    widenIn(column, 2)
+end
+
 -- Space around a panel's footer, from the macOS 27 UI Kit's menus: 6 pt
 -- under the last row and 5 pt between the hairline and the first.
 local FOOTER_BOTTOM, FOOTER_GAP = 6, 5
@@ -138,7 +163,7 @@ function footer.layout(props: any, hairline: number)
         return
     end
     local inset = props.pad - FOOTER_BOTTOM
-    local bleed = math.min(6, inset)
+    local bleed = math.min(footer.BLEED, inset)
     local body: { [any]: any } = { pad = inset, gap = props.gap, center = false }
     for index, child in ipairs(props) do
         body[index] = child

@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- Copyright (C) 2026 olujicz
 --
--- Every widget of the style loads with the fake host (tests/host.luau), and
--- its render and popout run on an empty context (no data yet, as right
--- after OmniWM starts) without an error. Run: make test, or
+-- Every widget of the style, components included, loads with the fake host
+-- (tests/host.luau), and its render and popout run on an empty context (no
+-- data yet, as right after OmniWM starts) without an error. Those without a
+-- test of their own (mic, columns, tray) also draw some data. Run: make test, or
 -- zsh tests/sources.zsh && luau tests/widgets-smoke.test.luau
 
 local host = require("./host")
@@ -11,6 +12,16 @@ local check = host.check
 
 local widgets = host.widgets()
 check("widgets found", #widgets > 0, true)
+for _, name in { "mic", "helper" } do
+    check(name .. ": a component is found", table.find(widgets, name) ~= nil, true)
+end
+
+-- A context with the instance OmniWM gives a component.
+local function context(data: { [string]: any })
+    local ctx = host.ctx(data)
+    ctx.instance = { options = {}, state = {}, provider = { status = "stopped", state = {} } }
+    return ctx
+end
 
 for _, name in widgets do
     local ok, hooks = pcall(host.widget, name)
@@ -18,11 +29,45 @@ for _, name in widgets do
     if ok then
         for _, hook in { "render", "popout" } do
             if type(hooks[hook]) == "function" then
-                local ran, err = pcall(hooks[hook], host.ctx({}))
+                local ran, err = pcall(hooks[hook], context({}))
                 check(name .. ": " .. hook .. " on empty data", if ran then true else err, true)
             end
         end
     end
+end
+
+-- mic: a tile per device in use, the microphone's muting it.
+do
+    local tree = host.widget("mic").render(context({ privacy = { microphone = true, camera = true },
+        microphone = { muted = false } }))
+    check("mic: camera", host.find(tree, "camera") ~= nil, true)
+    local tile = host.find(tree, "mic")
+    check("mic: click mutes", tile and tile.onClick, "microphone mute")
+end
+
+-- columns: a bar per Niri column; a click focuses its focused window, or
+-- else its first.
+do
+    local windows = {
+        { id = "a", name = "A", column = 1 },
+        { id = "b", name = "B", column = 2 },
+        { id = "c", name = "C", column = 2, focused = true },
+    }
+    local tree = host.widget("columns").render(context({ barWindowLayout = true,
+        bar = { style = {}, workspaces = { { focused = true, windows = windows } } } }))
+    local first, second = host.find(tree, "column-1"), host.find(tree, "column-2")
+    check("columns: first", first and first.onClick, "window focus a")
+    check("columns: stacked", second and second.onClick, "window focus c")
+    check("columns: names", second and second.help, "Column 2: B, C")
+end
+
+-- tray: opens the Hidden Bar, with how many items it hides.
+do
+    local tree = host.widget("tray").render(context({ hiddenBar = { available = true, enabled = true,
+        items = { {}, {}, {} } } }))
+    local tile = tree[1]
+    check("tray: click", tile and tile.onClick, "hidden-bar panel")
+    check("tray: count", tile and tile[2] and tile[2].text, "3")
 end
 
 host.done("widgets-smoke")
