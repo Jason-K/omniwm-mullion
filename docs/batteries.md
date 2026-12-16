@@ -13,7 +13,7 @@ On the vertical bar, a ring around the battery's symbol fills to its charge, wit
 
 ## Batteries panel
 
-Click the battery, or a low-battery alert, for the **Batteries** panel. It lists the Mac and every connected device that reports a level, lowest first; AirPods show each bud and the case. Under the Mac, cells show the battery's health, charge cycles, temperature and power draw (or the adapter's watts), as far as the Mac reports them. Low Power Mode shows while it is on. **Extras…** at the end says which of the optional tools below are ready, and what to do for the others.
+Click the battery, or a low-battery alert, for the **Batteries** panel. It lists the Mac and every connected device that reports a level, lowest first; AirPods show each bud and the case. Under the Mac, cells show the battery's health, charge cycles, temperature and power draw (or the adapter's watts), as far as the Mac reports them. Low Power Mode shows while it is on. **Extras** in Control Center says which of the optional tools below are ready, and what to do for the others.
 
 | Devices | Source |
 | --- | --- |

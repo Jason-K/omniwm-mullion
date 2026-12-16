@@ -5,9 +5,8 @@
 -- The Extras panel: each optional tool Mullion can use, whether it is ready,
 -- and the next step when it isn't, with a button that copies the command to
 -- paste in Terminal or opens what is needed. Mullion never runs Homebrew
--- itself. Opened by the Live Activity's helper orb, the "Extras…" row of the
--- Batteries panel and of Control Center (in place), and "shell trigger
--- controls extras".
+-- itself. Opened by the Live Activity's helper orb, Control Center (in place),
+-- and "shell trigger controls extras".
 --
 -- What is installed comes from the helper's readings (mullion.airpods,
 -- mullion.idevices, mullion.logitech; widgets/helper), so until the helper
@@ -20,7 +19,6 @@ local look = require("../look")
 local footer = require("./footer")
 local glass = require("./glass")
 local menubar = require("./menubar")
-local networkPanels = require("./network-panels")
 local vars = require("./vars")
 
 local extras = {}
@@ -302,14 +300,10 @@ function extras.content(ctx: Context, width: number, displays: { any }): Element
     return ui.column(props)
 end
 
--- onBack: when opened in place from another panel (such as Batteries), a Back
--- header returns there instead of leaving a dead end.
-function extras.panel(ctx: Context, onBack: ((any) -> ())?)
+function extras.panel(ctx: Context)
     local width = look.panelWidth("extras")
-    local header = if onBack then networkPanels.backHeader(look, "extras-back", onBack, "Extras", width)
-        else look.panelTitle("Extras", width)
     local props: { [any]: any } = { w = look.panelOuter(width), gap = 10, scroll = true,
-        header,
+        look.panelTitle("Extras", width),
         look.divider(ctx, width) }
     addRows(ctx, props, width)
     return look.panel(ctx, props)

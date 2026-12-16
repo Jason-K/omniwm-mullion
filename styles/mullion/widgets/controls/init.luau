@@ -359,18 +359,6 @@ local function outputMenu(ctx: Context): Element?
     return glass.menu(ctx, items)
 end
 
--- The Batteries panel's "Extras…": the open panel becomes Extras, with a Back
--- header to return to Batteries.
-local function showExtras(next)
-    next.state.extrasBack = "batteries"
-    next.state.panel = "extras"
-end
-
-local function backToBatteries(next)
-    next.state.extrasBack = nil
-    next.state.panel = "batteries"
-end
-
 -- The panel drawn last, on any display, and how often one was drawn: OmniWM
 -- does not tell a widget whether its panel is open, but draws it only then.
 local drawn: { panel: string?, count: number } = { panel = nil, count = 0 }
@@ -385,9 +373,9 @@ function popout(ctx: Context)
     elseif panel == "bluetooth" then
         return bluetooth.popout(ctx)
     elseif panel == "batteries" then
-        return batteriesPanel.panel(ctx, showExtras)
+        return batteriesPanel.panel(ctx)
     elseif panel == "extras" then
-        return extras.panel(ctx, if ctx.state.extrasBack == "batteries" then backToBatteries else nil)
+        return extras.panel(ctx)
     elseif panel == "volume" then
         return look.panel(ctx, { w = look.panelOuter(look.width), audio.content(ctx, nil, audio.model(ctx)) })
     elseif panel == "layout" then
@@ -428,7 +416,6 @@ local function togglePanel(ctx: Context, name: string)
         this = { name = name, at = now, switch = drawn.panel ~= name, draws = drawn.count }
         press = this
     end
-    ctx.state.extrasBack = nil
     ctx.state.panel = name
     local current = this :: any
     util.onFocusedBar(ctx, "controls-panel", function()

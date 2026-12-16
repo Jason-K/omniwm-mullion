@@ -128,53 +128,28 @@ do
     check("dimmerly: button label", buttonLabel(dimBtn), "Download")
 end
 
--- The Batteries panel in controls leads here with a Back header.
+-- The Batteries panel in controls has no Extras footer; "shell trigger
+-- controls extras" still opens Extras directly.
 do
     local controls = host.widget("controls")
     local ctx = running({})
     ctx.state.panel = "batteries"
-    local function rowNamed(tree: any, text: string): any
+    local function hasText(tree: any, text: string): boolean
         if type(tree) ~= "table" then
-            return nil
-        elseif tree.onClick and type(tree[2]) == "table" and type(tree[2][1]) == "table"
-            and tree[2][1].text == text then
-            return tree
+            return false
+        elseif tree.text == text then
+            return true
         end
         for _, child in tree do
-            local found = rowNamed(child, text)
-            if found then
-                return found
+            if hasText(child, text) then
+                return true
             end
         end
-        return nil
+        return false
     end
-    local function backRow(tree: any): any
-        if type(tree) ~= "table" then
-            return nil
-        elseif tree.help == "Back" and type(tree.onClick) == "function" then
-            return tree
-        end
-        for _, child in tree do
-            local found = backRow(child)
-            if found then
-                return found
-            end
-        end
-        return nil
-    end
-    local open = rowNamed(controls.popout(ctx), "Extras…")
-    check("batteries: Extras row", open ~= nil, true)
-    if open then
-        open.onClick(ctx)
-    end
-    local extrasTree = controls.popout(ctx)
-    check("batteries: opens Extras", find(extrasTree, "extras-openlogi") ~= nil, true)
-    local back = backRow(extrasTree)
-    check("batteries: Extras has Back", back ~= nil, true)
-    if back then
-        back.onClick(ctx)
-    end
-    check("batteries: Back returns", ctx.state.panel, "batteries")
+    check("batteries: no Extras row", hasText(controls.popout(ctx), "Extras…"), false)
+    ctx.state.panel = "extras"
+    check("controls trigger: opens Extras", find(controls.popout(ctx), "extras-openlogi") ~= nil, true)
 end
 
 host.done("extras")
