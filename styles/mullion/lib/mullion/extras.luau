@@ -74,7 +74,7 @@ local function idevicesRow(ctx): Row
         return row
     end
     if reading.error == "not-installed" then
-        row.state, row.text = "missing", "Shows batteries and Hyper shortcut hints. Needs mullion-helper."
+        row.state, row.text = "missing", "Shows device batteries, and workspace keys while holding Hyper. Needs mullion-helper."
         row.copy = tapped("olujicz/tap/mullion-helper")
     elseif reading.error == "outdated" then
         row.state, row.text = "attention", "mullion-helper is too old or doesn't answer. Update it."
@@ -86,7 +86,7 @@ local function idevicesRow(ctx): Row
         row.state = "attention"
         row.text = "Unlock the iPhone or iPad, reconnect its cable and tap Trust."
     elseif #(reading.devices or {}) > 0 then
-        row.state, row.text = "ready", "Shown in Batteries. Hold Hyper for shortcut hints."
+        row.state, row.text = "ready", "Shown in Batteries. Hold Hyper to show workspace keys on the bar."
     else
         row.state, row.text = "ready", "Connect an iPhone or iPad by USB once and tap Trust."
     end
