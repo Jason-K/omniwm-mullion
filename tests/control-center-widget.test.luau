@@ -115,6 +115,50 @@ do
     host.check("native: no PUT", count("http"), 1)
 end
 
+-- While a display's slider is dragged it shows as dragged (the thumb's glass
+-- lens), and only that display's.
+do
+    host.reset()
+    host.clock = 250
+    local ctx = displaysCtx({ available = true, mainDisplayId = BUILT_IN, value = 50, displays = {
+        { id = BUILT_IN, name = "Built-in Retina Display", value = 50, available = true },
+        { id = PHILIPS, name = "PHL 276E8V", value = 30, available = true } } })
+    host.check("drag: at rest", slider(ctx, BUILT_IN).dragging, false)
+    local node = slider(ctx, BUILT_IN)
+    node.onChange(ctx, { phase = "began", value = 0.6 })
+    host.check("drag: held", slider(ctx, BUILT_IN).dragging, true)
+    host.check("drag: the other one isn't", slider(ctx, PHILIPS).dragging, false)
+    node.onChange(ctx, { phase = "ended", value = 0.6 })
+    host.check("drag: let go", slider(ctx, BUILT_IN).dragging, false)
+end
+
+-- The Night Shift row switches it, with a toggle that shows its state; a Mac
+-- without Night Shift has neither.
+do
+    local function row(nightShift)
+        local ctx = displaysCtx(clamshell())
+        ctx.data.nightShift = nightShift
+        return host.find(widget.popout(ctx), "displays-night-shift")
+    end
+    local function toggle(node): boolean?
+        for _, child in node[1] do
+            if type(child) == "table" and child.kind == "look.toggle" then
+                return child[1]
+            end
+        end
+        return nil
+    end
+    local on = row({ available = true, enabled = true })
+    host.check("night shift on", toggle(on), true)
+    host.check("night shift on: click", on.onClick, "night-shift off")
+    local off = row({ available = true, enabled = false })
+    host.check("night shift off", toggle(off), false)
+    host.check("night shift off: click", off.onClick, "night-shift on")
+    local none = row({ available = false })
+    host.check("night shift unavailable: no toggle", toggle(none), nil)
+    host.check("night shift unavailable: no click", none.onClick, nil)
+end
+
 -- The Overview's Display pill picks the monitor up from Dimmerly too.
 do
     host.reset()

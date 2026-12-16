@@ -265,11 +265,6 @@ function pills.anchor(_ctx, _state)
     return ui.box{ w = 1, h = 1 }
 end
 
--- Bar button of any OmniWM widget (clock, weather, notifications, Control
--- Center…) on vertical and horizontal bars: one tile on its own Liquid Glass
--- capsule, the same cross-axis footprint as the shared pills, so any widget
--- added in Settings > Styles & Widgets > Bar fits in. The widget sets its
--- click and tooltip on the returned capsule.
 -- A lone app icon or menu bar snapshot (OmniWM's Menu Bar Apps widget, in
 -- Themed or Mirror) comes sized for the Default skin: shrink it into
 -- Mullion's app icon box, shape kept. Across a vertical bar it stays in the
@@ -287,6 +282,11 @@ local function fitLoneImage(ctx, props, vertical: boolean): boolean
     return not vertical and child.w > box
 end
 
+-- Bar button of any OmniWM widget (clock, weather, notifications, Control
+-- Center…) on vertical and horizontal bars: one tile on its own Liquid Glass
+-- capsule, the same cross-axis footprint as the shared pills, so any widget
+-- added in Settings > Styles & Widgets > Bar fits in. The widget sets its
+-- click and tooltip on the returned capsule.
 function pills.barButton(ctx, props)
     if props.symbol then
         table.insert(props, 1, L.barGlyph(ctx, { name = props.symbol, size = L.px(ctx, "symbol"),

@@ -94,7 +94,7 @@ end
 glass.SEPARATOR = "foreground/0.16"
 
 -- The subtle fill of a card or module inside a glass popover (look.group,
--- Control Center's modules and tab bar). Nested Liquid Glass would double
+-- Control Center's modules). Nested Liquid Glass would double
 -- the rim, so cards inside a panel are plain fills on the panel's glass.
 glass.CARD_FILL = "foreground/0.05"
 

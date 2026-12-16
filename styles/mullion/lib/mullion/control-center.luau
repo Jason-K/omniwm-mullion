@@ -165,10 +165,6 @@ local function inlineBluetoothModel(ctx)
 end
 controlCenter.bluetoothModel = inlineBluetoothModel
 
--- The key OmniWM's Default Control Center (widgets/control-center/init.luau)
--- gives each display's brightness slider, followed by the display's id.
-local BRIGHTNESS_PREFIX = "display-brightness-"
-
 -- The ctx.state key of a display's brightness drag (lib/mullion/slider-drag),
 -- in the Displays detail and the Overview's Display pill alike, so a level
 -- dragged or released on one display never shows on another.
@@ -241,64 +237,6 @@ function controlCenter.setBrightness(state, row, percent: number)
         dimmerly.set(state, row.dimmerly, value)
     elseif row.command then
         omniwm.run(string.format("%s set %d", row.command, value))
-    end
-end
--- The texts of its Night Shift card, which the upgrade below finds it by.
-local ON_LABEL, OFF_LABEL, NIGHT_LABEL = "On", "Off", "Night Shift"
-
--- Upgrades the Displays detail's content tree in place with macOS 27 Golden
--- Gate interactive toggle switches (Night Shift) and brightness sliders.
-local function upgradeControlCenterNode(ctx, node, depth: number)
-    if type(node) ~= "table" or depth <= 0 then
-        return
-    end
-
-    -- Interactive Night Shift card in the Displays detail: replace plain
-    -- "On"/"Off" text with a real macOS 27 Liquid Glass toggle switch + badge.
-    if node.onClick == "night-shift on" or node.onClick == "night-shift off" then
-        local row = node[1]
-        if type(row) == "table" and type(row[1]) == "table" and type(row[2]) == "table" and type(row[3]) == "table" then
-            local label = row[2].text
-            local stateText = row[3].text
-            if label == NIGHT_LABEL and (stateText == ON_LABEL or stateText == OFF_LABEL) then
-                local isOn = stateText == ON_LABEL
-                local glyph = row[1]
-                glyph.name = if isOn then "sun.horizon.fill" else "sun.horizon"
-                glyph.w, glyph.h = 14, 14
-                glyph.color = if isOn then "accentForeground" else "secondaryForeground"
-                row[1] = glass.badge(isOn, glyph)
-                row[3] = controls.toggle(ctx, isOn)
-                return
-            end
-        end
-    end
-
-    for index, child in ipairs(node) do
-        if type(child) == "table" then
-            if type(child.key) == "string" and string.sub(child.key, 1, #BRIGHTNESS_PREFIX) == BRIGHTNESS_PREFIX
-                and type(child.w) == "number" then
-                -- Match Overview's Display pill: secondary sun glyph and
-                -- tabular mono percentage so dragging never shifts the row.
-                local leading = node[index - 1]
-                if type(leading) == "table" and leading.name == "sun.max" and leading.color == nil then
-                    leading.color = "secondaryForeground"
-                end
-                local trailing = node[index + 1]
-                if type(trailing) == "table" and type(trailing.text) == "string" then
-                    trailing.style = "mono"
-                    trailing.color = "secondaryForeground"
-                end
-                node[index] = controls.slider(ctx, {
-                    key = child.key, w = child.w, h = controls.SLIDER_H,
-                    value = child.value, color = "accent",
-                    dragging = drag.active(ctx.state,
-                        controlCenter.brightnessDragKey(string.sub(child.key, #BRIGHTNESS_PREFIX + 1))),
-                    help = child.help, onChange = child.onChange,
-                })
-            else
-                upgradeControlCenterNode(ctx, child, depth - 1)
-            end
-        end
     end
 end
 
@@ -528,8 +466,9 @@ local function togglesRow(L, ctx, outerW: number)
                 onClick = dimToggle, help = dimHelp, pulse = dimPulse,
             }),
             capsuleTile(L, {
+                key = "cc-battery",
                 w = outerW - PILL_H * 3 - GAP * 3, h = PILL_H, active = true,
-                tint = if level <= power.LOW and not charging then "warning" else "success",
+                tint = power.tint(level, charging) or "success",
                 symbol = L.batterySymbol(level, charging), title = ctx.format.percent(level / 100),
                 subtitle = "Battery", onClick = "battery settings",
             }) }
@@ -743,14 +682,13 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
         end
         return sheet(rows, ctx.state.panelTrack ~= nil)
     end
-    local content = props[2]
+    local content = props.body
     if detail == "sound" and type(content) == "table" and type(content[1]) == "table"
         and content[1].key == "sound-header" then
         -- audio.content's own "Sound" title becomes the Back header.
         content[1][1] = header
         return sheet({ content }, hasMedia)
     end
-    upgradeControlCenterNode(ctx, content, 6)
     return sheet({ header, content }, hasMedia)
 end
 

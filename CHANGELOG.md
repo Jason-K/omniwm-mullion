@@ -79,6 +79,11 @@ Approve **Mullion helper** again after updating: its provider changed.
   after it is killed.
 - Two helper instances no longer drop each other's AirPods device.
 - The AirPods recipe also finds pods-control in `~/.local/bin`.
+- A panel's settings row ("Wi-Fi Settings…") highlights into the panel's
+  margin again instead of ending at its text.
+- With Spotify in Now Playing, Spotifast playing the same song is no longer
+  listed as a second player.
+- Control Center's battery turns red at 10% or less, as it does elsewhere.
 
 ### mullion-helper
 
@@ -108,6 +113,8 @@ Approve **Mullion helper** again after updating: its provider changed.
   `devices`, `wifi-summary`): each widget now loads at most 59 of the 64
   Luau files OmniWM allows, down from 63.
 - `make install` runs only the style's checks and tests, not the helper's.
+- Control Center's Displays builds its sliders and Night Shift toggle
+  directly instead of patching them in afterwards.
 - The zsh tests share `tests/lib.zsh`; the amber and gestures lints are
   tests now. CI actions are updated and kept current by Dependabot.
 

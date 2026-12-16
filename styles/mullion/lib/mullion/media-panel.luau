@@ -419,8 +419,8 @@ end
 -- below a hairline divider on the same glass surface.
 --
 -- These are its rows, `contentW` wide, for a look.panel: the music widget's
--- popover and Control Center's Overview and Media tab share them, so all
--- three look the same. opts.lyrics = false leaves out the lyrics, and
+-- popover and Control Center's Overview and Now Playing detail share them,
+-- so all three look the same. opts.lyrics = false leaves out the lyrics, and
 -- opts.title = false the "Media" title over "Nothing is playing" (Control
 -- Center has its own).
 function media.rows(L, ctx, fresh, contentW: number, opts: { lyrics: boolean?, title: boolean? }?)

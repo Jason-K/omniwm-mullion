@@ -15,7 +15,7 @@ local panels = {}
 local BATTERY_ROOM = 72
 local function batteryPill(ctx, level: number, low: boolean)
     local fillW = math.max(2, math.round(20 * math.clamp(level, 0, 100) / 100))
-    local fill = if level <= 10 then "error" elseif low then "warning" else "foreground/0.55"
+    local fill = if level <= power.CRITICAL then "error" elseif low then "warning" else "foreground/0.55"
     return ui.row{ gap = 1.5,
         ui.stack{ w = 20, h = 10, radius = 3, fill = glass.emptyTrack(ctx),
             ui.box{ align = "leading", w = fillW, h = 10, radius = 3, fill = fill } },

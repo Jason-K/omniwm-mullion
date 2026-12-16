@@ -63,7 +63,7 @@ function hold.toggle(m: any, command: string): (any) -> ()
 end
 
 local function switching(h: any, now: number): boolean
-    return h.dropped == true or (h.switchUntil ~= nil and now < h.switchUntil)
+    return h.switchUntil ~= nil and now < h.switchUntil
 end
 
 -- A new track opens a short switch window, which lengthens the pause hold.
@@ -73,7 +73,6 @@ local function trackHold(h: any, key: string, now: number)
         h.switchUntil = now + SWITCH_WINDOW
     end
     h.track = key
-    h.dropped = nil
 end
 
 local function artHold(h: any, artwork: string?, bundle: string?, now: number): string?
@@ -102,7 +101,7 @@ local function pauseHold(state: { [string]: any }, h: any, playing: boolean, now
         if now < h.pauseUntil then
             return true
         end
-        h.pauseExpired, h.switchUntil, h.dropped = true, nil, nil
+        h.pauseExpired, h.switchUntil = true, nil
     end
     h.pauseUntil = nil
     return false
@@ -150,7 +149,6 @@ function hold.media(ctx: any, name: string, m: any): any
         h.last = shown
     elseif h.last then
         h.dropUntil = h.dropUntil or now + DROP_GRACE
-        h.dropped = true
         if now >= h.dropUntil then
             if h.wakeTimer then
                 h.wakeTimer:cancel()
@@ -189,6 +187,10 @@ local BUNDLES: { [string]: { bundle: string, app: string } } = {
 -- How long a click shows as done before a reading confirms it, in seconds.
 local PLAYER_PENDING = 4
 
+local function songKey(entry: any): string
+    return tostring(entry.title) .. "\0" .. tostring(entry.artist)
+end
+
 -- The players to offer besides Now Playing, from reading (the
 -- mullion.players value, or nil): each { id, bundle, app, title, artist,
 -- playing }. Not the player in Now Playing (bundle: its bundle, or nil); a
@@ -203,17 +205,20 @@ function hold.behind(state: { [string]: any }, reading: any, bundle: string?): {
     local musicFront = bundle ~= nil and PLAYERS[bundle] ~= nil
     local pending = state.playerPending
     -- Spotify follows the Spotify Connect session another client plays, so
-    -- both report the same song: the first one listed stands for both.
+    -- both report the same song: the one in Now Playing stands for both,
+    -- else the first one listed.
     local seen: { [string]: boolean } = {}
     for _, entry in reading.players do
         local info = BUNDLES[entry.id]
-        local song = tostring(entry.title) .. "\0" .. tostring(entry.artist)
-        if info and not seen[song] then
-            seen[song] = true
-        else
-            info = nil
+        if info and info.bundle == bundle then
+            seen[songKey(entry)] = true
         end
-        if info and info.bundle ~= bundle then
+    end
+    for _, entry in reading.players do
+        local info = BUNDLES[entry.id]
+        local song = songKey(entry)
+        if info and info.bundle ~= bundle and not seen[song] then
+            seen[song] = true
             local playing = entry.playing == true
             local wish = pending and pending[entry.id]
             if wish then

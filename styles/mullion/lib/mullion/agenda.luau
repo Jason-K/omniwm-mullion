@@ -30,7 +30,7 @@ end
 --   pass soon = 12 h, the bar's live tile (widgets/live) its meetingMinutes
 --   setting. A meeting that began over 30 minutes ago is no longer shown.
 -- * Joined: the panel's Join buttons and the "join" shortcut
---   (widgets/controls, links.current) work from 30 minutes before a meeting
+--   (widgets/live, links.current) work from 30 minutes before a meeting
 --   until it ends, so a long call can still be joined late. Of several
 --   calls, the shortcut joins the first that isNext shows, as the card and
 --   the tile do; with none shown, the latest-starting one still on.

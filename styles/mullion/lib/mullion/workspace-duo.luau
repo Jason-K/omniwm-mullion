@@ -97,7 +97,7 @@ end
 -- Compact mini-icon preview for an inactive occupied workspace (iPhone Duo
 -- vertical compression): one 18 pt interactive icon for a single app (24×20 pt
 -- hit target), or a unified folder-style preview (horizontal pair for 2 apps,
--- 2x2 grid for 3+ apps with a +N tile past 4) where clicking anywhere on the
+-- 2x2 grid for 3+ apps, its last cell an ellipsis past 4) where clicking anywhere on the
 -- workspace tile switches cleanly to that workspace and expands its full icons.
 local function duoMiniCluster(apps, w: number, m)
     local count = #apps
@@ -139,7 +139,7 @@ end
 local ACTIVE_TOP_PAD, ACTIVE_BOTTOM_PAD = 2, 3
 
 local function padActiveEnds(pill, cell)
-    if not (cell and cell.occupied and cell.workspace and cell.workspace.focused) then
+    if not (cell.occupied and cell.workspace.focused) then
         return cell
     end
     local added = 0
@@ -184,9 +184,9 @@ function duo.group(ctx, pills, cells, m)
 
     for index, pill in ipairs(pills) do
         local cell = cells[index]
-        local workspace = cell and cell.workspace
-        local focused = workspace ~= nil and workspace.focused
-        local occupied = cell ~= nil and cell.occupied
+        local workspace = cell.workspace
+        local focused = workspace.focused
+        local occupied = cell.occupied
 
         if focused then
             duoPills[#duoPills + 1] = pill

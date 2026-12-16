@@ -29,14 +29,14 @@ code() { # file: its lines with comments cut off
     sed -E 's/--.*$//' $STYLE/$1
 }
 
-# Control Center: amber only on the low battery, in any form ("warning",
-# "warning/0.3", a constant named for it, or orange). Night Shift sets no
-# tint, so it takes the accent.
+# Control Center: the battery takes its colour from power.tint (amber when
+# low; control-center.test.luau checks the levels), and nothing else there is
+# amber in any form ("warning", "warning/0.3", a constant named for it, or
+# orange). Night Shift sets no tint, so it takes the accent.
 cc=$(code lib/mullion/control-center.luau)
-check "control-center low battery amber" "$(print -r -- $cc | grep -c 'power\.LOW and not charging then "warning"')" "1"
+check "control-center battery tint" "$(print -r -- $cc | grep -c 'tint = power\.tint(level, charging)')" "1"
 check "control-center night shift present" "$(print -r -- $cc | grep -c 'nightCmd')" "3"
-check "control-center amber outside low battery" \
-    "$(print -r -- $cc | grep -n -i -E 'warning|amber|orange' | grep -v 'power\.LOW')" ""
+check "control-center amber outside low battery" "$(print -r -- $cc | grep -n -i -E 'warning|amber|orange')" ""
 check "night shift tinted" "$(print -r -- $cc | grep -i -E 'night' | grep -c -E 'tint|error|success|#[0-9A-Fa-f]')" "0"
 
 # Kept amber: each needs attention.

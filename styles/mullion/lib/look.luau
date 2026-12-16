@@ -2,7 +2,7 @@
 -- Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 -- Copyright (C) 2026 olujicz
 --
--- Modified by olujicz: 2026-12-07 to 2026-12-12. Takes the place of
+-- Modified by olujicz: 2026-12-07 to 2026-12-16. Takes the place of
 -- OmniWM's Default lib/look.luau, which builds the Default skin
 -- (lib/skin.luau) with capsules and a glass command palette panel; Mullion
 -- keeps that start and passes in its own hooks, listed below.
@@ -201,9 +201,9 @@ local hooks = {
     wifiPanel = function(ctx, m)
         return networkPanels.wifiPanel(L, ctx, m, PANEL_WIDTH)
     end,
-    -- Control Center: one glass sheet like the other popovers, with the tab
-    -- switcher, module cards and the music widget's Now Playing
-    -- (control-center.luau).
+    -- Control Center: one glass sheet like the other popovers, with module
+    -- cards and the details they open (control-center.luau). props: w, the
+    -- detail open, its body when the widget draws it, and the media model.
     controlCenterPanel = function(ctx, props)
         return controlCenter.panel(L, ctx, props, PANEL_OPEN, PANEL_CLOSE)
     end,
@@ -347,7 +347,7 @@ local hooks = {
     divider = glass.divider,
     separator = SEPARATOR,
     -- A panel's title, with an optional status on its right; heading matches
-    -- panelTitle so stock widgets (Control Center sub-tabs) share one scale.
+    -- panelTitle so stock widgets (System Stats) share one scale.
     heading = function(text: string, width: number?)
         return ui.row{ w = width, L.text{ text = text, size = 13, weight = "bold", maxWidth = width } }
     end,

@@ -521,6 +521,13 @@ do
     check("players: none when it is Now Playing", find(front.render(frontCtx), "background-player"), nil)
     check("players: no row then", find(panelRows(frontCtx), "panel-player:spotifast"), nil)
 
+    -- Spotify in Now Playing and Spotifast with the same session: one song,
+    -- so nothing besides it, whichever the reading lists first.
+    local mirrored = host.widget("live")
+    local mirroredCtx = host.ctx({ vars = reading({ SONG, MIRROR }), media = { bundle = "com.spotify.client",
+        title = "Numb", artist = "Linkin Park", playing = true }, mediaState = PLAYING })
+    check("players: no orb for the song in Now Playing", find(mirrored.render(mirroredCtx), "background-player"), nil)
+
     -- Paused behind Viber: an orb and a row to play it.
     local paused = host.widget("live")
     local pausedCtx = host.ctx({ vars = reading({ { id = "spotifast", playing = false, title = "Numb", artist = "" } }),

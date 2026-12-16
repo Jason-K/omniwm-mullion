@@ -111,14 +111,14 @@ local function footerOf(node: any, depth: number): { any }?
     if first > 1 and separators[node[first - 1]] then
         first -= 1
     end
-    local rows: { any } = {}
+    local taken: { any } = {}
     for index = first, #node do
-        rows[#rows + 1] = node[index]
+        taken[#taken + 1] = node[index]
     end
     for _ = first, #node do
         table.remove(node)
     end
-    return rows
+    return taken
 end
 
 -- Space around a panel's footer, from the macOS 27 UI Kit's menus: 6 pt
@@ -133,8 +133,8 @@ function footer.layout(props: any, hairline: number)
     -- A footer sits closer to the panel's edge than the content above
     -- it, as in macOS menus: the panel keeps FOOTER_BOTTOM padding, the
     -- content the rest of it.
-    local rows = if props.pad > FOOTER_BOTTOM then footerOf(props, 3) else nil
-    if not rows then
+    local taken = if props.pad > FOOTER_BOTTOM then footerOf(props, 3) else nil
+    if not taken then
         return
     end
     local inset = props.pad - FOOTER_BOTTOM
@@ -152,20 +152,17 @@ function footer.layout(props: any, hairline: number)
     -- lines up flush with the panel header and hairline while hover
     -- highlights still keep comfortable horizontal padding.
     local aligned: { [any]: any } = { gap = 0, center = false }
-    for index, child in ipairs(rows) do
+    for index, child in ipairs(taken) do
         if separators[child] then
             aligned[#aligned + 1] = ui.row{ gap = 0, center = false,
                 ui.box{ w = inset, h = 1 }, child }
             if index == 1 then
                 aligned[#aligned + 1] = ui.box{ w = 1, h = FOOTER_GAP }
             end
-        elseif rows[child] then
+        else
             footer.widen(child, bleed)
             aligned[#aligned + 1] = ui.row{ gap = 0, center = false,
                 ui.box{ w = inset - bleed, h = 1 }, child }
-        else
-            aligned[#aligned + 1] = ui.row{ gap = 0, center = false,
-                ui.box{ w = inset, h = 1 }, child }
         end
     end
     props.pad, props.gap = FOOTER_BOTTOM, 0
