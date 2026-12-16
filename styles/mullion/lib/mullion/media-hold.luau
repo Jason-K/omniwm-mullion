@@ -206,19 +206,20 @@ function hold.behind(state: { [string]: any }, reading: any, bundle: string?): {
     local pending = state.playerPending
     -- Spotify follows the Spotify Connect session another client plays, so
     -- both report the same song: the one in Now Playing stands for both,
-    -- else the first one listed.
-    local seen: { [string]: boolean } = {}
+    -- else the one that plays, else the first one listed.
+    local function rank(entry: any): number
+        return if BUNDLES[entry.id].bundle == bundle then 2 elseif entry.playing == true then 1 else 0
+    end
+    local stands: { [string]: any } = {}
     for _, entry in reading.players do
-        local info = BUNDLES[entry.id]
-        if info and info.bundle == bundle then
-            seen[songKey(entry)] = true
+        local song = songKey(entry)
+        if BUNDLES[entry.id] and (not stands[song] or rank(entry) > rank(stands[song])) then
+            stands[song] = entry
         end
     end
     for _, entry in reading.players do
         local info = BUNDLES[entry.id]
-        local song = songKey(entry)
-        if info and info.bundle ~= bundle and not seen[song] then
-            seen[song] = true
+        if info and info.bundle ~= bundle and stands[songKey(entry)] == entry then
             local playing = entry.playing == true
             local wish = pending and pending[entry.id]
             if wish then

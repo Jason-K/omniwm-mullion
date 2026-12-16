@@ -82,7 +82,8 @@ Approve **Mullion helper** again after updating: its provider changed.
 - A panel's settings row ("Wi-Fi Settings…") highlights into the panel's
   margin again instead of ending at its text.
 - With Spotify in Now Playing, Spotifast playing the same song is no longer
-  listed as a second player.
+  listed as a second player. Otherwise, of two players with the same song,
+  the one that plays is listed.
 - Control Center's battery turns red at 10% or less, as it does elsewhere.
 
 ### mullion-helper
@@ -98,6 +99,8 @@ Approve **Mullion helper** again after updating: its provider changed.
 
 - `make install` no longer runs the tests (`make test` and CI do), so it
   takes seconds instead of over a minute.
+- `make install` says so when reloading the profile leaves OmniWM on the
+  default one, instead of ending as if all went well.
 - `make install` refuses to overwrite a copy installed from OmniWM's
   gallery.
 - `make install` also installs the AirPods recipe where Community would

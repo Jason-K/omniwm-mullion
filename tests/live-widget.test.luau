@@ -528,6 +528,16 @@ do
         title = "Numb", artist = "Linkin Park", playing = true }, mediaState = PLAYING })
     check("players: no orb for the song in Now Playing", find(mirrored.render(mirroredCtx), "background-player"), nil)
 
+    -- The same song paused in the player listed first: the one that plays is
+    -- the one to reach.
+    local PAUSED = { id = "spotifast", playing = false, title = "Numb", artist = "Linkin Park" }
+    local second = host.widget("live")
+    local secondCtx = host.ctx({ vars = reading({ PAUSED, MIRROR }), media = VIBER, mediaState = PLAYING })
+    local secondOrb = find(second.render(secondCtx), "background-player")
+    check("players: the one playing stands for the song", secondOrb and secondOrb.help,
+        "Spotify: Numb is playing. Click for controls")
+    check("players: the paused one is not listed", find(panelRows(secondCtx), "panel-player:spotifast"), nil)
+
     -- Paused behind Viber: an orb and a row to play it.
     local paused = host.widget("live")
     local pausedCtx = host.ctx({ vars = reading({ { id = "spotifast", playing = false, title = "Numb", artist = "" } }),

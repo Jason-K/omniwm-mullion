@@ -29,9 +29,15 @@ ctl query shell-widgets 2>/dev/null | "$jq" -e --arg p "$profile" \
 sleep 2 # let OmniShell pick up the changed files first
 failed || exit 0
 echo "OmniShell lost a component; reloading the $profile profile"
-ctl shell profile default >/dev/null
+if ! ctl shell profile default >/dev/null; then
+    echo "Could not reload it; see: omniwmctl query shell-widgets" >&2
+    exit 1
+fi
 sleep 1
-ctl shell profile "$profile" >/dev/null
+if ! ctl shell profile "$profile" >/dev/null; then
+    echo "Could not switch back from the default profile; run: omniwmctl shell profile $profile" >&2
+    exit 1
+fi
 sleep 2
 if failed; then
     echo "Still missing after the reload; see: omniwmctl query shell-widgets" >&2
