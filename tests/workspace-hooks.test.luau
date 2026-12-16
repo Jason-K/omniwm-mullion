@@ -178,6 +178,26 @@ do
     check("duo: mismatch keeps pills", find(kept, "ws-2"), strip[2])
 end
 
+-- ---- OmniWM's "Hide icons on inactive workspaces" ----
+-- The tile keeps its click, app names and unread dot; only the icons go.
+do
+    local quiet = workspace("2", false, { window("b", "3"), window("c") })
+    local ctx = context({ quiet }, "9")
+    local pill = { key = "ws-2", onClick = "switch 2", target = "workspace 2",
+        { h = 4 }, { _kind = "stack", h = 16, help = "Workspace 2" } }
+    local m: { [string]: any } = table.clone(M)
+    m.hideInactiveIcons = true
+    local group = duo.group(ctx, { pill }, { { workspace = quiet, occupied = true, length = 30 } }, m)
+    local tile = find(group, "ws-2")
+    check("hidden icons: no icon", find(group, "preview-b"), nil)
+    check("hidden icons: compact tile", tile and tile.h, math.max(22, math.round(glass.inner(M) * 0.72)))
+    check("hidden icons: not faded", tile and tile.opacity, 1)
+    check("hidden icons: click", tile and tile.onClick, "switch 2")
+    check("hidden icons: help", tile and tile.help, "Workspace 2 · App b, App c")
+    local dot = tile and tile[#tile]
+    check("hidden icons: unread dot", dot and dot.align, "topTrailing")
+end
+
 -- ---- duo's "more" cell ----
 -- An inactive workspace with five apps or more shows three icons and an
 -- ellipsis for the rest; with exactly four, four icons.

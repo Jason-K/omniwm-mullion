@@ -206,7 +206,9 @@ function duo.group(ctx, pills, cells, m)
 
             local tileH: number
             local content
-            if #apps > 0 then
+            -- OmniWM's "Hide icons on inactive workspaces": the label alone,
+            -- its apps still in the help.
+            if #apps > 0 and not m.hideInactiveIcons then
                 local markH = if type(mark) == "table" and type(mark.h) == "number"
                     then mark.h else math.round(m.icon * 0.68)
                 local cluster, clusterH = duoMiniCluster(apps, w, m)

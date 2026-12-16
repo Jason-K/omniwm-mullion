@@ -20,6 +20,9 @@ Approve **Mullion helper** again after updating: its provider changed.
   (`make install`, then Review… in Community); macOS asks once to let
   OmniWM control Spotify and Music. A meeting's **Join** pauses it too, from the card
   and the calendar panel alike.
+- The workspaces follow OmniWM's new option **Hide icons on inactive
+  workspaces** (off by default; needs an OmniWM canary from 2026-12-16 or
+  later).
 - Now Playing shows a Lyrics section for other apps than Spotifast, Spotify
   and Music only when lyrics were found, so a video no longer gets "No
   lyrics found".
