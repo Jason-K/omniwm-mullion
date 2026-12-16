@@ -9,4 +9,7 @@ return {
     title = "Microphone",
     icon = "mic.fill",
     views = { "bar" },
+    -- The right-click opens Sound settings: OmniWM lets a component open a
+    -- link (omniwm.open) only with this.
+    capabilities = { files = true },
 }

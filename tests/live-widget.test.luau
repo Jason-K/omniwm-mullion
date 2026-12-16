@@ -580,4 +580,46 @@ do
     check("players: no orb from an old reading", find(old.render(oldCtx), "background-player"), nil)
 end
 
+-- With a bar per display, the trigger reaches every bar: the one on the
+-- display with keyboard focus opens the card, whichever is asked first.
+do
+    -- Two bars, "A" first, each showing its own workspace; `focused` is the
+    -- workspace with keyboard focus (nil: one no bar shows).
+    local function bars(at: number, focused: string?)
+        local vars = alertVars(at)
+        local workspaces = { { id = "A", focused = focused == "A" }, { id = "B", focused = focused == "B" } }
+        local function bar(id: string)
+            return host.ctx({ vars = vars, workspaces = workspaces,
+                bar = { style = {}, workspaces = { { id = id, focused = true, windows = {} } } } })
+        end
+        return bar("A"), bar("B")
+    end
+    local function toggles(widget, ctx): number
+        host.reset()
+        widget.trigger(ctx, { name = "alert" })
+        return #host.calls
+    end
+    host.now += 3600
+    for _, focused in { "A", "B" } do
+        local two = host.widget("live")
+        local start = host.now
+        local a, b = bars(start, focused)
+        check("focus on " .. focused .. ": bar A", toggles(two, a), if focused == "A" then 1 else 0)
+        check("focus on " .. focused .. ": bar B", toggles(two, b), if focused == "B" then 1 else 0)
+        -- The helper's second trigger, when the panel never drew: the same bar.
+        host.now = start + 8
+        check("focus on " .. focused .. ", retry: bar A", toggles(two, a), if focused == "A" then 1 else 0)
+        check("focus on " .. focused .. ", retry: bar B", toggles(two, b), if focused == "B" then 1 else 0)
+        host.now = start + 3600
+    end
+    -- No bar on the focused display: the second trigger opens it on one bar.
+    local two = host.widget("live")
+    local start = host.now
+    local a, b = bars(start, nil)
+    check("no focused bar: bar A waits", toggles(two, a), 0)
+    check("no focused bar: bar B waits", toggles(two, b), 0)
+    host.now = start + 8
+    check("no focused bar, retry: one opens", toggles(two, a) + toggles(two, b), 1)
+end
+
 host.done("live-widget")

@@ -92,6 +92,9 @@ Approve **Mullion helper** again after updating: its provider changed.
 - A repeating reminder that is still overdue after you complete it shows
   its next date unticked, instead of staying ticked.
 - Control Center's battery turns red at 10% or less, as it does elsewhere.
+- The meeting card opens on the display you are working on, instead of on
+  any of them.
+- Right-clicking the microphone opens Sound settings at Input again.
 
 ### mullion-helper
 

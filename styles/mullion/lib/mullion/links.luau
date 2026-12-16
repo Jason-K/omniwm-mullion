@@ -259,6 +259,8 @@ export type Opener = {
     toggled: number, -- when cardToggle last toggled the panel
     shown: any, -- the alert the panel last showed the card of
     dismissed: any, -- the alert whose card was closed unanswered (panelAlert)
+    waiting: any, -- the alert a bar without keyboard focus left to another (cardTurn)
+    waitingSince: number, -- when it did
 }
 
 -- A panel that drew this recently (seconds) is open.
@@ -270,13 +272,31 @@ links.CARD_CHECK = 5
 -- across reloads, which is not opened again.
 function links.opener(opened: any): Opener
     return { at = opened, panelAt = -math.huge, draws = 0, since = 0, drawsThen = 0, checked = true,
-        toggled = -math.huge, shown = nil, dismissed = nil }
+        toggled = -math.huge, shown = nil, dismissed = nil, waiting = nil, waitingSince = 0 }
 end
 
 -- The panel drew at `now`.
 function links.panelDrawn(o: Opener, now: number)
     o.panelAt = now
     o.draws += 1
+end
+
+-- Whether the bar asked at `now` is the one to open `a`'s card. The trigger
+-- reaches the bar of every display, in no set order, and a panel opens on
+-- the display of the bar that toggles it: so the bar on the display with
+-- keyboard focus (`focused`) does. When none has it (that display shows no
+-- bar), any bar does at the helper's second trigger, CARD_CHECK later.
+function links.cardTurn(o: Opener, a: Alert?, now: number, focused: boolean): boolean
+    if focused or not a then
+        return true
+    elseif o.at == a.at then
+        return false
+    elseif o.waiting ~= a.at then
+        o.waiting = a.at
+        o.waitingSince = now
+        return false
+    end
+    return now - o.waitingSince >= links.CARD_CHECK
 end
 
 -- Whether to toggle the panel at `now` for `a` (nil: no alert). A new fresh

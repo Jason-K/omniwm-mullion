@@ -43,6 +43,14 @@ do
     check("mic: camera", host.find(tree, "camera") ~= nil, true)
     local tile = host.find(tree, "mic")
     check("mic: click mutes", tile and tile.onClick, "microphone mute")
+    -- The right-click opens Sound settings. OmniWM drops a component's
+    -- omniwm.open ("files_denied") unless its manifest asks for files.
+    host.reset()
+    tile.onRightClick(context({}), { button = "right", phase = "up" })
+    check("mic: right-click opens Input", host.calls[1] and host.calls[1][2],
+        "x-apple.systempreferences:com.apple.Sound-Settings.extension?input")
+    local capabilities = host.manifest("mic").capabilities
+    check("mic: may open links", capabilities and capabilities.files, true)
 end
 
 -- columns: a bar per Niri column; a click focuses its focused window, or

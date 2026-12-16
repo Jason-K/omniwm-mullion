@@ -10,6 +10,7 @@ local look = require("../look")
 local agenda = require("./agenda")
 local hold = require("./media-hold")
 local links = require("./links")
+local render = require("./workspace-render")
 local util = require("./util")
 local vars = require("./vars")
 
@@ -233,12 +234,17 @@ local function cardOpener(): links.Opener
 end
 
 -- Opens the card for the published alert when it is due and not open yet
--- (links.cardToggle), with `toggle`, the command that toggles the panel.
+-- (links.cardToggle), with `toggle`, the command that toggles the panel, on
+-- the display with keyboard focus (links.cardTurn).
 -- From the widget's trigger: omniwm.run needs a handler.
 function meetings.openCard(ctx: Context, toggle: string)
     local o = cardOpener()
+    local alert, now = links.alert(ctx), os.time()
+    if not links.cardTurn(o, alert, now, render.barDisplayFocused(ctx)) then
+        return
+    end
     local opened = o.at
-    if links.cardToggle(o, links.alert(ctx), os.time(), omniwm.store.get(meetings.ALERT_ANSWERED)) then
+    if links.cardToggle(o, alert, now, omniwm.store.get(meetings.ALERT_ANSWERED)) then
         omniwm.run(toggle)
     end
     if o.at ~= opened then

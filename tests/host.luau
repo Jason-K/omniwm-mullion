@@ -353,6 +353,11 @@ function host.widget(name: string): { [string]: any }
     return globals
 end
 
+-- A component's manifest (component.manifest.luau), as a table.
+function host.manifest(name: string): any
+    return load(STYLE .. "widgets/" .. name .. "/component.manifest")
+end
+
 -- A lib of the style by its path under lib/ ("mullion/meetings"), loaded
 -- with the fake host.
 -- The fake look, to hand to libs that take it as `L` (media.rows).
