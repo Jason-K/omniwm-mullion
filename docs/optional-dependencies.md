@@ -5,14 +5,14 @@ Mullion needs nothing besides OmniWM. A few extras light up only when you have t
 | You have | Install | You get |
 | --- | --- | --- |
 | AirPods | [pods-control](https://github.com/raulgg/pods-control) | Noise control on the bar while AirPods are the sound output |
-| An external monitor macOS can't dim (DDC) | [Dimmerly](https://github.com/olujicz/Dimmerly), direct download, with Local Control on and Mullion allowed | Its brightness slider in Control Center |
+| An external monitor macOS can't dim (DDC) | [Dimmerly](https://github.com/olujicz/Dimmerly), direct download newer than 1.5.1, with Local Control on and Mullion allowed | Its brightness slider in Control Center |
 | iPhone, iPad or Apple Watch | [mullion-helper](../helper/README.md) and [libimobiledevice](https://libimobiledevice.org) | Their batteries in the Batteries panel |
 | Logitech mouse or keyboard | [OpenLogi](https://github.com/AprilNEA/OpenLogi) | Their batteries in the Batteries panel |
 | Meetings with a call link | [terminal-notifier](https://github.com/julienXX/terminal-notifier) | Click the meeting notification to join, when OmniWM can't show the meeting card |
-| Music in Spotifast, Spotify or Music, and videos or calls | The recipe `mullion-players` (`make install`, then Review… in Community) | Pause or play the music from Now Playing while a video holds it ([details](players.md)) |
+| Music in Spotifast, Spotify or Music, and videos or calls | The recipe **Mullion Players**, from Community | Pause or play the music from Now Playing while a video holds it ([details](players.md)) |
 | Want shortcut hints while holding Hyper | [mullion-helper](../helper/README.md) | Workspace and scratchpad shortcut keys on Hyper hold |
 
-Mullion has one helper that OmniWM asks you to approve under **Settings > Network & Permissions > Programs**: **Mullion helper**. The approval covers the helper script's exact contents, so OmniWM asks again only when an update changes `provider.zsh`. That script names every other file it loads by its SHA-256, so a change to one of them asks again too. It reads what the menu bar shows (see [Mullion helper](options.md#mullion-helper-helper)), meetings' call links from macOS Calendar, and the iPhone, iPad, Apple Watch and Logitech batteries. It also runs AirPods noise control and watches the Hyper key for shortcut hints. Without a tool, its part stays idle and nothing else changes. Install a tool later and Mullion picks it up by itself, with no restart: within five minutes for pods-control, a minute for the others.
+Mullion has one helper that OmniWM asks you to approve under **Settings > Network & Permissions > Programs**: **Mullion helper**. The approval covers the helper script's exact contents, so OmniWM asks again only when an update changes `provider.zsh`. That script names every other file it loads by its SHA-256, so a change to one of them asks again too. It reads what the menu bar shows (see [Mullion helper](options.md#mullion-helper-helper)), meetings' call links from macOS Calendar, and the iPhone, iPad, Apple Watch and Logitech batteries. It also runs AirPods noise control and watches the Hyper key for shortcut hints. Without a tool, its part stays idle and nothing else changes. Install a tool later and Mullion picks it up by itself, with no restart: within ten minutes for pods-control, a minute for the others.
 
 OmniWM's approval covers the Mullion helper script, not the tools it runs: like pods-control, `mullion-helper` runs because you installed it. The `mullion-helper` formula installs two programs. `mullion-helper` watches the Hyper key, and `mullion-helper-idevices` reads iPhone, iPad and Apple Watch batteries. macOS counts `mullion-helper` as part of OmniWM, which starts it, so Input Monitoring is OmniWM's to allow. `mullion-helper` loads no outside library. `mullion-helper-idevices` loads Homebrew's libimobiledevice only after checking every library it would load, and runs without OmniWM's permissions.
 
@@ -23,13 +23,13 @@ brew trust --formula raulgg/tap/pods-control   # Homebrew 7 and later
 brew install raulgg/tap/pods-control
 ```
 
-Approve **Mullion helper**. It draws a noise control orb above the controls capsule while AirPods are the sound output. Click it to show the modes, then click Noise Cancellation, Adaptive, Transparency or Off. Its option **Show AirPods noise control** (`noiseControl`) turns the orb off. With the OmniFlex recipe **Mullion AirPods** on, noise control sits in the sound panel instead, as in the macOS Sound menu; see [Noise control in the sound panel](noise-control.md). Without pods-control, the volume button still shows the AirPods symbol and the volume, and their battery shows in Batteries.
+Approve **Mullion helper**. It draws a noise control orb in the middle of the bar, after the Live Activity, while AirPods are the sound output. Click it to show the modes, then click Noise Cancellation, Adaptive, Transparency or Off. Its option **Show AirPods noise control** (`noiseControl`) turns the orb off. With the OmniFlex recipe **Mullion AirPods** on, noise control sits in the sound panel instead, as in the macOS Sound menu; see [Noise control in the sound panel](noise-control.md). Without pods-control, the volume button still shows the AirPods symbol and the volume, and their battery shows in Batteries.
 
 ## External monitor brightness (Dimmerly)
 
 Without Dimmerly, Control Center's Display and Displays set only what macOS can: the built-in display and Apple displays. Other monitors say "Unavailable". With Dimmerly they get a slider too, set over DDC/CI the way Dimmerly sets them:
 
-1. Install the direct download of Dimmerly; the App Store edition has no Local Control.
+1. Install the direct download of Dimmerly, newer than 1.5.1. Earlier versions and the App Store edition have no Local Control.
 2. In Dimmerly, turn on **Settings > General > Allow approved apps to control display brightness**.
 3. In OmniWM, turn on Control Center's option **Control external displays with Dimmerly** (`dimmerly`, see [Other widgets](options.md#other-widgets)).
 4. Open Control Center, click **Display**, then **Connect Dimmerly…**.

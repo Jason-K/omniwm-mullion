@@ -4,7 +4,9 @@ An [OmniWM](https://github.com/OmniNull/OmniWM) shell style: a vertical Liquid G
 
 ## Install
 
-Mullion needs OmniWM 0.9.5 or later. In OmniWM, open **Community** (from the status menu, the command palette or **Settings > Styles & Widgets**), choose **Add from GitHub…**, paste this repository's URL, install **Mullion** and choose **Use Style**.
+Mullion needs OmniWM 0.9.5 or later. In OmniWM, open **Community** (from the status menu, the command palette or **Settings > Styles & Widgets**), find **Mullion**, install it and choose **Use Style**. If it isn't listed, choose **Add from GitHub…** and paste this repository's URL.
+
+Then approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Meeting links, device batteries and hiding the tiles your menu bar already shows need it; without it the rest of the bar works, and an orb on the bar reminds you.
 
 ## Optional dependencies
 
@@ -13,10 +15,11 @@ Mullion needs nothing besides OmniWM. A few extras light up when you have the de
 | You have | Install | You get |
 | --- | --- | --- |
 | AirPods | [pods-control](https://github.com/raulgg/pods-control) | Noise control on the bar while AirPods are the sound output |
-| An external monitor macOS can't dim (DDC) | [Dimmerly](https://github.com/olujicz/Dimmerly), direct download, with Local Control on and Mullion allowed | Its brightness slider in Control Center |
+| An external monitor macOS can't dim (DDC) | [Dimmerly](https://github.com/olujicz/Dimmerly), direct download newer than 1.5.1, with Local Control on and Mullion allowed | Its brightness slider in Control Center |
 | iPhone, iPad or Apple Watch | [mullion-helper](helper/README.md) and [libimobiledevice](https://libimobiledevice.org) | Their batteries in the Batteries panel |
 | Logitech mouse or keyboard | [OpenLogi](https://github.com/AprilNEA/OpenLogi) | Their batteries in the Batteries panel |
 | Meetings with a call link | [terminal-notifier](https://github.com/julienXX/terminal-notifier) | Click the meeting notification to join, when OmniWM can't show the meeting card |
+| Music playing behind a video or call | The recipe **Mullion Players**, from Community | Pause or play it from Now Playing ([details](docs/players.md)) |
 | Want shortcut hints while holding Hyper | [mullion-helper](helper/README.md) | Workspace and scratchpad shortcut keys on Hyper hold |
 
 Setup for each: [docs/optional-dependencies.md](docs/optional-dependencies.md).
@@ -39,7 +42,7 @@ The style lives in `styles/mullion/`; `make install` installs that folder, and t
 
 `flex/mullion-airpods/` is an OmniFlex recipe, listed in Community on its own: it puts AirPods noise control in the sound panel (see [docs/noise-control.md](docs/noise-control.md)). Raise its `version` in `package.luau` to publish a change.
 
-`flex/mullion-players/` is the same kind of recipe: it keeps Spotifast, Spotify or Music in reach after a video or call app took Now Playing (see [docs/players.md](docs/players.md)).
+`flex/mullion-players/` is the same kind of recipe, listed as **Mullion Players**: it keeps Spotifast, Spotify or Music in reach after a video or call app took Now Playing (see [docs/players.md](docs/players.md)).
 
 The tools `make check` and `make test` use (luau, luau-lsp, shellcheck, actionlint, swiftlint) are pinned in `mise.toml`, with checksums in `mise.lock`; `mise install` sets them up. The Makefile calls them by name, so run it through mise, or activate mise in your shell first:
 
@@ -59,11 +62,11 @@ How the tests work, the fake OmniShell they load widgets with, and the rules for
 To check the meeting card on screen without a real meeting, `tools/scenario.sh alert` publishes one starting in 2 minutes and opens the card; `tools/scenario.sh clear` takes it away. After a change to the card or the Live widget, check by hand:
 
 - the card opens with music playing and with nothing playing
-- Join pauses the music and opens the call; Dismiss only closes
+- Join opens the call and pauses the music; Dismiss only closes
 - a click outside closes the card, and the panel then shows Now Playing
 - a click on the meeting tile opens its card, with Open in Calendar for an event; a click on the media orb then shows Now Playing
 
-CI runs the same checks against OmniWM's own sources at the commit listed under `matrix.omniwm` in `.github/workflows/check.yml`: the OmniWM release or canary Mullion was last tested with, so move it when you install a newer one. Mullion needs 0.9.5 or later (`minOmniWM` in `styles/mullion/style.luau`): it uses shell API added after 0.9.0, and Community installs packages with programs only from 0.9.5.
+CI runs the same checks against OmniWM's own sources at the commits listed under `matrix.omniwm` in `.github/workflows/check.yml`: 0.9.5, the oldest release Mullion supports, and the newest release or canary it was tested with, so move that one when you install a newer one. Mullion needs 0.9.5 or later (`minOmniWM` in `styles/mullion/style.luau`): it uses shell API added after 0.9.0, and Community installs packages with programs only from 0.9.5.
 
 OmniWM runs the helper's `provider.zsh` only while it approves the script's exact contents (by its SHA-256, under `shellPermissions` in `~/.config/omniwm/settings.luau`). When an install changes the script, the helper stops until you approve it again in **Settings**, and `make install` says so. To carry your approval forward instead, run:
 
@@ -83,7 +86,7 @@ It approves without asking and prints the diff for the log. It refuses when no i
 
 Both only carry forward an approval you already gave from this install folder: the first approval, a denied helper, and a style installed from OmniWM's gallery are left to OmniWM. Only use `APPROVE=unattended` on a checkout you trust, since whatever `provider.zsh` it installs then runs with OmniWM's permissions.
 
-`make install` puts each recipe in `flex/` into `~/.config/omniwm/flex/<name>/<version>/`, with an install receipt, and lists it in `flex/recipes.json`, on unless you turned it off. OmniWM runs it only once this Mac has reviewed that exact version: after a change, `make install` says so, and you choose **Review…** in **Community** on the entry named after the folder (`mullion-airpods` or `mullion-players`, your copy), not on the catalog's **Mullion AirPods**, whose **Replace…** would swap your copy for Community's. When nothing changed it writes nothing. It never touches a recipe installed from Community.
+`make install` puts each recipe in `flex/` into `~/.config/omniwm/flex/<name>/<version>/`, with an install receipt, and lists it in `flex/recipes.json`, on unless you turned it off. OmniWM runs it only once this Mac has reviewed that exact version: after a change, `make install` says so, and you choose **Review…** in **Community** on the entry named after the folder (`mullion-airpods` or `mullion-players`, your copy), not on the catalog's **Mullion AirPods** or **Mullion Players**, whose **Replace…** would swap your copy for Community's. When nothing changed it writes nothing. It never touches a recipe installed from Community.
 
 `make install` does not select the style. Choose it in **Settings > Styles & Widgets**, or run `omniwmctl shell profile mullion`.
 

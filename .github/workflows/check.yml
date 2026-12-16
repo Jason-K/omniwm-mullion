@@ -22,10 +22,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The OmniWM build Mullion is checked against: its omniwm.d.luau and
-        # default style. Mullion needs 0.9.5 or later (minOmniWM), so only
-        # the newest release or canary tested.
+        # The OmniWM builds Mullion is checked against: their omniwm.d.luau
+        # and default style. The oldest release it supports (minOmniWM),
+        # and the newest release or canary tested.
         omniwm:
+          - name: v0.9.5
+            commit: ecc0cf6defba0c9b7140f6967ea82deefc6a2e9c
           - name: canary 20261216
             commit: 6dcadf1ecb5d02c56e79d2d475399906a3efc11d
     env:

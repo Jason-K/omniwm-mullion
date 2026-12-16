@@ -96,3 +96,12 @@ Bugs in OmniWM itself that Mullion works around or runs into, drafted as issues 
 - **Expected:** a conditional write through OmniWM's own settings writer, for example `omniwmctl shell approve <folder> <program> --sha256 <new> --if-sha256 <old>`, which refuses when the entry is denied, missing or no longer holds `<old>`, and serializes with the Settings window's own saves.
 - **Workaround:** the checks above, which leave only a window of a few milliseconds; a save just after the rename is detected and reported instead of overwritten.
 - **Effect on Mullion:** a denial saved in OmniWM's Settings at the very moment `make install APPROVE=1` approves can be lost, and the helper then runs the new script.
+
+## A bar widget cannot save its own options
+
+- **Seen with:** OmniWM 0.9.5, canary 20261216 (6dcadf1ec) and `main` at a2ed53fe, read in the source.
+- **What happens:** `omniwm.config.set` works only for the island's root widget, and only on its own options. A bar widget's call fails, so a style cannot offer its own settings page in place of OmniWM's.
+- **Expected:** a widget can save the options it declares in its own `settings.luau` or `component.manifest.luau`, checked against that schema.
+- **Cause:** deliberate guards, not a fault. `ShellWidgetPackage.swift` enables the API only when `source.isIslandRoot`, and `ShellWidgetHost+Configuration.swift` then requires `state.name == config.island?.root` ("Island configuration is not available"). OmniWM's settings window already saves any widget's options through `ShellConfigurationCoordinator.setWidgetValues`.
+- **Workaround:** none for the options themselves. `omniwm.store` keeps a widget's own data across restarts, but those values would not show in OmniWM's settings or `shell.luau`, and each widget has its own store.
+- **Effect on Mullion:** no settings page in Control Center; options are changed in OmniWM's settings or in `shell.luau`.
