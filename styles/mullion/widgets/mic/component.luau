@@ -27,24 +27,26 @@ return {
 
             if cameraOn then
                 items[#items + 1] = look.tile(size,
-                    look.barGlyph(ctx, { name = "video.fill", size = glyph * 0.85, color = "success" }),
-                    look.presence({ key = "camera", h = size, fill = look.statusFill("success", "privacy"), help = "Camera in use" }), ctx)
+                    look.barGlyph(ctx, { name = "video.fill", size = glyph * 0.85, color = look.statusInk("success", ctx) }),
+                    look.presence({ key = "camera", h = size, fill = look.statusFill("success", "privacy", ctx), help = "Camera in use" }), ctx)
             end
 
             if micOn then
                 local muted = ctx.select("microphone", "muted")
                 -- nil: the default input has no mute control, so there is nothing to click.
                 local canMute = muted ~= nil
+                local statusColor = if muted then "error" else "warning"
+                local statusKind = if muted then "muted" else "privacy"
                 local help = if not canMute then "Microphone in use; it has no mute control"
                     elseif muted then "Microphone muted (click to unmute)"
                     else "Microphone in use (click to mute)"
                 items[#items + 1] = look.tile(size,
                     look.barGlyph(ctx, { name = if muted then "mic.slash.fill" else "mic.fill", size = glyph,
-                        color = if muted then "error" else "warning",
+                        color = look.statusInk(statusColor, ctx),
                         pulse = look.mutePulse(muted == true, "mic") }),
-                    look.presence({ key = "mic", h = size, fill = if muted then look.statusFill("error", "muted") else look.statusFill("warning", "privacy"),
-                        hover = if not canMute then nil elseif muted then "error/0.26" else "warning/0.24",
-                        pressFill = if not canMute then nil elseif muted then "error/0.32" else "warning/0.30",
+                    look.presence({ key = "mic", h = size, fill = look.statusFill(statusColor, statusKind, ctx),
+                        hover = if not canMute then nil else look.statusHover(statusColor, statusKind, ctx),
+                        pressFill = if not canMute then nil else look.statusPress(statusColor, statusKind, ctx),
                         help = help, onClick = if canMute then "microphone mute" else nil,
                         onRightClick = audio.openInputSettings }), ctx)
             end

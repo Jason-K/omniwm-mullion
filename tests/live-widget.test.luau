@@ -622,4 +622,108 @@ do
     check("no focused bar, retry: one opens", toggles(two, a) + toggles(two, b), 1)
 end
 
+-- Now Playing orb paused state: dimmed artwork (0.55), softer ring (0.40),
+-- and centered pause.fill glyph visible only while paused; playing stays clean.
+do
+    local liveOrb = host.widget("live")
+    local timed = { duration = 200, elapsed = 50, sampledAt = host.now, rate = 1 }
+    local playingTree = liveOrb.render(host.ctx({ vars = FRESH, media = timed,
+        mediaState = { title = "Song", playing = true, help = "Song" } }))
+    local playingArt = find(playingTree, "media-art-frame")
+    local playingPause = find(playingTree, "media-paused")
+    check("media playing: full art opacity", playingArt and playingArt.opacity, 1)
+    check("media playing: pause glyph hidden", playingPause and playingPause.opacity, 0)
+    check("media playing: pause glyph name", playingPause and playingPause.name, "pause.fill")
+
+    local pausedTree = liveOrb.render(host.ctx({ vars = FRESH, media = timed,
+        mediaState = { title = "Song", playing = false, help = "Song" } }))
+    local pausedArt = find(pausedTree, "media-art-frame")
+    local pausedGlyph = find(pausedTree, "media-paused")
+    check("media paused: dimmed art opacity", pausedArt and pausedArt.opacity, 0.55)
+    check("media paused: pause glyph visible", pausedGlyph and pausedGlyph.opacity > 0, true)
+    check("media paused: pause glyph opacity", pausedGlyph and pausedGlyph.opacity, 0.90)
+end
+
+-- Horizontal meeting tile parity: live call with a link uses success + privacy
+-- fill, hot without a link uses warning + alert fill, upcoming with a link uses
+-- accent tint without fill; clicks still open the meeting card.
+do
+    local hLive = host.widget("live")
+    local function hMeeting(offset: number, url: string?)
+        local t0 = later(3600)
+        local vars: { [string]: any } = { ["mullion.menubar"] = FRESH["mullion.menubar"] }
+        if url then
+            vars["mullion.meetings"] = host.encode({ at = t0, meetings = {
+                { start = t0 + offset, finish = t0 + offset + 1800, title = "Sync", url = url } } })
+        end
+        local ctx = host.ctx({
+            bar = { style = { vertical = false } },
+            calendar = calendar({ event("H@" .. t0 + offset, "Sync", t0 + offset) }),
+            vars = vars,
+        })
+        local tile = find(hLive.render(ctx), "meeting")
+        local glyphColor = tile and tile[2] and tile[2][1] and tile[2][1].color
+        local textColor = tile and tile[3] and tile[3].color
+        return ctx, tile, glyphColor, textColor
+    end
+
+    local liveCtx, liveTile, liveGlyph, liveText = hMeeting(0, URL_A)
+    check("horizontal live call: glyph tint", liveGlyph, "success")
+    check("horizontal live call: text tint", liveText, "success")
+    check("horizontal live call: privacy fill", liveTile and liveTile.fill, "success/0.16")
+    check("horizontal live call: hover", liveTile and liveTile.hover, "success/0.24")
+    check("horizontal live call: pressFill", liveTile and liveTile.pressFill, "success/0.30")
+    liveTile.onClick(liveCtx)
+    check("horizontal live call: click opens meeting card", liveCtx.state.panel, "meeting")
+
+    local hotCtx, hotTile, hotGlyph, hotText = hMeeting(3 * 60, nil)
+    check("horizontal hot meeting: glyph tint", hotGlyph, "warning")
+    check("horizontal hot meeting: text tint", hotText, "warning")
+    check("horizontal hot meeting: alert fill", hotTile and hotTile.fill, "warning/0.14")
+    check("horizontal hot meeting: hover", hotTile and hotTile.hover, "warning/0.22")
+    check("horizontal hot meeting: pressFill", hotTile and hotTile.pressFill, "warning/0.28")
+    hotTile.onClick(hotCtx)
+    check("horizontal hot meeting: click opens meeting card", hotCtx.state.panel, "meeting")
+
+    local upCtx, upTile, upGlyph, upText = hMeeting(10 * 60, URL_A)
+    check("horizontal upcoming link: glyph tint", upGlyph, "accent")
+    check("horizontal upcoming link: text tint", upText, "accent")
+    check("horizontal upcoming link: no fill", upTile and upTile.fill, nil)
+    check("horizontal upcoming link: default hover", upTile and upTile.hover, "foreground/0.08")
+    check("horizontal upcoming link: default pressFill", upTile and upTile.pressFill, "foreground/0.15")
+    upTile.onClick(upCtx)
+    check("horizontal upcoming link: click opens meeting card", upCtx.state.panel, "meeting")
+
+    -- Light Mode status contrast: privacy/alert tiles use solid semantic discs
+    -- with white ink so orange/green/red glyphs stay crisp over warm wallpapers.
+    local mic = host.widget("mic")
+    local function findGlyph(node: any, name: string): any
+        if type(node) ~= "table" then
+            return nil
+        end
+        if node.name == name then
+            return node
+        end
+        for k, child in node do
+            if k ~= "kind" then
+                local found = findGlyph(child, name)
+                if found then
+                    return found
+                end
+            end
+        end
+        return nil
+    end
+    local lightMicTree = mic.render(host.ctx({ appearance = "light", privacy = { microphone = true }, microphone = { muted = false } }))
+    local lightMic = find(lightMicTree, "mic")
+    local lightGlyph = findGlyph(lightMicTree, "mic.fill")
+    check("light mode mic: solid warning fill", lightMic and lightMic.fill, "warning/0.92")
+    check("light mode mic: white glyph ink", lightGlyph and lightGlyph.color, "#FFFFFFFF")
+    local darkMicTree = mic.render(host.ctx({ appearance = "dark", privacy = { microphone = true }, microphone = { muted = false } }))
+    local darkMic = find(darkMicTree, "mic")
+    local darkGlyph = findGlyph(darkMicTree, "mic.fill")
+    check("dark mode mic: translucent warning fill", darkMic and darkMic.fill, "warning/0.16")
+    check("dark mode mic: warning glyph ink", darkGlyph and darkGlyph.color, "warning")
+end
+
 host.done("live-widget")

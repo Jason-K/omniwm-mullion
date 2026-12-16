@@ -27,20 +27,22 @@ end
 
 -- Window mode / prefix / paused chip, shaped like a workspace tile: a faint
 -- green (amber when paused) tile with the symbol. Drawn by the live activity pill.
-function pills.modeChip(style, w: number)
+function pills.modeChip(style, w: number, ctx: Context?)
     local mode = style.keyboardMode
     if mode == nil or mode == "normal" then
         return nil
     end
     local tint = if mode == "paused" then "warning" else "success"
+    local light = glass.isLight(ctx)
     local help = if mode == "paused" then "OmniWM shortcuts are paused."
         elseif mode == "prefix" then "Prefix: the next key runs an OmniWM command. Escape cancels."
         elseif mode == "named" then "Key mode: its keys run their commands until you press Escape."
         else "Window mode: keys run OmniWM commands until you press Escape."
-    return ui.stack(presence({ key = "mode", w = w, h = w, radius = w / 2, fill = tint .. "/0.18",
+    return ui.stack(presence({ key = "mode", w = w, h = w, radius = w / 2,
+        fill = if light then tint .. "/0.92" else tint .. "/0.18",
         help = help,
         ui.symbol{ name = if mode == "paused" then "pause.fill" else "keyboard", size = math.round(w * 0.5),
-            weight = "semibold", color = tint } }))
+            weight = "semibold", color = if light then "#FFFFFFFF" else tint } }))
 end
 
 -- Shared capsule for the bar pills (controls, live, AirPods, mic):
@@ -211,7 +213,8 @@ end
 -- Monochrome Bluetooth rune (HIG › Liquid Glass › Color on glass: reserve
 -- accent color for the active workspace). Connected keeps full foreground
 -- vibrancy plus a subtle monochrome dot; on-but-idle dims slightly; off fades
--- to secondaryForeground.
+-- to secondaryForeground and splits the rune cleanly around a diagonal slash
+-- (HIG › Accessibility: never convey state by color alone).
 function pills.bluetoothIcon(ctx, state)
     local size = L.controlGlyph * L.scale(ctx) * 1.12
     local rune = size * 0.85
@@ -220,13 +223,17 @@ function pills.bluetoothIcon(ctx, state)
     local runeColor = if connected then idle
         elseif state.power then "foreground/0.68"
         else IDLE_HINT
-    local stack = { w = size, h = size,
-        ui.path{ w = rune, h = rune, viewBox = { 0, 0, 24, 24 }, d = glass.BT_RUNE,
+    local stack: { [any]: any } = { w = size, h = size,
+        ui.path{ key = "bt-rune", w = rune, h = rune, viewBox = { 0, 0, 24, 24 },
+            d = if state.power then glass.BT_RUNE else glass.BT_RUNE_OFF,
             border = runeColor, borderWidth = 1.65 } }
-    if connected then
+    if not state.power then
+        stack[#stack + 1] = ui.path{ key = "bt-slash", w = rune, h = rune, viewBox = { 0, 0, 24, 24 },
+            d = glass.BT_SLASH, border = runeColor, borderWidth = 1.65, decorative = true }
+    elseif connected then
         local dot = math.max(3.5, size * 0.22)
-        stack[#stack + 1] = ui.box{ align = "bottomTrailing", w = dot, h = dot, radius = dot / 2,
-            fill = idle, shadow = glass.BADGE_SHADOW, shadowRadius = 1.5, decorative = true }
+        stack[#stack + 1] = ui.box{ key = "bt-connected-dot", align = "bottomTrailing", w = dot, h = dot,
+            radius = dot / 2, fill = idle, shadow = glass.BADGE_SHADOW, shadowRadius = 1.5, decorative = true }
     end
     return ui.stack(stack)
 end

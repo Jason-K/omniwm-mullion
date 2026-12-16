@@ -296,4 +296,70 @@ do
     check("wifi: one Back", count, 1)
 end
 
+-- ---- Truncated listRow expansion tooltips ----
+
+do
+    local parts = host.lib("mullion/parts")
+    local L = host.look
+    local ctx = context({})
+    -- context().format.measure returns #text * 7.
+    -- BADGE_ROOM = 42, so with w = 142 and reserve = 0, room = 100.
+    local exact = string.rep("a", 14) -- 14 * 7 = 98 <= 100
+    local exactRow = parts.listRow(L, ctx, { w = 142, badge = {}, title = exact })
+    check("listRow: exact fit has no tooltip", exactRow.help, nil)
+
+    local over = string.rep("a", 15) -- 15 * 7 = 105 > 100
+    local overRow = parts.listRow(L, ctx, { w = 142, badge = {}, title = over })
+    check("listRow: truncated gets full title tooltip", overRow.help, over)
+
+    -- Trailing reserve shrinks room: 142 - 42 - 30 = 70, so 11 * 7 = 77 > 70.
+    local medium = string.rep("b", 11)
+    check("listRow: fits without reserve", parts.listRow(L, ctx, { w = 142, badge = {}, title = medium }).help, nil)
+    check("listRow: truncated with reserve",
+        parts.listRow(L, ctx, { w = 142, badge = {}, title = medium, reserve = 30 }).help, medium)
+
+    -- Explicit help is preserved.
+    check("listRow: explicit help kept",
+        parts.listRow(L, ctx, { w = 142, badge = {}, title = over, help = "Custom" }).help, "Custom")
+end
+
+-- ---- Calendar header button ----
+
+do
+    local calendar = host.lib("calendar")
+    local ctx = context({
+        seconds = host.now,
+        calendar = {
+            access = "full",
+            month = { title = "December 2026", year = 2026, month = 12,
+                weekdays = { "M", "T", "W", "T", "F", "S", "S" }, offset = 1, days = 31, today = 16, marked = {} },
+            events = {},
+        },
+    })
+    local tree = calendar.content(ctx, 280)
+    -- look.button(name, action, props) records { kind = "look.button", [1] = name, [2] = action, [3] = props }.
+    local function findOpenButton(node: any): any
+        if type(node) ~= "table" then
+            return nil
+        end
+        if node.kind == "look.button" and node[2] == "calendar open" then
+            return node
+        end
+        for _, child in node do
+            local found = findOpenButton(child)
+            if found then
+                return found
+            end
+        end
+        return nil
+    end
+    local openBtn = findOpenButton(tree)
+    check("calendar header: button emits calendar open", openBtn ~= nil, true)
+    check("calendar header: uses calendar glyph", openBtn and openBtn[1], "calendar")
+    local btnProps = openBtn and openBtn[3]
+    -- look.smallButton returns a lookNode wrapping its props at [1].
+    local help = if type(btnProps) == "table" then (btnProps.help or (btnProps[1] and btnProps[1].help)) else nil
+    check("calendar header: Open Calendar tooltip", help, "Open Calendar")
+end
+
 host.done("panels")

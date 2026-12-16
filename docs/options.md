@@ -9,7 +9,7 @@ Each Mullion widget's options, and how to set up workspace labels and the bar's 
 - **Upcoming events shown** (`agendaEvents`, 6): events listed by day in the calendar panel.
 - **Reminders shown (0: off)** (`reminders`, 2): Reminders that are overdue or due today, under the events. The first time, click **Allow Reminders Access**.
 
-Click the clock for the calendar. It shows the month, then the next event within 12 hours on a card, then the coming events by day with their start and end. The **+** beside the month's buttons opens the Calendar app to add an event, and the **+** next to Reminders opens the Reminders app (press ⌘N there). Click a reminder's round checkbox to complete it.
+Click the clock for the calendar. It shows the month, then the next event within 12 hours on a card, then the coming events by day with their start and end. The calendar button beside the month's buttons opens the Calendar app, and the **+** next to Reminders opens the Reminders app (press ⌘N there). Click a reminder's round checkbox to complete it.
 
 The card has a **Join** button from 30 minutes before a Google Meet, Zoom, Teams or Webex call, also when Outlook wrapped the link (Safe Links). A meeting without an end time keeps it for 15 minutes after it starts. The Mullion helper reads the call links from macOS Calendar, through OmniWM's Full Disk Access. When it cannot, the panel says so under the events.
 
@@ -49,7 +49,7 @@ Approve **Mullion helper** under **Settings > Network & Permissions > Programs**
 - **OmniWM** (`omniwm`): **Icon color** (`iconColor`) sets the logo's colour. The layout (Niri or Dwindle) shows under the logo while **Settings > Workspace Bar > Show Layout** is on.
 - **Hidden menu bar items** (`tray`): **Show how many items are hidden** (`count`, on). The tile shows while OmniWM's Hidden Bar is on (**Settings > Menu Bar**; needs macOS 27 and Full Disk Access).
 - **Power** (`power`): **Show Lock Screen** (`lock`), **Show Sleep** (`sleep`), **Show Log Out** (`logout`), **Show Restart** (`restart`) and **Show Shut Down** (`shutdown`), all on.
-- **System Stats** (`system-stats`): **Show button on the bar** (`button`, off). It has no menu bar item to follow, so its panel opens from the Live Activity's alerts or `omniwmctl shell toggle system-stats`.
+- **System Stats** (`system-stats`): **Show button on the bar** (`button`, off). It has no menu bar item to follow, so its panel opens from Control Center, the Live Activity's alerts, or `omniwmctl shell toggle system-stats`.
 - **Workspaces** (`workspaces`): **Hide icons on inactive workspaces** (`hideInactiveIcons`, off) leaves only the name or symbol of every workspace but the active one; hover for its apps. It is OmniWM's own option and needs a canary from 2026-12-16 or later.
 - **Column map** (`columns`): **Show from this many columns** (`minColumns`, 2) and **Columns per row** (`perRow`, 4). While it is on the bar, the workspaces show each window of a stacked Niri column, not one icon per app.
 - **Weather** (`weather`): set a city in its options.

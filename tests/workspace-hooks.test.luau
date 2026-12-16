@@ -127,6 +127,56 @@ do
     -- On a display without keyboard focus the lens is the softer one.
     local away = capsule.slidingSelection(context({}, "9"), cells, {}, M, 7)
     check("away lens fill", away and away.fill, glass.sidebarSelectionFill(ctx, true))
+    -- Exact rendered fill, rim, and active symbol colors in Dark and Light Mode
+    -- (focused vs. away), including scratchpads and scratchpad counts.
+    local lightFocused = context({}, "2")
+    lightFocused.data.appearance = "light"
+    local lightAway = context({}, "9")
+    lightAway.data.appearance = "light"
+    local darkLens = capsule.slidingSelection(ctx, cells, {}, M, 7)
+    local darkAwayLens = capsule.slidingSelection(context({}, "9"), cells, {}, M, 7)
+    local lightLens = capsule.slidingSelection(lightFocused, cells, {}, M, 7)
+    local lightAwayLens = capsule.slidingSelection(lightAway, cells, {}, M, 7)
+    check("dark focused lens fill", darkLens and darkLens.fill, "foreground/0.12")
+    check("dark focused lens rim", darkLens and darkLens.border, "foreground/0.16")
+    check("dark active symbol", glass.sidebarActiveSymbol(ctx), "accent")
+    check("dark away lens fill", darkAwayLens and darkAwayLens.fill, "foreground/0.06")
+    check("dark away lens rim", darkAwayLens and darkAwayLens.border, "foreground/0.07")
+    check("light focused lens fill", lightLens and lightLens.fill, "foreground/0.09")
+    check("light focused lens rim", lightLens and lightLens.border, "foreground/0.14")
+    check("light active symbol", glass.sidebarActiveSymbol(lightFocused), "accent")
+    check("light away lens fill", lightAwayLens and lightAwayLens.fill, "foreground/0.07")
+    check("light away lens rim", lightAwayLens and lightAwayLens.border, "foreground/0.08")
+    -- Scratchpads and scratchpad count share the same lens and active symbol tokens.
+    local activeWs = workspace("1", true)
+    for _, mode in {
+        { name = "dark", appearance = "dark", fill = "foreground/0.12", rim = "foreground/0.16",
+            awayFill = "foreground/0.06", awayRim = "foreground/0.07" },
+        { name = "light", appearance = "light", fill = "foreground/0.09", rim = "foreground/0.14",
+            awayFill = "foreground/0.07", awayRim = "foreground/0.08" },
+    } do
+        local spFocused = context({ activeWs }, "1")
+        spFocused.data.appearance = mode.appearance
+        hooks.scratchpadMetrics(spFocused, {}, M)
+        local pillNode: { [any]: any } = {}
+        hooks.scratchpadPill(pillNode, { revealed = true, focused = true }, { vertical = true }, M)
+        check(mode.name .. " scratchpad focused fill", pillNode.fill, mode.fill)
+        check(mode.name .. " scratchpad focused rim", pillNode.border, mode.rim)
+        local countNode = hooks.scratchpadCount("2", { revealed = true, focused = true }, { vertical = true }, M)
+        check(mode.name .. " scratchpad count color", countNode[2][2].color, "accent")
+        hooks.scratchpadGroup(spFocused, {}, { vertical = true }, M)
+
+        local spAway = context({ activeWs }, "9")
+        spAway.data.appearance = mode.appearance
+        hooks.scratchpadMetrics(spAway, {}, M)
+        local awayNode: { [any]: any } = {}
+        hooks.scratchpadPill(awayNode, { revealed = true, focused = true }, { vertical = true }, M)
+        check(mode.name .. " scratchpad away fill", awayNode.fill, mode.awayFill)
+        check(mode.name .. " scratchpad away rim", awayNode.border, mode.awayRim)
+        local awayCount = hooks.scratchpadCount("2", { revealed = true, focused = true }, { vertical = true }, M)
+        check(mode.name .. " scratchpad away count color", awayCount[2][2].color, "foreground")
+        hooks.scratchpadGroup(spAway, {}, { vertical = true }, M)
+    end
     -- An unmeasured group: no slide, the active pill paints itself.
     local pills = { {}, {}, {} }
     local unmeasured = { cells[1], { workspace = cells[2].workspace }, cells[3] }

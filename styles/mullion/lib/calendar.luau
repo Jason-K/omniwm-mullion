@@ -18,8 +18,8 @@
 --   minutes before it starts.
 -- * under the agenda, Apple Reminders that are overdue or due today, with
 --   a checkbox to complete each (lib/mullion/reminders.luau).
--- * a plus beside the month's buttons opens the Calendar app, in place of
---   the Open Calendar… row at the bottom;
+-- * a calendar button beside the month's buttons opens the Calendar app,
+--   in place of the Open Calendar… row at the bottom;
 -- * scrolling counts steps with util.scrollSteps (lib/mullion/util.luau), so
 --   a mouse wheel notch is one month however small macOS makes its delta.
 
@@ -306,9 +306,9 @@ function calendar.content(ctx, width: number?, m)
                         color = if onToday then "secondaryForeground" else "accent", help = "Today" }),
                     look.button("chevron.right", m.next, { w = 22, h = 20, radius = 10, size = 10,
                         help = "Next Month" }) },
-                -- New event: opens the Calendar app, like the plus in its toolbar.
-                look.button("plus", m.open, look.smallButton{ w = 24, h = 24, radius = 12, size = 10,
-                    help = "New Event" }) },
+                -- Opens the Calendar app, in place of an "Open Calendar…" footer row.
+                look.button("calendar", m.open, look.smallButton{ w = 24, h = 24, radius = 12, size = 10,
+                    help = "Open Calendar" }) },
             grid(m.month, width) }
     end
     if m.upcoming then

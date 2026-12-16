@@ -25,16 +25,17 @@ local TINT = table.freeze({ light = "#ECECEC66", dark = "#3A3A3C73" })
 local COLUMN_TINT = table.freeze({ light = "#ECECEC6E", dark = "#3A3A3C7A" })
 local POPOVER_TINT = table.freeze({ light = "background/0.10", dark = "background/0.28" })
 local SELECTION_TINT = table.freeze({ light = "accent/0.82", dark = "accent/0.58" })
--- Active workspace lens over Liquid Glass: in Dark Mode a translucent accent
--- wash with a crisp accent hairline rim; in Light Mode a neutral glass lens
--- with an accent symbol (matching the macOS 27 Sidebar kit) so warm wallpapers
--- never muddy an accent wash. Displays without keyboard focus keep a calm
--- neutral lens so accent color always marks where keyboard input goes.
-local SIDEBAR_TINT = table.freeze({ light = "foreground/0.09", dark = "accent/0.22" })
-local SIDEBAR_AWAY_TINT = table.freeze({ light = "foreground/0.07", dark = "foreground/0.11" })
-local SIDEBAR_RIM = table.freeze({ light = "foreground/0.14", dark = "accent/0.34" })
+-- Active workspace lens over Liquid Glass: neutral frosted glass lens with
+-- an accent symbol in both Dark and Light Mode (unified neutral glass
+-- language inspired by the macOS 27 Sidebar) so colorful app icons stay
+-- crisp without clashing against a tint wash. Displays without keyboard
+-- focus step down to a softer neutral lens so accent color and the Dock
+-- focus dot always mark where keyboard input goes.
+local SIDEBAR_TINT = table.freeze({ light = "foreground/0.09", dark = "foreground/0.12" })
+local SIDEBAR_AWAY_TINT = table.freeze({ light = "foreground/0.07", dark = "foreground/0.06" })
+local SIDEBAR_RIM = table.freeze({ light = "foreground/0.14", dark = "foreground/0.16" })
 local SIDEBAR_AWAY_RIM = table.freeze({ light = "foreground/0.08", dark = "foreground/0.07" })
-local SIDEBAR_ACTIVE_SYMBOL = table.freeze({ light = "accent", dark = "foreground" })
+local SIDEBAR_ACTIVE_SYMBOL = table.freeze({ light = "accent", dark = "accent" })
 
 -- Whether the widget draws in Light Mode. Without a context or a reported
 -- appearance it is Dark Mode, the look Mullion's glass is tuned for.
@@ -136,7 +137,12 @@ function glass.badge(on: boolean, child: Element, onFill: string?, pulseKey: (st
 end
 
 -- The Bluetooth rune, a stroked path in a 24 x 24 view box.
+-- When Bluetooth is off, BT_RUNE_OFF splits the rune cleanly around BT_SLASH
+-- (same top-left-to-bottom-right diagonal as wifi.slash and SPEAKER_SLASH) so
+-- the knockout stays crisp even at 40 pt bar widths without relying on color alone.
 glass.BT_RUNE = "M7 7.5 L17 16.5 L12 21 L12 3 L17 7.5 L7 16.5"
+glass.BT_RUNE_OFF = "M12 6.5 L12 3 L17 7.5 L14.9 9.4 M9.1 14.6 L7 16.5 M12 17.5 L12 21 L13.9 19.3"
+glass.BT_SLASH = "M4.2 4.2 L19.8 19.8"
 
 -- Wi-Fi signal as four fan-shaped bands, lit up to level (0 to 3); dim
 -- colours the unlit bands.

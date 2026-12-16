@@ -262,13 +262,13 @@ function audio.content(ctx, requested: number?, m)
             if listening then
                 hasListening = true
             end
-            outputs[#outputs + 1] = look.listRow{ key = "output:" .. output.select, w = width,
+            outputs[#outputs + 1] = look.listRow(ctx, { key = "output:" .. output.select, w = width,
                 badge = look.badge(output.symbol, output.default, output.select),
                 title = output.name, selected = output.default,
                 subtitle = if listening then noise.subtitle(ctx) else nil,
                 onClick = if listening then noise.toggle else output.select,
                 trailing = if listening then { noise.chevron(ctx) } else nil,
-                reserve = if listening then 32 else nil }
+                reserve = if listening then 32 else nil })
             if listening then
                 outputs[#outputs + 1] = noise.section(ctx, width)
             end

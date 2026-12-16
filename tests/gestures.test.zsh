@@ -48,7 +48,7 @@ KEPT=(
     'widgets/live/init.luau: local props = { key = "meeting", onClick = onClick, popout = true, onRightClick = onRightClick,'
     # Keep Awake's right-click is the OmniWM menu, which the OmniWM tile's
     # click opens.
-    'widgets/live/init.luau: onRightClick = "shell menu", help = "Keep Awake is on. Click to turn it off" }), ctx)'
+    'widgets/live/init.luau: onRightClick = "shell menu", help = "Keep Awake is on. Click to turn it off" }, ctx), ctx)'
     # Wi-Fi and Bluetooth Settings: their details' footers, also when
     # unavailable.
     'lib/mullion/control-center.luau: onRightClick = "wifi settings",'

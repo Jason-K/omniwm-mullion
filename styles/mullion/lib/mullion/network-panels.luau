@@ -48,7 +48,7 @@ end
 -- whole row goes back, title included, not just the 22 pt button.
 local function backHeader(L: any, key: string, backAction: (any) -> (), title: string, width: number,
     status: string?)
-    return ui.row{ w = width, gap = 6, onClick = backAction :: any, help = "Back",
+    return ui.row{ w = width, h = 22, gap = 6, onClick = backAction :: any, help = "Back",
         L.button("chevron.left", backAction, L.smallButton{ key = key, w = 22, h = 22, radius = 11, size = 11,
             help = "Back" }),
         L.panelTitle(title, width - 28, status) }
@@ -79,14 +79,14 @@ function panels.bluetoothRows(L: any, ctx: Context, m: any, width: number, backA
         rows[#rows + 1] = glass.divider(ctx, width)
         local list = { w = width, gap = 2, center = false }
         for _, entry in m.devices do
-            list[#list + 1] = L.listRow{ w = width, badge = L.badge(if entry.kind ~= nil then power.deviceSymbol(entry.name, entry.kind) else entry.symbol,
+            list[#list + 1] = L.listRow(ctx, { w = width, badge = L.badge(if entry.kind ~= nil then power.deviceSymbol(entry.name, entry.kind) else entry.symbol,
                     entry.connected),
                 title = entry.name, selected = entry.connected,
                 trailing = if entry.battery then {
                     ui.row{ gap = 5,
                         L.text{ text = entry.batteryText, size = 12, color = "secondaryForeground" },
                         batteryPill(ctx, entry.battery, entry.lowBattery == true) } } else nil,
-                reserve = if entry.battery then BATTERY_ROOM else nil }
+                reserve = if entry.battery then BATTERY_ROOM else nil })
         end
         rows[#rows + 1] = ui.column(list)
     elseif m.power and not hasPrompt then
@@ -126,8 +126,8 @@ function panels.wifiRows(L: any, ctx: Context, m: any, width: number, backAction
     if m.wired then
         rows[#rows + 1] = headerRow("Network")
         rows[#rows + 1] = glass.divider(ctx, width)
-        rows[#rows + 1] = L.listRow{ w = width, badge = L.badge("network", true),
-            title = "Ethernet", selected = true, subtitle = "Connected" }
+        rows[#rows + 1] = L.listRow(ctx, { w = width, badge = L.badge("network", true),
+            title = "Ethernet", selected = true, subtitle = "Connected" })
         if m.available then
             rows[#rows + 1] = glass.divider(ctx, width)
         end
@@ -145,11 +145,11 @@ function panels.wifiRows(L: any, ctx: Context, m: any, width: number, backAction
                     end
                     summary = if #summaryParts > 0 then table.concat(summaryParts, " · ") else nil
                 end
-                rows[#rows + 1] = L.listRow{ w = width,
+                rows[#rows + 1] = L.listRow(ctx, { w = width,
                     badge = glass.badge(true, glass.wifiFan(m.level, 15, "accentForeground", "accentForeground/0.32")),
                     title = m.name, selected = true,
                     subtitle = summary,
-                    subtitleLines = 2 }
+                    subtitleLines = 2 })
             else
                 rows[#rows + 1] = L.text{ text = "Not Connected", size = 13, color = "secondaryForeground" }
             end

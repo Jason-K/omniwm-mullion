@@ -67,7 +67,13 @@ local PANEL_WIDTHS = table.freeze({
 -- Tile fills behind status symbols in the bottom pills, by kind: an alert
 -- (the Live Activity's CPU, memory, meeting, Wi-Fi, Keep Awake and Secure
 -- Input tiles), a privacy indicator in use (camera, microphone), and muted.
+-- In Light Mode, translucent semantic washes over warm wallpapers blend into
+-- the symbol (orange-on-pale-orange), so status tiles step up to a solid
+-- semantic disc with crisp white ink (matching macOS's menu bar privacy
+-- indicators and Control Center badges).
 local STATUS_FILL = table.freeze({ alert = 0.14, privacy = 0.16, muted = 0.18 })
+local STATUS_HOVER = table.freeze({ alert = 0.22, privacy = 0.24, muted = 0.26 })
+local STATUS_PRESS = table.freeze({ alert = 0.28, privacy = 0.30, muted = 0.32 })
 
 -- Filled in below; hooks reach the finished look helpers through it.
 local L
@@ -89,9 +95,28 @@ local hooks = {
     -- The keyboard layout chip in the controls pill, in points per 32 pt of
     -- tile width: its height and its text size.
     layoutChip = table.freeze({ base = 32, h = 17, text = 9 }),
-    -- A status tile's fill: color at the opacity for kind (STATUS_FILL).
-    statusFill = function(color: string, kind: string): string
+    -- A status tile's fill, ink, hover and press: translucent tint + colored
+    -- glyph in Dark Mode, solid semantic disc + crisp white ink in Light Mode.
+    statusFill = function(color: string, kind: string, ctx: Context?): string
+        if glass.isLight(ctx) then
+            return color .. "/0.92"
+        end
         return color .. "/" .. tostring(STATUS_FILL[kind])
+    end,
+    statusInk = function(color: string, ctx: Context?): string
+        return if glass.isLight(ctx) then "#FFFFFFFF" else color
+    end,
+    statusHover = function(color: string, kind: string, ctx: Context?): string
+        if glass.isLight(ctx) then
+            return color .. "/0.80"
+        end
+        return color .. "/" .. tostring(STATUS_HOVER[kind])
+    end,
+    statusPress = function(color: string, kind: string, ctx: Context?): string
+        if glass.isLight(ctx) then
+            return color .. "/0.70"
+        end
+        return color .. "/" .. tostring(STATUS_PRESS[kind])
     end,
     capsules = true,
     -- Hover for buttons in the bottom pills and pop-up panels, the same as
@@ -360,8 +385,8 @@ local hooks = {
     end,
     -- A panel's list row: badge, name, optional line under it and trailing
     -- elements (parts.ListRow).
-    listRow = function(props: parts.ListRow)
-        return parts.listRow(L, props)
+    listRow = function(ctx: Context?, props: parts.ListRow)
+        return parts.listRow(L, ctx, props)
     end,
     -- A row asking for a permission, with a lock (parts.promptRow).
     promptRow = function(text: string, command: string, width: number, symbol: string?)

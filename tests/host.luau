@@ -115,8 +115,26 @@ local look = setmetatable({
     isVertical = function(ctx)
         return ctx.select("bar", "style", "vertical") ~= false
     end,
-    statusFill = function(color)
-        return color .. "/0.2"
+    statusFill = function(color, kind, ctx)
+        if ctx ~= nil and ctx.data.appearance == "light" then
+            return color .. "/0.92"
+        end
+        return color .. (if kind == "privacy" then "/0.16" elseif kind == "muted" then "/0.18" else "/0.14")
+    end,
+    statusInk = function(color, ctx)
+        return if ctx ~= nil and ctx.data.appearance == "light" then "#FFFFFFFF" else color
+    end,
+    statusHover = function(color, kind, ctx)
+        if ctx ~= nil and ctx.data.appearance == "light" then
+            return color .. "/0.80"
+        end
+        return color .. (if kind == "privacy" then "/0.24" elseif kind == "muted" then "/0.26" else "/0.22")
+    end,
+    statusPress = function(color, kind, ctx)
+        if ctx ~= nil and ctx.data.appearance == "light" then
+            return color .. "/0.70"
+        end
+        return color .. (if kind == "privacy" then "/0.30" elseif kind == "muted" then "/0.32" else "/0.28")
     end,
     modeChip = function()
         return nil

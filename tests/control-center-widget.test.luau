@@ -569,4 +569,135 @@ do
     end
 end
 
+-- Pinned detail headers, equal popover height, divider hygiene, System Stats
+-- entry, and reachable Settings footers in all unavailable states.
+do
+    host.reset()
+    host.clock = 1600
+    local WIDTH = 320
+    local function where(node: any, matches: (any) -> boolean): any
+        if type(node) ~= "table" then
+            return nil
+        end
+        if matches(node) then
+            return node
+        end
+        for _, child in ipairs(node) do
+            local found = where(child, matches)
+            if found then
+                return found
+            end
+        end
+        return nil
+    end
+    local function panelHeight(tree: any): number
+        -- controlCenter.panel returns look.panel(ctx, panelProps); panelProps is tree[1].
+        local props = tree[1]
+        local total = 0
+        for _, child in ipairs(props) do
+            if type(child) == "table" and type(child.h) == "number" then
+                total += child.h
+            end
+        end
+        return total
+    end
+
+    -- Overview: System Stats footer row emits "shell toggle system-stats".
+    for _, hasMedia in { false, true } do
+        local ctx = host.ctx({
+            brightness = clamshell(),
+            volume = 50,
+            mediaState = if hasMedia then { title = "Numb", artist = "Linkin Park" } else nil,
+            wifi = { power = true, connected = true, ssid = "oluja" },
+            bluetooth = { access = "granted", power = true, devices = { { name = "Mouse", kind = "mouse" } } },
+        })
+        if hasMedia then
+            ctx.state.panelTrack = "Numb"
+        end
+        local function draw(detail: string?)
+            ctx.state.overviewDetail = detail
+            local props = widget.popout(ctx)[1]
+            if not hasMedia then
+                props.media = nil
+            end
+            return controlCenter.panel(host.look, ctx, props, 0, 0)
+        end
+        local overview = draw(nil)
+        local statsRow = where(overview, function(n) return n.onClick == "shell toggle system-stats" end)
+        host.check("overview (media=" .. tostring(hasMedia) .. "): System Stats row", statsRow ~= nil, true)
+        host.check("overview (media=" .. tostring(hasMedia) .. "): no pinned header", host.find(overview, "cc-pinned-header"), nil)
+        local expectedH = panelHeight(overview)
+
+        for _, detail in { "wifi", "bluetooth", "sound", "displays", "media" } do
+            local tree = draw(detail)
+            local pinned = host.find(tree, "cc-pinned-header")
+            local body = host.find(tree, "cc-body-" .. detail)
+            host.check(detail .. " (media=" .. tostring(hasMedia) .. "): pinned header outside scroll body",
+                pinned ~= nil and host.find(body, "cc-pinned-header") == nil, true)
+            host.check(detail .. " (media=" .. tostring(hasMedia) .. "): pinned bleed alignment",
+                pinned and pinned[1] and pinned[1].w, 6)
+            host.check(detail .. " (media=" .. tostring(hasMedia) .. "): equal popover height",
+                panelHeight(tree), expectedH)
+            if detail == "sound" then
+                host.check("sound (media=" .. tostring(hasMedia) .. "): slider stays inside scroll body",
+                    host.find(body, "sound-header") ~= nil, true)
+            end
+        end
+    end
+
+    -- Standalone Sound panel still keeps its "Sound" title.
+    local standaloneSound = host.lib("audio").content(host.ctx({ volume = 50 }), WIDTH)
+    local soundHeader = host.find(standaloneSound, "sound-header")
+    host.check("standalone sound: keeps title", soundHeader and soundHeader[1] and soundHeader[1][1], "Sound")
+
+    -- Ethernet + Wi-Fi: "Network" is pinned with Back; "Wi-Fi" stays inside scroll body.
+    do
+        local ctx = host.ctx({
+            connection = { kind = "ethernet" },
+            wifi = { power = true, connected = false },
+        })
+        ctx.state.overviewDetail = "wifi"
+        local tree = controlCenter.panel(host.look, ctx, widget.popout(ctx)[1], 0, 0)
+        local pinned = host.find(tree, "cc-pinned-header")
+        local body = host.find(tree, "cc-body-wifi")
+        host.check("ethernet+wifi: Network pinned", where(pinned, function(n) return n[1] == "Network" end) ~= nil, true)
+        host.check("ethernet+wifi: Wi-Fi inside scroll body", where(body, function(n) return n[1] == "Wi-Fi" end) ~= nil, true)
+    end
+
+    -- Bluetooth off and populated: no leading divider inside scroll body (pinned header draws the only one).
+    for _, btPower in { false, true } do
+        local ctx = host.ctx({
+            bluetooth = { access = "granted", power = btPower,
+                devices = if btPower then { { name = "Mouse", kind = "mouse" } } else {} },
+        })
+        ctx.state.overviewDetail = "bluetooth"
+        local tree = controlCenter.panel(host.look, ctx, widget.popout(ctx)[1], 0, 0)
+        local body = host.find(tree, "cc-body-bluetooth")
+        local content = body and body[1] and body[1][2]
+        local firstChild = content and content[1]
+        local leadingDivider = type(firstChild) == "table" and firstChild.decorative == true
+            and firstChild.fill == host.lib("mullion/glass").SEPARATOR
+        host.check("bluetooth (power=" .. tostring(btPower) .. "): no leading double divider", leadingDivider, false)
+        host.check("bluetooth (power=" .. tostring(btPower) .. "): settings reachable",
+            where(body, function(n) return n.onClick == "bluetooth settings" end) ~= nil, true)
+    end
+
+    -- Unavailable states for all four hardware details: "Unavailable" + reachable Settings footer.
+    for _, case in {
+        { detail = "wifi", settings = "wifi settings" },
+        { detail = "bluetooth", settings = "bluetooth settings" },
+        { detail = "sound", settings = host.lib("audio").openSoundSettings },
+        { detail = "displays", settings = "brightness settings" },
+    } :: { any } do
+        local ctx = host.ctx({})
+        ctx.state.overviewDetail = case.detail
+        local tree = controlCenter.panel(host.look, ctx, widget.popout(ctx)[1], 0, 0)
+        local body = host.find(tree, "cc-body-" .. case.detail)
+        host.check(case.detail .. " unavailable: shows Unavailable",
+            where(body, function(n) return n.text == "Unavailable" end) ~= nil, true)
+        host.check(case.detail .. " unavailable: Settings reachable",
+            where(body, function(n) return n.onClick == case.settings end) ~= nil, true)
+    end
+end
+
 host.done("control-center-widget")

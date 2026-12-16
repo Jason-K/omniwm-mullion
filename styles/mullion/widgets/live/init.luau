@@ -17,6 +17,7 @@
 local look = require("../lib/look")
 local media = require("../lib/media")
 local gauges = require("../lib/mullion/gauges")
+local glass = require("../lib/mullion/glass")
 local hold = require("../lib/mullion/media-hold")
 local mediaSeek = require("../lib/mullion/media-seek")
 local meetings = require("../lib/mullion/meetings")
@@ -70,10 +71,10 @@ local function meetingGaugeTile(ctx: Context, size: number, fraction: number, ce
 end
 
 -- An alert tile's fill, hover and press in `color` (warning or error).
-local function alertProps(color: string, props: { [any]: any }): { [any]: any }
-    props.fill = look.statusFill(color, "alert")
-    props.hover = color .. "/0.22"
-    props.pressFill = color .. "/0.28"
+local function alertProps(color: string, props: { [any]: any }, ctx: Context?): { [any]: any }
+    props.fill = look.statusFill(color, "alert", ctx)
+    props.hover = look.statusHover(color, "alert", ctx)
+    props.pressFill = look.statusPress(color, "alert", ctx)
     return props
 end
 
@@ -82,12 +83,13 @@ end
 -- is not how much is left.
 local function statsAlert(ctx: Context, items, size: number, glyph: number, key: string, symbol: string, color: string,
     text: string, help: string)
-    local props = alertProps(color, { key = key, onClick = "toggle-system-stats", help = help })
+    local ink = look.statusInk(color, ctx)
+    local props = alertProps(color, { key = key, onClick = "toggle-system-stats", help = help }, ctx)
     if look.isVertical(ctx) then
         props.h = size
-        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = symbol, size = glyph, color = color }), props, ctx)
+        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = symbol, size = glyph, color = ink }), props, ctx)
     else
-        items[#items + 1] = captioned(ctx, size, glyph, symbol, text, color, props)
+        items[#items + 1] = captioned(ctx, size, glyph, symbol, text, ink, props)
     end
 end
 
@@ -138,8 +140,8 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
     if pressure == "warning" or pressure == "critical" then
         local color = if pressure == "critical" then "error" else "warning"
         local help = string.format("Memory pressure: %s", if pressure == "critical" then "Critical" else "Warning")
-        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "memorychip", size = glyph, color = color }),
-            alertProps(color, { key = "memory", h = size, onClick = "toggle-system-stats", help = help }), ctx)
+        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "memorychip", size = glyph, color = look.statusInk(color, ctx) }),
+            alertProps(color, { key = "memory", h = size, onClick = "toggle-system-stats", help = help }, ctx), ctx)
     end
 
     -- The meeting tile (meetings.shown): the next calendar event, or else
@@ -164,16 +166,17 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
         end
         local onRightClick = if meeting.eventId then "calendar open " .. meeting.eventId else nil
         local liveCall = minutes <= 0 and callUrl ~= nil
+        local tileColor = if liveCall then "success"
+            elseif hot then "warning"
+            elseif callUrl then "accent"
+            else nil
+        local statusKind = if liveCall then "privacy" elseif hot then "alert" else nil
+        local fill = if tileColor and statusKind then look.statusFill(tileColor, statusKind, ctx) else nil
+        local hover = if tileColor and statusKind then look.statusHover(tileColor, statusKind, ctx) else nil
+        local pressFill = if tileColor and statusKind then look.statusPress(tileColor, statusKind, ctx) else nil
+        local glyphColor = if tileColor and statusKind then look.statusInk(tileColor, ctx) else tileColor
         if vertical then
-            local ringColor = if liveCall then "success"
-                elseif hot then "warning"
-                elseif callUrl then "accent"
-                else look.controlTint
-            local fill = if liveCall then look.statusFill("success", "privacy")
-                elseif hot then look.statusFill("warning", "alert")
-                else nil
-            local hover = if liveCall then "success/0.24" elseif hot then "warning/0.22" else nil
-            local pressFill = if liveCall then "success/0.30" elseif hot then "warning/0.28" else nil
+            local ringColor = glyphColor or look.controlTint
             local ringSize = gauges.compactRingSize(size)
             local center = if minutes >= 1 and minutes <= 99
                 then ui.text{ key = "meeting-minutes", text = tostring(minutes),
@@ -193,9 +196,9 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
                 })
         else
             local props = { key = "meeting", onClick = onClick, popout = true, onRightClick = onRightClick,
-                help = help }
+                fill = fill, hover = hover, pressFill = pressFill, help = help }
             items[#items + 1] = captioned(ctx, size, glyph, if callUrl then "video.fill" else "calendar", text,
-                if hot then "warning" else nil, if hot then alertProps("warning", props) else props)
+                glyphColor, props)
         end
     end
 
@@ -225,34 +228,35 @@ local function showWifi(next)
 end
 
 local function addLiveStatus(ctx: Context, items, size: number, glyph: number)
+    local warnInk = look.statusInk("warning", ctx)
     if wifiAlerting(ctx) then
         local power = ctx.select("wifi", "power")
-        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "wifi.slash", size = glyph, color = "warning" }),
+        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "wifi.slash", size = glyph, color = warnInk }),
             alertProps("warning", { key = "wifi", h = size, onClick = showWifi, popout = true,
                 help = if power then "Wi-Fi not connected. Click for Wi-Fi"
-                    else "Wi-Fi is off. Click for Wi-Fi" }), ctx)
+                    else "Wi-Fi is off. Click for Wi-Fi" }, ctx), ctx)
     end
 
     if setting(ctx, "helperPrompt", true) then
         local state = menubar.helperState(ctx)
         if state == "missing" or state == "stopped" then
-            items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "puzzlepiece.extension", size = glyph, color = "warning" }),
+            items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "puzzlepiece.extension", size = glyph, color = warnInk }),
                 alertProps("warning", { key = "helper-approval", h = size, onClick = "open-settings",
                     help = if state == "missing" then "Approve Mullion helper in Settings > Network & Permissions > Programs"
-                        else "Mullion helper stopped. Approve it again under Network & Permissions" }), ctx)
+                        else "Mullion helper stopped. Approve it again under Network & Permissions" }, ctx), ctx)
         end
     end
 
     if setting(ctx, "keepAwake", true) and ctx.select("awake", "on") == true then
-        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "cup.and.saucer.fill", size = glyph, color = "warning" }),
+        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "cup.and.saucer.fill", size = glyph, color = warnInk }),
             alertProps("warning", { key = "awake", h = size, onClick = "session awake off",
-                onRightClick = "shell menu", help = "Keep Awake is on. Click to turn it off" }), ctx)
+                onRightClick = "shell menu", help = "Keep Awake is on. Click to turn it off" }, ctx), ctx)
     end
 
     if setting(ctx, "secureInput", true) and ctx.select("bar", "style", "secureInput") then
-        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "lock.shield.fill", size = glyph, color = "warning" }),
+        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "lock.shield.fill", size = glyph, color = warnInk }),
             alertProps("warning", { key = "secure-input", h = size,
-                help = "Secure Input is on: a password field has it. Option shortcuts are paused" }), ctx)
+                help = "Secure Input is on: a password field has it. Option shortcuts are paused" }, ctx), ctx)
     end
 end
 
@@ -296,7 +300,7 @@ local function addMedia(ctx: Context, items, size: number)
     -- streams without duration fill the full 36 pt circle.
     local cover = if fraction ~= nil then (size - (if size < 30 then 5 else 6)) else size
     local artRadius = cover / 2
-    local opacity = if playing.playing then 1 else 0.72
+    local opacity = if playing.playing then 1 else 0.55
     -- Keep one stable ui.image slot instead of re-keying per cover: OmniShell
     -- runs a single native CATransition(.fade) directly from old cover to new
     -- cover with no exiting/entering double motion.
@@ -318,9 +322,21 @@ local function addMedia(ctx: Context, items, size: number)
             pulse = hold.breath("art-breath:", playing.artwork, 0.04) }
     end
     local artFrame = ui.stack(artStack)
-    local orb: { [any]: any } = { w = size, h = size, artFrame }
+    local pausedGlyph = ui.symbol{
+        key = "media-paused",
+        name = "pause.fill",
+        size = math.max(10, math.round(cover * 0.38)),
+        weight = "bold",
+        color = "#FFFFFFFF",
+        shadow = glass.TEXT_SHADOW,
+        shadowRadius = 2,
+        opacity = if playing.playing then 0 else 0.90,
+        animate = look.gentle,
+        decorative = true,
+    }
+    local orb: { [any]: any } = { w = size, h = size, artFrame, pausedGlyph }
     if fraction ~= nil then
-        local ringColor = if playing.playing then "foreground/0.86" else "secondaryForeground/0.55"
+        local ringColor = if playing.playing then "foreground/0.86" else "secondaryForeground/0.40"
         orb[#orb + 1] = gauges.perimeterRing(ctx, {
             key = "media",
             size = size,
@@ -403,7 +419,7 @@ function render(ctx: Context)
     local glyph = look.controlGlyph * look.scale(ctx)
     local status: { [any]: any } = { gap = 2, center = true }
 
-    local chip = look.modeChip({ keyboardMode = ctx.select("bar", "style", "keyboardMode") }, size)
+    local chip = look.modeChip({ keyboardMode = ctx.select("bar", "style", "keyboardMode") }, size, ctx)
     if chip then
         status[#status + 1] = chip
     end

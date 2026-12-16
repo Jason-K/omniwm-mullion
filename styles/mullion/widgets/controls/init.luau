@@ -273,10 +273,10 @@ local function addVolume(ctx: Context, items: { any }, size: number, glyph: numb
                 color = if rounded == 0 then "secondaryForeground" else look.controlTint } }
     elseif volume.muted then
         volumeProps.help = if isBluetooth then volumeHelp("Muted", output.name) else volumeHelp("Muted")
-        volumeProps.fill = look.statusFill("error", "muted")
-        volumeProps.hover = "error/0.26"
-        volumeProps.pressFill = "error/0.32"
-        icon = look.speakerIcon(0, true, volumeGlyph, look.controlTint, "error")
+        volumeProps.fill = look.statusFill("error", "muted", ctx)
+        volumeProps.hover = look.statusHover("error", "muted", ctx)
+        volumeProps.pressFill = look.statusPress("error", "muted", ctx)
+        icon = look.speakerIcon(0, true, volumeGlyph, look.controlTint, look.statusInk("error", ctx))
     elseif isBluetooth then
         volumeProps.help = volumeHelp(if volume.percent then ("Volume " .. volume.percent) else "Volume", output.name)
         icon = look.barGlyph(ctx, { key = "bt-volume-glyph",

@@ -124,7 +124,7 @@ function airpods.ancPill(ctx)
             local fill = if selected then look.selectionFill(ctx)
                 elseif activePill then glass.sidebarSelectionFill(ctx) else nil
             local border = if activePill then glass.sidebarSelectionRim(ctx) else nil
-            local hover = if selected then "accent/0.75" elseif activePill then "accent/0.30" else nil
+            local hover = if selected then "accent/0.75" elseif activePill then "foreground/0.16" else nil
             local glyphColor = if selected then "accentForeground"
                 elseif pending then "accent"
                 elseif activePill then glass.sidebarActiveSymbol(ctx)

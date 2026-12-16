@@ -614,8 +614,8 @@ end
 
 -- The Overview's modules, top to bottom: Now Playing is the music widget's
 -- own (media-panel.luau), without lyrics, between hairlines, under a title
--- that opens it with lyrics; then the toggles and the Display and Sound
--- pills, whose titles open their details.
+-- that opens it with lyrics; then the toggles, Display and Sound pills, and
+-- a calm System Stats utility row at the bottom.
 local function overviewModules(L, ctx, outerW: number, nowPlaying)
     local items = { heroRow(L, ctx, outerW), glass.divider(ctx, outerW),
         openingTitle(L, ctx, "Now Playing", outerW, "media") }
@@ -626,48 +626,86 @@ local function overviewModules(L, ctx, outerW: number, nowPlaying)
     items[#items + 1] = togglesRow(L, ctx, outerW)
     items[#items + 1] = displayPill(L, ctx, outerW)
     items[#items + 1] = soundPill(L, ctx, outerW)
+    items[#items + 1] = footer.row(L, "System Stats…", "shell toggle system-stats", outerW)
     return items
 end
 
 -- The Overview's height, adapting to whether Now Playing is active so an
 -- idle sheet doesn't carry ~100 pt of empty void below Sound (HIG › Popovers:
 -- make a popover only big enough to display its contents). Exact sum of the
--- 8 items (hero, divider, title, media, divider, toggles, Display, Sound) and
--- the 7 gaps between them. Details keep the same height and scroll if taller
--- so opening a detail never jumps the sheet.
+-- 10 items (hero, divider, title, media, divider, toggles, Display, Sound,
+-- footer divider, System Stats row) and the 9 gaps between them. Details keep
+-- the same height (deducting their pinned Back header + divider from the
+-- scroll viewport) so opening a detail never jumps the sheet.
 local IDLE_MEDIA_H = 16
+local HEADER_H = 22
+local FOOTER_ROW_H = 24
 local function overviewHeight(ctx, hasMedia: boolean): number
     local hairline = glass.hairlineFor(ctx)
     local toggles = if ctx.data.battery ~= nil then PILL_H else PILL_H * 2 + GAP
     local mediaH = if hasMedia then media.ART else IDLE_MEDIA_H
-    return PILL_H + hairline + TITLE_H + mediaH + hairline + toggles + 2 * SLIDER_PILL_H + 7 * GAP
+    return PILL_H + hairline + TITLE_H + mediaH + hairline + toggles + 2 * SLIDER_PILL_H
+        + hairline + FOOTER_ROW_H + 9 * GAP
+end
+
+-- Whether `node` is a glass.divider hairline box, so detail rows that emit a
+-- divider right after their title don't double the pinned header's hairline.
+local function isDivider(node: any): boolean
+    return type(node) == "table" and node.fill == glass.SEPARATOR and node.decorative == true
+end
+
+-- Splits a detail's rows into its leading Back header and the scrolling body
+-- below it, dropping any leading divider that the pinned header replaces.
+local function splitPinned(rows: { any }): (any, { any })
+    local header = rows[1]
+    local start = if isDivider(rows[2]) then 3 else 2
+    local body = {}
+    for index = start, #rows do
+        body[#body + 1] = rows[index]
+    end
+    return header, body
 end
 
 -- Native macOS 27 Golden Gate Control Center: one smoky Liquid Glass sheet
 -- (look.panel, the same as Bluetooth, Wi-Fi and Sound) holding the
 -- Overview's module cards, or the detail one of them opened (props.detail)
--- under a Back button. Every view has the Overview's height, top-aligned,
--- and scrolls if it is taller, so opening a detail never moves the popover.
+-- under a pinned Back header. Every view has the Overview's height,
+-- top-aligned, and scrolls below the pinned header if taller, so opening a
+-- detail never moves the popover.
 function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: number)
     local outerW: number = props.w or glass.panelOuter(L.panelWidth("control-center"))
     local innerW = outerW - 2 * glass.PANEL_PAD
     local detail: string? = props.detail
     keepAlive(ctx)
-    local function sheet(rows, hasMedia: boolean)
-        local bodyH = overviewHeight(ctx, hasMedia)
+    local function sheet(rows, hasMedia: boolean, pinnedHeader: any?)
+        local hairline = glass.hairlineFor(ctx)
+        local totalH = overviewHeight(ctx, hasMedia)
         local content: { [any]: any } = { w = innerW, gap = GAP, center = false }
         for _, row in ipairs(rows) do
             content[#content + 1] = row
         end
-        footer.inline(content, glass.hairlineFor(ctx))
+        footer.inline(content, hairline)
         -- The scrolling body reaches footer.BLEED into the margin on both
         -- sides, so it doesn't clip a settings row's highlight there.
         local bleed = footer.BLEED
-        local body = { key = "cc-body-" .. (detail or "overview"), w = innerW + 2 * bleed, h = bodyH,
+        local scrollH = if pinnedHeader then totalH - (HEADER_H + GAP + hairline + GAP) else totalH
+        local body = { key = "cc-body-" .. (detail or "overview"), w = innerW + 2 * bleed, h = scrollH,
             gap = 0, center = false, scroll = true,
             ui.row{ gap = 0, center = false, ui.box{ w = bleed, h = 1 }, ui.column(content) } }
-        return L.panel(ctx, { w = outerW, pad = glass.PANEL_PAD - bleed, gap = 0, open = panelOpen, close = panelClose,
-            ui.box{ w = 1, h = bleed }, ui.column(body), ui.box{ w = 1, h = bleed } })
+        local panelProps: { [any]: any } = { w = outerW, pad = glass.PANEL_PAD - bleed, gap = 0,
+            open = panelOpen, close = panelClose,
+            ui.box{ w = 1, h = bleed } }
+        if pinnedHeader then
+            panelProps[#panelProps + 1] = ui.row{ key = "cc-pinned-header", w = innerW + 2 * bleed, h = HEADER_H,
+                gap = 0, center = false, ui.box{ w = bleed, h = 1 }, pinnedHeader }
+            panelProps[#panelProps + 1] = ui.box{ w = 1, h = GAP }
+            panelProps[#panelProps + 1] = ui.row{ key = "cc-pinned-divider", w = innerW + 2 * bleed, h = hairline,
+                gap = 0, center = false, ui.box{ w = bleed, h = 1 }, glass.divider(ctx, innerW) }
+            panelProps[#panelProps + 1] = ui.box{ w = 1, h = GAP }
+        end
+        panelProps[#panelProps + 1] = ui.column(body)
+        panelProps[#panelProps + 1] = ui.box{ w = 1, h = bleed }
+        return L.panel(ctx, panelProps)
     end
     if detail == nil then
         local rows = overviewModules(L, ctx, innerW, props.media)
@@ -678,26 +716,28 @@ function controlCenter.panel(L, ctx, props, panelOpen: number, panelClose: numbe
         owner.state.overviewDetail = nil
     end
     if detail == "wifi" then
-        return sheet(networkPanels.wifiRows(L, ctx, inlineWifiModel(ctx), innerW, back), hasMedia)
+        local header, body = splitPinned(networkPanels.wifiRows(L, ctx, inlineWifiModel(ctx), innerW, back))
+        return sheet(body, hasMedia, header)
     elseif detail == "bluetooth" then
-        return sheet(networkPanels.bluetoothRows(L, ctx, inlineBluetoothModel(ctx), innerW, back), hasMedia)
+        local header, body = splitPinned(networkPanels.bluetoothRows(L, ctx, inlineBluetoothModel(ctx), innerW, back))
+        return sheet(body, hasMedia, header)
     end
     local header = networkPanels.backHeader(L, "cc-" .. detail .. "-back", back, DETAILS[detail], innerW)
     if detail == "media" then
-        local rows = { header }
+        local rows = {}
         for _, row in ipairs(media.rows(L, ctx, props.media, innerW, { title = false })) do
             rows[#rows + 1] = row
         end
-        return sheet(rows, ctx.state.panelTrack ~= nil)
+        return sheet(rows, ctx.state.panelTrack ~= nil, header)
     end
     local content = props.body
     if detail == "sound" and type(content) == "table" and type(content[1]) == "table"
         and content[1].key == "sound-header" then
-        -- audio.content's own "Sound" title becomes the Back header.
-        content[1][1] = header
-        return sheet({ content }, hasMedia)
+        -- Lift only audio.content's "Sound" title into the pinned Back header,
+        -- keeping soundSliderRow inside the scrolling body.
+        table.remove(content[1], 1)
     end
-    return sheet({ header, content }, hasMedia)
+    return sheet({ content }, hasMedia, header)
 end
 
 return table.freeze(controlCenter)

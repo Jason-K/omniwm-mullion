@@ -82,4 +82,46 @@ do
     end
 end
 
+-- Bluetooth icon in the System capsule: off splits the rune around a diagonal
+-- slash; on-idle keeps the full rune dimmed; connected adds the dot.
+do
+    local glass = host.lib("mullion/glass")
+    local pills = host.lib("mullion/pills")
+    local btLib = host.lib("bluetooth")
+    local prevBtState = btLib.state
+    local prevBtIcon = host.look.bluetoothIcon
+    host.look.bluetoothIcon = pills.bluetoothIcon
+    local function renderBt(state: { power: boolean, connected: number, help: string })
+        btLib.state = function()
+            return state
+        end
+        local tree = controls.render(host.ctx({}))
+        return host.find(tree, "bluetooth")
+    end
+
+    local off = renderBt({ power = false, connected = 0, help = "Bluetooth: Off" })
+    local offRune = host.find(off, "bt-rune")
+    local offSlash = host.find(off, "bt-slash")
+    host.check("bluetooth off: gapped rune", offRune and offRune.d, glass.BT_RUNE_OFF)
+    host.check("bluetooth off: slash present", offSlash and offSlash.d, glass.BT_SLASH)
+    host.check("bluetooth off: no connected dot", host.find(off, "bt-connected-dot"), nil)
+
+    local idle = renderBt({ power = true, connected = 0, help = "Bluetooth: On" })
+    local idleRune = host.find(idle, "bt-rune")
+    host.check("bluetooth on-idle: full rune", idleRune and idleRune.d, glass.BT_RUNE)
+    host.check("bluetooth on-idle: dimmed color", idleRune and idleRune.border, "foreground/0.68")
+    host.check("bluetooth on-idle: no slash", host.find(idle, "bt-slash"), nil)
+    host.check("bluetooth on-idle: no connected dot", host.find(idle, "bt-connected-dot"), nil)
+
+    local conn = renderBt({ power = true, connected = 1, help = "Bluetooth: 1 connected" })
+    local connRune = host.find(conn, "bt-rune")
+    host.check("bluetooth connected: full rune", connRune and connRune.d, glass.BT_RUNE)
+    host.check("bluetooth connected: full vibrancy", connRune and connRune.border, "foreground/0.96")
+    host.check("bluetooth connected: no slash", host.find(conn, "bt-slash"), nil)
+    host.check("bluetooth connected: dot present", host.find(conn, "bt-connected-dot") ~= nil, true)
+
+    btLib.state = prevBtState
+    host.look.bluetoothIcon = prevBtIcon
+end
+
 host.done("controls-widget")

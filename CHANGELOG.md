@@ -48,6 +48,10 @@ Approve **Mullion helper** again after updating: its provider changed.
   link get their **Join** button and alert too.
 - Options describe the bar with auto-hide: showing it with Hyper, the
   reveal delays, Mouse Warp, and what stays hidden with it.
+- Control Center's Overview includes a **System Stats…** row at the bottom
+  that opens System Stats on the current display.
+- Truncated Wi-Fi, Bluetooth and Sound output rows show their full name in a
+  tooltip on hover.
 
 ### Changed
 
@@ -68,6 +72,17 @@ Approve **Mullion helper** again after updating: its provider changed.
 - Tooltips for the battery, volume, Dark Mode, Night Shift, Shuffle, Repeat
   and lyric lines say the state and what a click or scroll does, and a
   workspace with five apps or more ends its preview with an ellipsis.
+- Dark Mode's active workspace lens uses a neutral frosted glass fill with an
+  accent symbol (matching Light Mode) so colorful app icons stay crisp, while
+  unfocused displays step down to a softer lens.
+- The System capsule's Bluetooth icon shows a slashed rune when Bluetooth is
+  off instead of dimming alone.
+- Paused Now Playing artwork dims further with a softer ring and a quiet
+  centered pause glyph; playing stays badge-free.
+- Control Center's detail views pin their Back + title header above the
+  scrolling list without changing popover height.
+- The Calendar panel's header button uses a calendar glyph and "Open Calendar"
+  tooltip instead of `+` ("New Event").
 
 ### Fixed
 
@@ -78,6 +93,13 @@ Approve **Mullion helper** again after updating: its provider changed.
 - The meeting tile, the calendar card and the join shortcut agree on the
   current meeting: shown until 30 minutes after it starts. The join
   shortcut opens only Meet, Zoom, Teams and Webex links.
+- Horizontal meeting tiles match the vertical bar's state colors: green for a
+  live joinable call, amber for an imminent meeting, and accent for an
+  upcoming meeting with a call link.
+- Light Mode status tiles on the bar (microphone, camera, Live Activity
+  alerts, live/imminent meetings, muted volume, keyboard mode chip) use a
+  solid semantic disc with white ink so icons stay crisp over warm or bright
+  wallpapers.
 - Dim Inactive Windows shows "Unknown" once the helper has died.
 - Hyper hints don't stay up after the helper stops or restarts, and
   scratchpad hints that failed to publish are retried.

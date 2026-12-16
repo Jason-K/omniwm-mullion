@@ -52,16 +52,21 @@ export type ListRow = {
     trailing: { any }?,
     reserve: number?,
     key: string?,
+    help: string?,
     -- A command, or a handler (noise-control.luau runs a Flex command).
     onClick: (string | (any) -> ())?,
 }
 
-function parts.listRow(L: any, props: ListRow)
+function parts.listRow(L: any, ctx: Context?, props: ListRow)
     local room = math.max(1, props.w - BADGE_ROOM - (props.reserve or 0))
     local name = L.text{ text = props.title, size = 13, grow = if props.subtitle then nil else 1,
         weight = "medium", color = "foreground", maxWidth = room }
+    local help = props.help
+    if help == nil and glass.textWidth(ctx, props.title, 13, "medium", 7.2) > room then
+        help = props.title
+    end
     local row: { [any]: any } = { key = props.key, w = props.w, gap = 10, pad = 3, radius = L.radius(8),
-        props.badge }
+        help = help, props.badge }
     if props.subtitle then
         row[#row + 1] = ui.column{ gap = 1, grow = 1, center = false, name,
             L.text{ text = props.subtitle, size = 11, color = "secondaryForeground", maxWidth = room,
