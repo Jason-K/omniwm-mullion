@@ -13,7 +13,11 @@ Click the clock for the calendar. It shows the month, then the next event within
 
 The card has a **Join** button from 30 minutes before a Google Meet, Zoom, Teams or Webex call, also when Outlook wrapped the link (Safe Links). A meeting without an end time keeps it for 15 minutes after it starts. The Mullion helper reads the call links from macOS Calendar, through OmniWM's Full Disk Access. When it cannot, the panel says so under the events.
 
-A minute before each call, the Live Activity capsule opens a card like a Calendar notification, with **Join** and **Ignore**, on the focused display. A click elsewhere closes it, as with any popover, and the capsule's panel is Now Playing again; the meeting tile keeps the countdown. Click the meeting tile for its card at any time: **Join** when the meeting has a call, **Calendar** to open the event. **Ignore** hides the meeting: its tile goes away and no alert comes for it, unless it moves to another time. The calendar panel still lists it, with **Join**. **Join**, on the card or the calendar panel, opens the call and pauses music or a video playing in Now Playing, and music playing behind it ([Music behind a video or call](players.md)). When OmniWM can't show the card, a macOS notification comes instead, and with [terminal-notifier](https://github.com/julienXX/terminal-notifier) installed, clicking it joins the call. Cancelled and all-day events and meetings you declined get no alert.
+A minute before each call, the Live Activity capsule opens a card like a Calendar notification, with **Join** and **Ignore**, on the focused display. A click elsewhere closes it, as with any popover, and the capsule's panel is Now Playing again; the meeting tile keeps the countdown.
+
+Click the meeting tile for its card at any time: **Join** when the meeting has a call, **Calendar** to open the event. **Ignore** hides the meeting: its tile goes away and no alert comes for it, unless it moves to another time. The calendar panel still lists it, with **Join**.
+
+**Join**, on the card or the calendar panel, opens the call and pauses music or a video playing in Now Playing. It also pauses music playing behind it ([Music behind a video or call](players.md)). When OmniWM can't show the card, a macOS notification comes instead, and with [terminal-notifier](https://github.com/julienXX/terminal-notifier) installed, clicking it joins the call. Cancelled and all-day events and meetings you declined get no alert.
 
 ## Live Activity (`live`)
 
@@ -25,21 +29,24 @@ A minute before each call, the Live Activity capsule opens a card like a Calenda
 - **Show when Secure Input pauses shortcuts** (`secureInput`, on).
 - **Remind me to approve Mullion helper** (`helperPrompt`, on): the orb that opens **Extras**, with the way to Settings, until the helper is approved.
 
-With the recipe `mullion-players`, music playing behind a video or call app gets its own orb beside Now Playing, and a row in the Now Playing panel to pause or play it; see [Music behind a video or call](players.md).
+With the recipe `mullion-players`, music playing behind a video or call app gets its own orb beside Now Playing. It also gets a row in the Now Playing panel to pause or play it; see [Music behind a video or call](players.md).
 
 ## Mullion helper (`helper`)
 
 The helper watches the macOS menu bar. The clock, notifications, Wi-Fi, Bluetooth, Control Center, OmniWM, hidden items and power tiles repeat what the menu bar already shows, so each one has a choice:
 
-- **auto**: the tile shows while the menu bar doesn't show its item. That is while the menu bar hides itself (**System Settings > Menu Bar > Automatically hide and show the menu bar**), while the item is off in the menu bar (Wi-Fi, Bluetooth, OmniWM's icon), or while the Hidden Bar hides it. Changes show within a few seconds.
+- **auto**: the tile shows while the menu bar doesn't show its item. That happens when the menu bar hides itself (**System Settings > Menu Bar > Automatically hide and show the menu bar**) or the Hidden Bar hides the item. It also happens when the item is off in the menu bar (Wi-Fi, Bluetooth, OmniWM's icon). Changes show within a few seconds.
 - **always** or **never**.
 
 The tiles are **Clock tile** (`clock`, always), **Notifications tile** (`notifications`), **Wi-Fi tile** (`wifi`), **Bluetooth tile** (`bluetooth`), **Control Center tile** (`controlCenter`), **OmniWM button tile** (`omniwm`), **Hidden menu bar items tile** (`tray`) and **Power tile** (`power`), all auto unless noted. To hide Wi-Fi or Bluetooth, set its tile to never.
+
+The helper's other options:
+
 - **Calendars without meeting alerts** (`quietCalendars`, empty): a shared team calendar, say. Its meetings get no alert but keep their **Join** button.
 - **Show AirPods noise control** (`noiseControl`, on): the orb in the middle of the bar, after the Live Activity, while AirPods are the sound output. It needs [pods-control](optional-dependencies.md#airpods-noise-control-pods-control); see [AirPods noise control](noise-control.md).
 - **Show shortcut hints on Hyper hold** (`shortcutHints`, on): see [Workspace labels](#workspace-labels).
 
-Approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Until then, and whenever the helper is off the bar, every tile shows, so a hidden menu bar never takes them away. The Live Activity shows an orb that opens **Extras**, with the way to Settings, until the helper is approved, and when it stops publishing; a helper you took off the bar shows none. **Remind me to approve Mullion helper** (`helperPrompt`, on) turns the orb off. The helper also reads the iPhone, iPad, Apple Watch and Logitech batteries ([Batteries](batteries.md)). If your own `shell.luau` lists the bar's widgets, keep `helper` in `center`, after `live`.
+Approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Until then, and whenever the helper is off the bar, every tile shows, so a hidden menu bar never takes them away. The Live Activity shows an orb that opens **Extras**, with the way to Settings, until the helper is approved, and when it stops publishing. A helper you took off the bar shows none. **Remind me to approve Mullion helper** (`helperPrompt`, on) turns the orb off. The helper also reads the iPhone, iPad, Apple Watch and Logitech batteries ([Batteries](batteries.md)). If your own `shell.luau` lists the bar's widgets, keep `helper` in `center`, after `live`.
 
 ## Other widgets
 

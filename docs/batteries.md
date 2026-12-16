@@ -9,7 +9,7 @@ The bottom capsule shows one battery:
 
 Headphones, a keyboard, a mouse or any other device at 20 % or below adds an alert to the capsule, orange, or red from 10 %. The volume button shows only the volume, even when headphones are the sound output.
 
-On the vertical bar, a ring around the battery's symbol fills to its charge, with no number in it; on a horizontal bar, the percentage sits beside the symbol. The colours warn, and the tooltip and the Batteries panel keep the level.
+On the vertical bar, a ring around the battery's symbol fills to its charge, with no number in it. On a horizontal bar, the percentage sits beside the symbol. The colours warn, and the tooltip and the Batteries panel keep the level.
 
 ## Batteries panel
 
@@ -21,4 +21,4 @@ Click the battery, or a low-battery alert, for the **Batteries** panel. It lists
 | iPhone, iPad, Apple Watch (through its iPhone) | [mullion-helper](optional-dependencies.md#iphone-ipad-and-apple-watch-batteries-mullion-helper), optional |
 | Logitech mice and keyboards | [OpenLogi](optional-dependencies.md#logitech-batteries-openlogi), optional |
 
-A device Bluetooth already lists isn't listed twice. Devices that report their battery neither to macOS nor through these tools, aren't listed.
+A device Bluetooth already lists isn't listed twice. Devices that report their battery neither to macOS nor through these tools aren't listed.

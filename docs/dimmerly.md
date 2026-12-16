@@ -2,7 +2,7 @@
 
 Setup is in [External monitor brightness](optional-dependencies.md#external-monitor-brightness-dimmerly). This page says what Mullion sends, and how safe its access is.
 
-Mullion never asks for approval by itself, only when you click **Connect Dimmerly…**. After a request you refuse or leave unanswered, Dimmerly takes no new ones for a minute, and longer each time in a row; Displays says when to try again.
+Mullion never asks for approval by itself, only when you click **Connect Dimmerly…**. After a request you refuse or leave unanswered, Dimmerly takes no new ones for a minute, and longer each time in a row. Displays says when to try again.
 
 Mullion talks to Dimmerly at `127.0.0.1:47321` only while Control Center is open. It reads the levels at most every two seconds; a level you set, by letting go of a slider or scrolling, is sent at once. A display macOS can set stays with macOS. Quit Dimmerly and its monitors go back to "Unavailable" within ten seconds.
 
@@ -12,7 +12,7 @@ Turning Local Control off in Dimmerly only pauses Mullion, which keeps its key a
 
 Dimmerly gives Mullion a key, and Mullion keeps it with OmniWM's other widget data, in a `.store` file in `~/.local/state/omniwm/shell` (or under `$XDG_STATE_HOME`). OmniWM doesn't encrypt that file or put it in the Keychain, and backups of your home folder include it. Any software running in your account can read it, and so may other accounts on the Mac, depending on the permissions of the file and of the folders above it. Other software could also answer at Dimmerly's port while Local Control isn't running, and be sent the key.
 
-A copied key alone doesn't work from another program: Dimmerly remembers the code signature of the OmniWM you approved and refuses the key from anything else, and from any other account. You can move OmniWM or update it without connecting again, as long as it stays signed by the same developer with the hardened runtime. This isn't protection against all other software in your account. Not stopped are:
+A copied key alone doesn't work from another program. Dimmerly remembers the code signature of the OmniWM you approved, and refuses the key from anything else, and from any other account. You can move OmniWM or update it without connecting again, as long as it stays signed by the same developer with the hardened runtime. This doesn't stop all other software in your account. What can still get through:
 
 - Software that changes Dimmerly's saved settings, where the approved apps are listed.
 - Software that gets OmniWM to act for it. Every widget or style in OmniWM counts as OmniWM, so one that OmniWM allows to connect to `127.0.0.1` and that has the key can use it.

@@ -6,11 +6,11 @@ An [OmniWM](https://github.com/OmniNull/OmniWM) shell style: a vertical Liquid G
 
 Mullion needs OmniWM 0.9.5 or later. In OmniWM, open **Community** (from the status menu, the command palette or **Settings > Styles & Widgets**), find **Mullion**, install it and choose **Use Style**. If it isn't listed, choose **Add from GitHub…** and paste this repository's URL.
 
-Then approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Meeting links, device batteries and hiding the tiles your menu bar already shows need it; without it the rest of the bar works, and an orb on the bar reminds you and opens the way there.
+Then approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Meeting links, device batteries and hiding the tiles your menu bar already shows need it. Without it the rest of the bar works, and an orb on the bar reminds you and opens the way there.
 
 ## Optional dependencies
 
-Mullion needs nothing besides OmniWM. With the matching device and one more tool you also get AirPods noise control, iPhone, iPad, Apple Watch and Logitech batteries, brightness for monitors macOS can't dim, and shortcut hints while you hold Hyper.
+Mullion needs nothing besides OmniWM. Some extras need the matching device and one more tool: AirPods noise control, iPhone, iPad, Apple Watch and Logitech batteries, and brightness for monitors macOS can't dim. Shortcut hints while you hold Hyper need only the tool.
 
 Open Control Center on the bar, then **Extras**, to see which are ready and copy the command for the rest. Or see [Optional dependencies](docs/optional-dependencies.md), with the steps for each.
 
@@ -33,7 +33,7 @@ The style lives in `styles/mullion/`; `make install` installs that folder, and t
 
 `flex/mullion-airpods/` is an OmniFlex recipe, listed in Community on its own: it puts AirPods noise control in the sound panel (see [docs/noise-control.md](docs/noise-control.md)). Raise its `version` in `package.luau` to publish a change.
 
-`flex/mullion-players/` is the same kind of recipe, listed as **Mullion Players**: it keeps Spotifast, Spotify or Music in reach after a video or call app took Now Playing (see [docs/players.md](docs/players.md)).
+`flex/mullion-players/` is the same kind of recipe, listed as **Mullion Players**. It keeps Spotifast, Spotify or Music in reach after a video or call app took Now Playing (see [docs/players.md](docs/players.md)).
 
 The tools `make check` and `make test` use (luau, luau-lsp, shellcheck, actionlint, swiftlint) are pinned in `mise.toml`, with checksums in `mise.lock`; `mise install` sets them up. The Makefile calls them by name, so run it through mise, or activate mise in your shell first:
 
@@ -57,7 +57,7 @@ To check the meeting card on screen without a real meeting, `tools/scenario.sh a
 - a click outside closes the card, and the panel then shows Now Playing
 - a click on the meeting tile opens its card, with Ignore, and Calendar for an event; a click on the media orb then shows Now Playing
 
-CI runs the same checks against OmniWM's own sources at the commits listed under `matrix.omniwm` in `.github/workflows/check.yml`: 0.9.5, the oldest release Mullion supports, and the newest release or canary it was tested with, so move that one when you install a newer one. Mullion needs 0.9.5 or later (`minOmniWM` in `styles/mullion/style.luau`): it uses shell API added after 0.9.0, and Community installs packages with programs only from 0.9.5.
+CI runs the same checks against OmniWM's own sources at the commits listed under `matrix.omniwm` in `.github/workflows/check.yml`. Those are 0.9.5, the oldest release Mullion supports, and the newest release or canary it was tested with. Move the second one when you install a newer OmniWM. Mullion needs 0.9.5 or later (`minOmniWM` in `styles/mullion/style.luau`): it uses shell API added after 0.9.0, and Community installs packages with programs only from 0.9.5.
 
 OmniWM runs the helper's `provider.zsh` only while it approves the script's exact contents (by its SHA-256, under `shellPermissions` in `~/.config/omniwm/settings.luau`). When an install changes the script, the helper stops until you approve it again in **Settings**, and `make install` says so. To carry your approval forward instead, run:
 
@@ -65,7 +65,7 @@ OmniWM runs the helper's `provider.zsh` only while it approves the script's exac
 make install APPROVE=1
 ```
 
-It shows the diff from the approved copy, of `provider.zsh` and of every file it loads (from the install backups; the whole script when none holds it), and asks before it writes the new SHA-256. It needs a terminal to ask; without one it only tells you, as a plain `make install` does.
+It shows how `provider.zsh` and every file it loads differ from the approved copy, and asks before it writes the new SHA-256. The approved copy comes from the install backups; when none holds it, you see the whole script. It needs a terminal to ask; without one it only tells you, as a plain `make install` does.
 
 For automated updates, such as a script or a scheduled job, say so explicitly:
 
@@ -73,11 +73,11 @@ For automated updates, such as a script or a scheduled job, say so explicitly:
 mise exec -- make install APPROVE=unattended
 ```
 
-It approves without asking and prints the diff for the log. It refuses when no install backup holds the approved copy, so it never approves a script it cannot show the change for; pruning keeps that backup for this reason.
+It approves without asking and prints the diff for the log. It refuses when no install backup holds the approved copy, so it never approves a script it cannot show the change for. Pruning keeps that backup for this reason.
 
-Both only carry forward an approval you already gave from this install folder: the first approval, a denied helper, and a style installed from OmniWM's gallery are left to OmniWM. Only use `APPROVE=unattended` on a checkout you trust, since whatever `provider.zsh` it installs then runs with OmniWM's permissions.
+Both only carry forward an approval you already gave from this install folder. The first approval, a denied helper, and a style installed from OmniWM's gallery are left to OmniWM. Only use `APPROVE=unattended` on a checkout you trust, since whatever `provider.zsh` it installs then runs with OmniWM's permissions.
 
-`make install` puts each recipe in `flex/` into `~/.config/omniwm/flex/<name>/<version>/`, with an install receipt, and lists it in `flex/recipes.json`, on unless you turned it off. OmniWM runs it only once this Mac has reviewed that exact version: after a change, `make install` says so, and you choose **Review…** in **Community** on the entry named after the folder (`mullion-airpods` or `mullion-players`, your copy), not on the catalog's **Mullion AirPods** or **Mullion Players**, whose **Replace…** would swap your copy for Community's. When nothing changed it writes nothing. It never touches a recipe installed from Community.
+`make install` puts each recipe in `flex/` into `~/.config/omniwm/flex/<name>/<version>/`, with an install receipt, and lists it in `flex/recipes.json`, on unless you turned it off. OmniWM runs it only once this Mac has reviewed that exact version. After a change, `make install` says so, and you choose **Review…** in **Community** on your copy, the entry named after the folder (`mullion-airpods` or `mullion-players`). Don't use the catalog's **Mullion AirPods** or **Mullion Players**: their **Replace…** would swap your copy for Community's. When nothing changed, `make install` writes nothing. It never touches a recipe installed from Community.
 
 `make install` does not select the style. Choose it in **Settings > Styles & Widgets**, or run `omniwmctl shell profile mullion`.
 

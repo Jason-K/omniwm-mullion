@@ -1,6 +1,6 @@
 # AirPods noise control in the sound panel
 
-By default, AirPods noise control is an orb in the middle of the bar, after the Live Activity. It can sit in the sound panel instead, the way the macOS Sound menu shows it: click the AirPods row while they are the output, and **Listening Mode** and **Conversation Awareness** open under it.
+By default, AirPods noise control is an orb in the middle of the bar, after the Live Activity. It can sit in the sound panel instead, the way the macOS Sound menu shows it. Click the AirPods row while they are the output, and **Listening Mode** and **Conversation Awareness** open under it.
 
 It needs [pods-control](optional-dependencies.md#airpods-noise-control-pods-control).
 
@@ -8,7 +8,7 @@ It needs [pods-control](optional-dependencies.md#airpods-noise-control-pods-cont
 
 Install the OmniFlex recipe **Mullion AirPods** from **Community** and choose **Turn On**. The panel can't reach the helper, which runs pods-control, so its rows run the recipe's commands instead. While the recipe is on, noise control sits in the sound panel. Turn it off, and noise control is back on the bar within three minutes.
 
-From a checkout of this repository, `make install` installs the recipe where Community would; choose **Review…** on `mullion-airpods` (your copy, not the catalog's **Mullion AirPods**) in **Community** once after each change. Don't also keep a copy of it in `~/.config/omniwm/init.luau`: the recipe and a copy can't both be on, since they declare the same commands.
+From a checkout of this repository, `make install` installs the recipe where Community would. After each change, choose **Review…** once in **Community** on `mullion-airpods` (your copy, not the catalog's **Mullion AirPods**). Don't also keep a copy of it in `~/.config/omniwm/init.luau`: the recipe and a copy can't both be on, since they declare the same commands.
 
 ### A shortcut
 
@@ -33,5 +33,5 @@ end, { label = "AirPods Noise Control" })
 
 - The helper reads the AirPods mode every 10 seconds and shares it as the shell value `mullion.airpods`.
 - The recipe announces its commands every minute as `mullion.airpodsCommands`; the panel shows the rows while that is under three minutes old.
-- A row runs `mullion-airpods-<mode>` or `mullion-airpods-ca-<on|off>`, which sets it with pods-control and shares it as `mullion.airpodsSet`, so the tick moves at once. It targets the pair the helper last read, which the helper keeps in `~/Library/Caches/mullion/airpods-device`, so with two pairs connected the right one switches. The rows show only while that reading is of the pair that is the sound output: after you switch outputs, they come back once the helper has read the new pair, which it does at once.
+- A row runs `mullion-airpods-<mode>` or `mullion-airpods-ca-<on|off>`, which sets it with pods-control and shares it as `mullion.airpodsSet`, so the tick moves at once. It targets the pair the helper last read, which the helper keeps in `~/Library/Caches/mullion/airpods-device`, so with two pairs connected the right one switches. The rows show only while that reading is of the pair that is the sound output. After you switch outputs, they come back once the helper has read the new pair, which it does at once.
 - While AirPods are the output, clicking their row opens or closes the band, and a chevron shows which. While they aren't, the click switches to them, as before. The band starts closed and stays as you left it until you switch to another output or OmniWM restarts.
