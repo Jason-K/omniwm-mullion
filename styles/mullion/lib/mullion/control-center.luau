@@ -624,14 +624,48 @@ local function soundPill(L, ctx, outerW: number)
         level = math.clamp(vol / 100, 0, 1) }))
 end
 
+local FOOTER_PILL_H = 34
+
+-- A compact glass capsule button in the Overview's footer row, aligned to
+-- the two-column grid of heroRow, opening its detail in place.
+local function footerPill(L, opts)
+    local w: number = opts.w
+    return ui.row(floatingModule({
+        key = opts.key,
+        w = w, h = FOOTER_PILL_H, radius = FOOTER_PILL_H / 2, gap = 6,
+        onClick = opts.onClick, help = opts.help,
+        ui.box{ grow = 1, h = 1 },
+        L.glyph{ name = opts.symbol, size = 13, w = 15, h = 15, color = "secondaryForeground" },
+        L.text{ text = opts.title, size = 13, weight = "medium", maxWidth = w - 40 },
+        ui.box{ grow = 1, h = 1 },
+    }))
+end
+
+-- System Stats (left) and Extras (right) side by side at the bottom of the
+-- Overview, matching the two-column rhythm of heroRow above.
+local function footerRow(L, outerW: number)
+    local halfW = (outerW - GAP) / 2
+    return ui.row{ key = "cc-footer", w = outerW, h = FOOTER_PILL_H, gap = GAP,
+        footerPill(L, {
+            key = "cc-footer-stats",
+            w = halfW, symbol = "gauge.with.needle", title = "System Stats",
+            onClick = opener("stats"), help = "Show System Stats",
+        }),
+        footerPill(L, {
+            key = "cc-footer-extras",
+            w = halfW, symbol = "puzzlepiece.extension", title = "Extras",
+            onClick = opener("extras"), help = "Show Extras",
+        }) }
+end
+
 -- The Overview's modules, top to bottom: Now Playing is the music widget's
 -- own (media-panel.luau), without lyrics, between hairlines, under a title
 -- that opens it with lyrics; then the toggles, Display and Sound pills, and
--- calm System Stats and Extras rows at the bottom (Extras is here because a
--- Mac without a battery may show no battery tile to reach it from). System
--- Stats opens a detail, not its widget's own popover: with another widget's popover open, a
--- click on the bar's Control Center button would open Control Center again
--- instead of closing it.
+-- System Stats and Extras side by side as compact capsule buttons at the
+-- bottom (Extras is here because a Mac without a battery may show no battery
+-- tile to reach it from). System Stats opens a detail, not its widget's own
+-- popover: with another widget's popover open, a click on the bar's Control
+-- Center button would open Control Center again instead of closing it.
 local function overviewModules(L, ctx, outerW: number, nowPlaying)
     local items = { heroRow(L, ctx, outerW), glass.divider(ctx, outerW),
         openingTitle(L, ctx, "Now Playing", outerW, "media") }
@@ -642,27 +676,25 @@ local function overviewModules(L, ctx, outerW: number, nowPlaying)
     items[#items + 1] = togglesRow(L, ctx, outerW)
     items[#items + 1] = displayPill(L, ctx, outerW)
     items[#items + 1] = soundPill(L, ctx, outerW)
-    items[#items + 1] = footer.row(L, "System Stats…", opener("stats"), outerW)
-    items[#items + 1] = footer.row(L, "Extras…", opener("extras"), outerW)
+    items[#items + 1] = footerRow(L, outerW)
     return items
 end
 
 -- The Overview's height, adapting to whether Now Playing is active so an
 -- idle sheet doesn't carry ~100 pt of empty void below Sound (HIG › Popovers:
 -- make a popover only big enough to display its contents). Exact sum of the
--- 11 items (hero, divider, title, media, divider, toggles, Display, Sound,
--- footer divider, System Stats row, Extras row) and the 10 gaps between them. Details keep
--- the same height (deducting their pinned Back header + divider from the
--- scroll viewport) so opening a detail never jumps the sheet.
+-- 9 items (hero, divider, title, media, divider, toggles, Display, Sound,
+-- footer row) and the 8 gaps between them. Details keep the same height
+-- (deducting their pinned Back header + divider from the scroll viewport) so
+-- opening a detail never jumps the sheet.
 local IDLE_MEDIA_H = 16
 local HEADER_H = 22
-local FOOTER_ROW_H = 24
 local function overviewHeight(ctx, hasMedia: boolean): number
     local hairline = glass.hairlineFor(ctx)
     local toggles = if ctx.data.battery ~= nil then PILL_H else PILL_H * 2 + GAP
     local mediaH = if hasMedia then media.ART else IDLE_MEDIA_H
     return PILL_H + hairline + TITLE_H + mediaH + hairline + toggles + 2 * SLIDER_PILL_H
-        + hairline + 2 * FOOTER_ROW_H + 10 * GAP
+        + FOOTER_PILL_H + 8 * GAP
 end
 
 -- Whether `node` is a glass.divider hairline box, so detail rows that emit a

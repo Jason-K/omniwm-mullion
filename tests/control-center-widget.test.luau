@@ -636,26 +636,25 @@ do
             return controlCenter.panel(host.look, ctx, props, 0, 0)
         end
         local overview = draw(nil)
-        local statsRow = where(overview, function(n) 
-            return n.kind == "ui.row" and type(n[2]) == "table" and type(n[2][1]) == "table"
-                and n[2][1].text == "System Stats…"
-        end)
-        host.check("overview (media=" .. tostring(hasMedia) .. "): System Stats row", statsRow ~= nil, true)
+        local footerBar = host.find(overview, "cc-footer")
+        local statsPill = host.find(overview, "cc-footer-stats")
+        local extrasPill = host.find(overview, "cc-footer-extras")
+        host.check("overview (media=" .. tostring(hasMedia) .. "): footer row", footerBar ~= nil, true)
+        host.check("overview (media=" .. tostring(hasMedia) .. "): System Stats left, Extras right",
+            footerBar ~= nil and footerBar[1] == statsPill and footerBar[2] == extrasPill, true)
+        host.check("overview (media=" .. tostring(hasMedia) .. "): equal footer pill widths",
+            statsPill ~= nil and extrasPill ~= nil and statsPill.w == extrasPill.w, true)
         host.check("overview (media=" .. tostring(hasMedia) .. "): no pinned header", host.find(overview, "cc-pinned-header"), nil)
         local expectedH = panelHeight(overview)
-        host.check("System Stats row: opens in place", type(statsRow and statsRow.onClick), "function")
-        if statsRow and type(statsRow.onClick) == "function" then
-            statsRow.onClick(ctx)
+        host.check("System Stats pill: opens in place", type(statsPill and statsPill.onClick), "function")
+        if statsPill and type(statsPill.onClick) == "function" then
+            statsPill.onClick(ctx)
         end
-        host.check("System Stats row: the detail", ctx.state.overviewDetail, "stats")
+        host.check("System Stats pill: the detail", ctx.state.overviewDetail, "stats")
         -- The way to Extras on a Mac that shows no battery tile.
-        local extrasRow = where(overview, function(n)
-            return type(n[2]) == "table" and type(n[2][1]) == "table" and n[2][1].text == "Extras…"
-        end)
-        host.check("overview: Extras row", extrasRow ~= nil, true)
-        if extrasRow then
-            extrasRow.onClick(ctx)
-            host.check("Extras row: opens in place", host.find(widget.popout(ctx), "extras-helper") ~= nil, true)
+        if extrasPill then
+            extrasPill.onClick(ctx)
+            host.check("Extras pill: opens in place", host.find(widget.popout(ctx), "extras-helper") ~= nil, true)
         end
 
         for _, detail in { "wifi", "bluetooth", "sound", "displays", "media", "stats", "extras" } do
