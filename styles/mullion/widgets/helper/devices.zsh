@@ -8,8 +8,12 @@
 # every DEVICE_KEEP seconds: the battery of every iPhone and iPad reachable
 # over USB or Wi-Fi, and of the Apple Watches paired with each iPhone (kind
 # "watch"), read by mullion-helper idevices with libimobiledevice (brew
-# install olujicz/tap/mullion-helper libimobiledevice):
-#   {"error": null | "not-installed", "devices": [{id, name, kind, level, charging}]}
+# install olujicz/tap/mullion-helper, which brings libimobiledevice):
+#   {"error": null | "not-installed" | "outdated" | "no-library",
+#    "untrusted": true (when so), "devices": [{id, name, kind, level, charging}]}
+#   outdated: mullion-helper is there, but doesn't answer or lacks the
+#   reading; no-library: it can't load libimobiledevice. untrusted: a device
+#   on USB doesn't trust this Mac yet (mullion-helper after 0.1.4 says so).
 #   A device must have trusted this Mac once over USB; for Wi-Fi, also turn
 #   on "Show this iPhone when on Wi-Fi" in Finder.
 #   Devices over Wi-Fi are read every WIFI_POLL seconds, as each read wakes
@@ -115,12 +119,14 @@ line_id() {
 
 # The devices and watches on one route ($1: usb or network), as JSON lines;
 # ids in the seen array are skipped. When the helper cannot load
-# libimobiledevice, $JOBS/idevices.nolib is created.
+# libimobiledevice, $JOBS/idevices.nolib is created; when it names a device
+# that doesn't trust this Mac ({"untrusted": id}), $JOBS/idevices.untrusted.
 devices_on() {
     local line id REPLY
     TOOL_TIMEOUT=$IDEVICES_TIMEOUT timed $ID_OUTPUT "$MH" idevices --route $1
     (( $? == 69 )) && : >|$JOBS/idevices.nolib
     for line in ${(f)"$(<$ID_OUTPUT)"}; do
+        [[ $line == '{"untrusted":"'* ]] && : >|$JOBS/idevices.untrusted
         [[ $line == '{"id":"'* ]] || continue
         line_id $line
         id=$REPLY
@@ -135,19 +141,21 @@ devices_on() {
 # $JOBS/wifi.lines) stand in, unless one of them is now on USB. The ids
 # read over USB are kept in $JOBS/usb.ids for the next reading.
 idevices_read() {
-    local not_installed='{"error":"not-installed","devices":[]}'
-    if [[ -z $MH || -z ${mh_features[idevices]:-} ]]; then
-        print -r -- $not_installed
+    if [[ -z $MH ]]; then
+        print -r -- '{"error":"not-installed","devices":[]}'
+        return
+    elif [[ -z ${mh_features[idevices]:-} ]]; then
+        print -r -- '{"error":"outdated","devices":[]}'
         return
     fi
     local -A seen
     local -a found wifi mtime usb
     local line id REPLY
-    rm -f $JOBS/idevices.nolib
+    rm -f $JOBS/idevices.nolib $JOBS/idevices.untrusted
     # USB first: it answers faster and also works without Wi-Fi sync.
     found=(${(f)"$(devices_on usb)"})
     if [[ -e $JOBS/idevices.nolib ]]; then
-        print -r -- $not_installed
+        print -r -- '{"error":"no-library","devices":[]}'
         return
     fi
     for line in $found; do
@@ -178,7 +186,10 @@ idevices_read() {
     fi
     found+=($wifi)
     # Line by line, so one line that is not JSON drops only itself.
-    print -rl -- $found | $JQ -Rcn '[inputs | fromjson? | objects] | {error: null, devices: .}'
+    local extra='{}'
+    [[ -e $JOBS/idevices.untrusted ]] && extra='{"untrusted":true}'
+    print -rl -- $found | $JQ -Rcn --argjson extra $extra \
+        '[inputs | fromjson? | objects] | {error: null, devices: .} + $extra'
 }
 
 # ---- Logitech (OpenLogi) ----

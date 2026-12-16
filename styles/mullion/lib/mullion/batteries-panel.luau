@@ -10,6 +10,7 @@
 local look = require("../look")
 local battery = require("../battery")
 local stats = require("../stats")
+local footer = require("./footer")
 local power = require("./power")
 
 local batteries = {}
@@ -174,7 +175,9 @@ local function hero(ctx: Context, mac: any, width: number)
         look.glyph{ name = "chevron.right", size = 11, color = "secondaryForeground" } }, 0.98))
 end
 
-function batteries.panel(ctx: Context)
+-- openExtras: the click on "Extras…" (lib/mullion/extras.luau), which lists
+-- the tools that read more devices; no such row without it.
+function batteries.panel(ctx: Context, openExtras: ((any) -> ())?)
     local width = look.panelWidth("batteries")
     local props = { w = look.panelOuter(width), gap = 10, scroll = true,
         look.panelTitle("Batteries", width),
@@ -213,6 +216,9 @@ function batteries.panel(ctx: Context)
     elseif not mac and not btPrompt then
         props[#props + 1] = look.text{ text = "No connected device reports its battery.", size = 13,
             color = "secondaryForeground", maxWidth = width, lines = 2 }
+    end
+    if openExtras then
+        props[#props + 1] = footer.row(look, "Extras…", openExtras, width)
     end
     return look.panel(ctx, props)
 end

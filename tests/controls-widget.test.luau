@@ -94,7 +94,7 @@ end
 do
     host.reset()
     host.clock = 100
-    for _, panel in { "wifi", "bluetooth", "batteries", "volume" } do
+    for _, panel in { "wifi", "bluetooth", "batteries", "volume", "extras" } do
         local barA, barB = host.ctx({}), host.ctx({})
         controls.trigger(barA, { name = panel })
         controls.trigger(barB, { name = panel })

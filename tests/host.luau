@@ -14,7 +14,7 @@
 --   local ctx = host.ctx({ vars = { ["mullion.alert"] = host.encode({...}) } })
 --   local tree = live.render(ctx)
 --   host.find(tree, "meeting")      -- the node keyed "meeting", or nil
---   host.calls                      -- { {"run", "media pause"}, {"open", url}, {"flex", name} }
+--   host.calls                      -- { {"run", "media pause"}, {"open", url}, {"copy", text}, {"flex", name} }
 --   host.http[1]({ ok = true, json = ... })  -- answers the first omniwm.http request
 
 local host = {}
@@ -259,6 +259,14 @@ local omniwm = {
     log = function(text)
         record("log", text)
     end,
+    clipboard = {
+        copy = function(text, callback)
+            record("copy", text)
+            if callback then
+                callback({ ok = true })
+            end
+        end,
+    },
     after = function(_delay, callback)
         local timer = { callback = callback, cancelled = false }
         table.insert(host.timers, timer)

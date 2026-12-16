@@ -26,8 +26,8 @@ local function clamshell()
     return { available = false, displays = { { id = PHILIPS, name = "PHL 276E8V", value = 0, available = false } } }
 end
 
-local function displaysCtx(brightness, settings)
-    local ctx = host.ctx({ brightness = brightness, settings = settings })
+local function displaysCtx(brightness)
+    local ctx = host.ctx({ brightness = brightness })
     ctx.state.overviewDetail = "displays"
     return ctx
 end
@@ -55,22 +55,28 @@ local function answer(index: number, displays)
     host.http[index]({ ok = true, status = 200, json = { version = 1, displays = displays } })
 end
 
--- Without the option: no request to Dimmerly, and the monitor stays
--- "Unavailable", as macOS alone leaves it.
+-- Not connected: no request to Dimmerly, and the monitor stays
+-- "Unavailable", as macOS alone leaves it, with Connect under it. A Mac whose
+-- displays macOS can all set, or that reports none yet, hears nothing of it.
 do
     host.reset()
     local ctx = displaysCtx(clamshell())
     host.check("off: no slider", slider(ctx, PHILIPS), nil)
     host.check("off: no request", count("http"), 0)
+    host.check("off: offers to connect", host.find(widget.popout(ctx), "dimmerly-status") ~= nil, true)
+    local settable = displaysCtx({ available = true, mainDisplayId = BUILT_IN, value = 50,
+        displays = { { id = BUILT_IN, name = "Built-in Retina Display", value = 50, available = true } } })
+    host.check("all settable: not offered", host.find(widget.popout(settable), "dimmerly-status"), nil)
+    host.check("no reading: not offered", host.find(widget.popout(displaysCtx(nil)), "dimmerly-status"), nil)
 end
 
--- With the option: one read per DIMMERLY_POLL while the sheet is drawn;
+-- Connected: one read per DIMMERLY_POLL while the sheet is drawn;
 -- Dimmerly's answer gives the monitor a slider at its level.
 do
     host.reset()
     host.clock = 100
     host.store.dimmerlyKey = KEY
-    local ctx = displaysCtx(clamshell(), { dimmerly = true })
+    local ctx = displaysCtx(clamshell())
     host.check("on: unanswered, no slider yet", slider(ctx, PHILIPS), nil)
     host.check("on: reads Dimmerly", host.calls[1] and host.calls[1][3], URL)
     widget.popout(ctx)
@@ -105,7 +111,7 @@ do
     host.store.dimmerlyKey = KEY
     local brightness = { available = true, mainDisplayId = BUILT_IN, value = 50,
         displays = { { id = BUILT_IN, name = "Built-in Retina Display", value = 50, available = true } } }
-    local ctx = displaysCtx(brightness, { dimmerly = true })
+    local ctx = displaysCtx(brightness)
     widget.popout(ctx)
     answer(1, { { uuid = BUILT_IN, name = "Built-in", brightness = 80, builtIn = true } })
     local node = slider(ctx, BUILT_IN)
@@ -164,7 +170,7 @@ do
     host.reset()
     host.clock = 300
     host.store.dimmerlyKey = KEY
-    local ctx = host.ctx({ brightness = clamshell(), settings = { dimmerly = true } })
+    local ctx = host.ctx({ brightness = clamshell() })
     local panel = function()
         return controlCenter.panel(host.look, ctx, { w = 308 }, 0, 0)
     end
@@ -176,13 +182,13 @@ do
     host.check("pill: PUT", host.calls[#host.calls][4], '{"brightness":55}')
 end
 
--- Connecting: a fresh Control Center, the option on, no key yet.
+-- Connecting: a fresh Control Center, no key yet.
 local function connecting(clock: number)
     host.reset()
     host.clock = clock
     local server = dimmerly.new(host)
     server.displays = { { uuid = PHILIPS, name = "PHL 276E8V", brightness = 66, builtIn = false } }
-    local ctx = displaysCtx(clamshell(), { dimmerly = true })
+    local ctx = displaysCtx(clamshell())
     local function card()
         return host.find(widget.popout(ctx), "dimmerly-status")
     end
@@ -496,7 +502,7 @@ end
 do
     host.reset()
     host.clock = 1400
-    local ctx = host.ctx({ brightness = clamshell(), settings = { dimmerly = true } })
+    local ctx = host.ctx({ brightness = clamshell() })
     local node = host.find(controlCenter.panel(host.look, ctx, { w = 308 }, 0, 0), "cc-dimmerly")
     host.check("pill: connect", node and node[1][1].text, "Connect Dimmerly…")
     node.onClick(ctx)

@@ -21,7 +21,11 @@ The first version in OmniWM's Community. After updating from 0.3.1, approve
   Playing ([details](docs/players.md)).
 - **External monitor brightness** in Control Center, through
   [Dimmerly](docs/optional-dependencies.md#external-monitor-brightness-dimmerly)'s
-  Local Control (needs a Dimmerly newer than 1.5.1). Off by default.
+  Local Control (needs a Dimmerly newer than 1.5.1). **Connect Dimmerly…** shows
+  in Displays when macOS can't dim a monitor.
+- **Extras** lists the optional tools, whether each is ready, and what to do
+  when it isn't, with a button that copies the command. Open it from the
+  Batteries panel or with `shell trigger controls extras`.
 - **System Stats** shows each CPU core, the load average, the memory
   breakdown, disk speeds, fans and power draw. It also opens from Control
   Center.
@@ -30,8 +34,9 @@ The first version in OmniWM's Community. After updating from 0.3.1, approve
 - Middle-click the volume tile to mute or unmute.
 - A button in the calendar panel's header opens the Calendar app. It replaces
   the **Open Calendar…** row.
-- Until Mullion helper is approved, or when it stops, an orb on the bar opens
-  OmniWM Settings. **Remind me to approve Mullion helper** turns it off.
+- Until Mullion helper is approved, or when it stops, an orb on the bar says
+  what to approve and opens OmniWM Settings. **Remind me to approve Mullion
+  helper** turns it off.
 - The workspaces follow OmniWM's option **Hide icons on inactive workspaces**
   (needs an OmniWM canary from 2026-12-16 or later).
 - Names cut short in the Wi-Fi, Bluetooth and Sound lists show in full in a
@@ -59,6 +64,7 @@ The first version in OmniWM's Community. After updating from 0.3.1, approve
 - Control Center's details keep their title and Back button in place while
   the list scrolls.
 - Tooltips say the state and what a click or scroll does.
+- pods-control is found within a minute of installing it, not ten.
 - The bar redraws less and Mullion helper starts fewer processes.
 - Notifications use OmniWM's own widget instead of a copy.
 

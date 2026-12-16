@@ -13,12 +13,12 @@ On the vertical bar, a ring around the battery's symbol fills to its charge, wit
 
 ## Batteries panel
 
-Click the battery, or a low-battery alert, for the **Batteries** panel. It lists the Mac and every connected device that reports a level, lowest first; AirPods show each bud and the case. Under the Mac, cells show the battery's health, charge cycles, temperature and power draw (or the adapter's watts), as far as the Mac reports them. Low Power Mode shows while it is on.
+Click the battery, or a low-battery alert, for the **Batteries** panel. It lists the Mac and every connected device that reports a level, lowest first; AirPods show each bud and the case. Under the Mac, cells show the battery's health, charge cycles, temperature and power draw (or the adapter's watts), as far as the Mac reports them. Low Power Mode shows while it is on. **Extras…** at the end says which of the optional tools below are ready, and what to do for the others.
 
 | Devices | Source |
 | --- | --- |
 | Bluetooth keyboards, mice, headphones | OmniWM, once it has Bluetooth access (the panel offers to ask) |
-| iPhone, iPad, Apple Watch (through its iPhone) | [mullion-helper and libimobiledevice](optional-dependencies.md#iphone-ipad-and-apple-watch-batteries-mullion-helper-and-libimobiledevice), optional |
+| iPhone, iPad, Apple Watch (through its iPhone) | [mullion-helper](optional-dependencies.md#iphone-ipad-and-apple-watch-batteries-mullion-helper), optional |
 | Logitech mice and keyboards | [OpenLogi](optional-dependencies.md#logitech-batteries-openlogi), optional |
 
 A device Bluetooth already lists isn't listed twice. Devices that report their battery neither to macOS nor through these tools, aren't listed.

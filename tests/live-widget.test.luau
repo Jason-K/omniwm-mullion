@@ -33,18 +33,20 @@ local function menubarVars(reading)
 end
 local FRESH = menubarVars({ at = NOW, items = {}, modes = {} })
 
--- Until Mullion helper runs, an orb in the Live Activity opens Settings.
+-- Until Mullion helper runs, an orb in the Live Activity opens Extras,
+-- which says what to approve.
 do
-    local missing = find(live.render(host.ctx({})), "helper-approval")
+    local ctx = host.ctx({})
+    local missing = find(live.render(ctx), "helper-approval")
     check("no reading: orb", missing ~= nil, true)
-    check("no reading: opens Settings", missing and missing.onClick, "open-settings")
+    check("no reading: opens its panel", missing and missing.popout, true)
     check("no reading: approve help", missing and missing.help,
-        "Approve Mullion helper in Settings > Network & Permissions > Programs")
+        "Mullion helper needs your approval. Click for how")
     check("no reading: help fits", missing and #missing.help <= 75, true)
     local stopped = find(live.render(host.ctx({ vars = menubarVars({ at = NOW - 200, items = {}, modes = {} }) })),
         "helper-approval")
     check("old reading: orb", stopped ~= nil, true)
-    check("old reading: stopped help", stopped and stopped.help, "Mullion helper stopped. Approve it again under Network & Permissions")
+    check("old reading: stopped help", stopped and stopped.help, "Mullion helper stopped. Click for how to start it")
     check("old reading: help fits", stopped and #stopped.help <= 75, true)
     check("deliberately off: no orb",
         find(live.render(host.ctx({ vars = menubarVars({ off = true, at = NOW - 9999 }) })), "helper-approval"), nil)
@@ -96,6 +98,21 @@ local card = live.popout(fresh)
 check("popout: card while due", find(card, "buttons") ~= nil, true)
 local panel = live.popout(host.ctx({ mediaState = PLAYING }))
 check("popout: Now Playing without an alert", panel and panel.kind, "look.mediaPanel")
+
+-- The helper orb's click: Extras with the way to Settings, and Now Playing
+-- again once the helper runs.
+do
+    local ctx = host.ctx({})
+    local orb = find(live.render(ctx), "helper-approval")
+    if orb then
+        orb.onClick(ctx)
+    end
+    local open = find(live.popout(ctx), "extras-action-helper")
+    check("popout: Extras opens Settings", open and open.onClick, "open-settings")
+    ctx.data.vars = FRESH
+    local after = live.popout(ctx)
+    check("popout: approved, Now Playing", after and after.kind, "look.mediaPanel")
+end
 
 -- "shell trigger live join" joins what the tile shows. Each case loads its
 -- own widget: util.once guards a shortcut for half a second.

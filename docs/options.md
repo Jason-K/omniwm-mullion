@@ -23,7 +23,7 @@ A minute before each call, the Live Activity capsule opens a card like a Calenda
 - **Alert when Wi-Fi is off or not connected** (`wifiAlert`, on). It follows the helper's Wi-Fi tile choice, so it doesn't repeat the capsule's Wi-Fi outage.
 - **Show when Keep Awake is on** (`keepAwake`, on).
 - **Show when Secure Input pauses shortcuts** (`secureInput`, on).
-- **Remind me to approve Mullion helper** (`helperPrompt`, on): the orb that opens Settings until the helper is approved.
+- **Remind me to approve Mullion helper** (`helperPrompt`, on): the orb that opens **Extras**, with the way to Settings, until the helper is approved.
 
 With the recipe `mullion-players`, music playing behind a video or call app gets its own orb beside Now Playing, and a row in the Now Playing panel to pause or play it; see [Music behind a video or call](players.md).
 
@@ -39,11 +39,11 @@ The tiles are **Clock tile** (`clock`, always), **Notifications tile** (`notific
 - **Show AirPods noise control** (`noiseControl`, on): the orb in the middle of the bar, after the Live Activity, while AirPods are the sound output. It needs [pods-control](optional-dependencies.md#airpods-noise-control-pods-control); see [AirPods noise control](noise-control.md).
 - **Show shortcut hints on Hyper hold** (`shortcutHints`, on): see [Workspace labels](#workspace-labels).
 
-Approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Until then, and whenever the helper is off the bar, every tile shows, so a hidden menu bar never takes them away. The Live Activity shows an orb that opens Settings until the helper is approved, and when it stops publishing; a helper you took off the bar shows none. **Remind me to approve Mullion helper** (`helperPrompt`, on) turns the orb off. The helper also reads the iPhone, iPad, Apple Watch and Logitech batteries ([Batteries](batteries.md)). If your own `shell.luau` lists the bar's widgets, keep `helper` in `center`, after `live`.
+Approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Until then, and whenever the helper is off the bar, every tile shows, so a hidden menu bar never takes them away. The Live Activity shows an orb that opens **Extras**, with the way to Settings, until the helper is approved, and when it stops publishing; a helper you took off the bar shows none. **Remind me to approve Mullion helper** (`helperPrompt`, on) turns the orb off. The helper also reads the iPhone, iPad, Apple Watch and Logitech batteries ([Batteries](batteries.md)). If your own `shell.luau` lists the bar's widgets, keep `helper` in `center`, after `live`.
 
 ## Other widgets
 
-- **Control Center** (`control-center`): **Control external displays with Dimmerly** (`dimmerly`, off): brightness for monitors macOS can't dim, through Dimmerly, once you connect it in Displays; see [External monitor brightness](optional-dependencies.md#external-monitor-brightness-dimmerly).
+- **Control Center** (`control-center`) has no options. With a monitor macOS can't dim, **Display** offers **Connect Dimmerly…**; see [External monitor brightness](optional-dependencies.md#external-monitor-brightness-dimmerly).
 - **Notifications** (`notifications`): **Click opens Notification Center** (`native`, off). While it is on, right-click the bell for Mullion's list.
 - **OmniWM** (`omniwm`): **Icon color** (`iconColor`) sets the logo's colour. The layout (Niri or Dwindle) shows under the logo while **Settings > Workspace Bar > Show Layout** is on.
 - **Hidden menu bar items** (`tray`): **Show how many items are hidden** (`count`, on). The tile shows while OmniWM's Hidden Bar is on (**Settings > Menu Bar**; needs macOS 27 and Full Disk Access).

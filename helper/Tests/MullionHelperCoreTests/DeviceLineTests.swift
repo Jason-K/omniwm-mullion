@@ -11,6 +11,10 @@ import Testing
       == #"{"id":"phone","name":"My iPhone","kind":"iphone","level":42,"charging":true}"#)
 }
 
+@Test func untrustedLine() {
+  #expect(DeviceLine.untrusted("phone") == #"{"untrusted":"phone"}"#)
+}
+
 @Test func escapesName() {
   #expect(
     DeviceLine.json(

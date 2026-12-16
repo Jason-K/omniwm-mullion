@@ -7,9 +7,8 @@
 -- macOS: the Overview, from which Sound, Now Playing, Displays, Wi-Fi,
 -- Bluetooth and System Stats open in place with a Back button
 -- (ctx.state.overviewDetail, lib/mullion/control-center.luau). Displays lists every display's
--- brightness: OmniWM's own, and with the "dimmerly" option (settings.luau)
--- external monitors through Dimmerly's Local Control, which the user
--- connects there (lib/mullion/dimmerly.luau). The helper's Control Center
+-- brightness: OmniWM's own, and external monitors
+-- through Dimmerly's Local Control once the user connects it there (lib/mullion/dimmerly.luau). The helper's Control Center
 -- tile choice decides whether it shows (lib/mullion/menubar.luau).
 
 -- Redraws on timed updates (the clock, the sampled stats) at most once a
@@ -51,7 +50,7 @@ local function brightnessSlider(ctx, display)
 end
 
 local function brightnessSection(ctx, unavailable: string)
-    -- OmniWM's displays, plus those Dimmerly sets when its option is on.
+    -- OmniWM's displays, plus those Dimmerly sets once connected.
     local displays = controlCenter.brightnessDisplays(ctx)
     local rows = { w = CONTENT, gap = 8, center = false }
     for _, display in displays do
@@ -72,7 +71,7 @@ end
 -- Adds Dimmerly connection rows to `sections`: what is going on, and a
 -- click that asks Dimmerly for approval when that is what is missing. While
 -- OmniWM doesn't let Control Center connect to 127.0.0.1, one more row
--- opens its Settings. Nothing once Dimmerly's displays are there.
+-- opens its Settings. Nothing when every display can be set.
 local function addDimmerly(ctx, sections)
     local status = controlCenter.dimmerlyStatus(ctx)
     if not status then

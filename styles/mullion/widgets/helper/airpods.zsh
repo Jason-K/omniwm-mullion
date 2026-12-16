@@ -46,7 +46,7 @@ airpods_settle_until=0
 # How often the unchanged reading is sent to the sound panel again, so it
 # never looks stale (it is dropped after AIRPODS_STALE in noise-control.luau).
 AIRPODS_REPUBLISH=60
-AIRPODS_MISSING_POLL=600
+AIRPODS_MISSING_POLL=60 # only looks for the file, so installing it shows soon
 AIRPODS_TIMEOUT=5
 AIRPODS_DEVICE_FILE=$CACHE/airpods-device
 airpods_device=
@@ -139,7 +139,8 @@ airpods_start() {
 
 # Hand a mode reading ($1) to the component, and plan the next one: soon
 # while AirPods answer, rarely while none are connected (the pill sends
-# airpods-refresh when they connect) or pods-control is missing. One jq.
+# airpods-refresh when they connect), every AIRPODS_MISSING_POLL seconds
+# while pods-control is missing. One jq.
 # The reading is sent again on a timer only when it read Conversation
 # Awareness anew (see airpods_start); the next one does, a pass later.
 airpods_state='{}'

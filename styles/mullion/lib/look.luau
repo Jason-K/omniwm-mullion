@@ -55,11 +55,13 @@ local HIDDEN_SEPARATOR_H, HIDDEN_ROW_H = 9, 28
 -- Native macOS 27 Golden Gate popover widths (280 + 28 pad = 308 pt total).
 local PANEL_WIDTH = 280
 -- media: the least Now Playing's content takes beside its 104 pt artwork
--- (media-panel.luau); batteries: the Batteries panel (batteries-panel.luau).
+-- (media-panel.luau); batteries: the Batteries panel (batteries-panel.luau);
+-- extras: room for a button beside the text (extras.luau).
 local PANEL_WIDTHS = table.freeze({
     ["control-center"] = 308,
     ["system-stats"] = 280,
     batteries = 280,
+    extras = 320,
     media = 304,
     workspaces = 252,
 })

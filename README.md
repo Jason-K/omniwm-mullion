@@ -6,28 +6,19 @@ An [OmniWM](https://github.com/OmniNull/OmniWM) shell style: a vertical Liquid G
 
 Mullion needs OmniWM 0.9.5 or later. In OmniWM, open **Community** (from the status menu, the command palette or **Settings > Styles & Widgets**), find **Mullion**, install it and choose **Use Style**. If it isn't listed, choose **Add from GitHub…** and paste this repository's URL.
 
-Then approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Meeting links, device batteries and hiding the tiles your menu bar already shows need it; without it the rest of the bar works, and an orb on the bar reminds you.
+Then approve **Mullion helper** under **Settings > Network & Permissions > Programs**. Meeting links, device batteries and hiding the tiles your menu bar already shows need it; without it the rest of the bar works, and an orb on the bar reminds you and opens the way there.
 
 ## Optional dependencies
 
-Mullion needs nothing besides OmniWM. A few extras light up when you have the devices and install the tool:
+Mullion needs nothing besides OmniWM. With the matching device and one more tool you also get AirPods noise control, iPhone, iPad, Apple Watch and Logitech batteries, brightness for monitors macOS can't dim, and shortcut hints while you hold Hyper.
 
-| You have | Install | You get |
-| --- | --- | --- |
-| AirPods | [pods-control](https://github.com/raulgg/pods-control) | Noise control on the bar while AirPods are the sound output |
-| An external monitor macOS can't dim (DDC) | [Dimmerly](https://github.com/olujicz/Dimmerly), direct download newer than 1.5.1, with Local Control on and Mullion allowed | Its brightness slider in Control Center |
-| iPhone, iPad or Apple Watch | [mullion-helper](helper/README.md) and [libimobiledevice](https://libimobiledevice.org) | Their batteries in the Batteries panel |
-| Logitech mouse or keyboard | [OpenLogi](https://github.com/AprilNEA/OpenLogi) | Their batteries in the Batteries panel |
-| Meetings with a call link | [terminal-notifier](https://github.com/julienXX/terminal-notifier) | Click the meeting notification to join, when OmniWM can't show the meeting card |
-| Music playing behind a video or call | The recipe **Mullion Players**, from Community | Pause or play it from Now Playing ([details](docs/players.md)) |
-| Want shortcut hints while holding Hyper | [mullion-helper](helper/README.md) | Workspace and scratchpad shortcut keys on Hyper hold |
-
-Setup for each: [docs/optional-dependencies.md](docs/optional-dependencies.md).
+Click the battery on the bar, then **Extras…**, to see which are ready and copy the command for the rest. Or see [Optional dependencies](docs/optional-dependencies.md), with the steps for each.
 
 ## Documentation
 
 - [Changelog](CHANGELOG.md)
 - [Optional dependencies](docs/optional-dependencies.md)
+- [How Mullion uses Dimmerly](docs/dimmerly.md)
 - [Options](docs/options.md)
 - [Batteries](docs/batteries.md)
 - [Bar size per display](docs/bar-size.md)

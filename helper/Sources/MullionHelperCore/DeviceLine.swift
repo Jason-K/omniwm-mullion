@@ -57,6 +57,12 @@ public enum DeviceLine {
       + "\"level\":\(r.level),\"charging\":\(r.charging)}"
   }
 
+  /// {"untrusted":…}: a device on USB that does not trust this Mac yet, so
+  /// its battery can't be read. Providers that don't know the line skip it.
+  public static func untrusted(_ id: String) -> String {
+    "{\"untrusted\":\(JSONText.quote(id))}"
+  }
+
   /// The kind from lockdown's DeviceClass ("iPhone" → "iphone").
   public static func kind(deviceClass: String?) -> DeviceKind {
     guard let deviceClass, !deviceClass.isEmpty else { return .device }

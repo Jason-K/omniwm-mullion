@@ -10,12 +10,13 @@
 -- capsule), Keep Awake, Secure Input, or Now Playing. Now Playing gets its
 -- own capsule while any of the others shows. Its panel is Now Playing, or
 -- the meeting card: a minute before a call, or from a click on the meeting
--- tile.
+-- tile; or Extras, from a click on the helper tile.
 -- Settings (widgets/live/settings.luau): systemAlerts, meetingMinutes, meetingCard,
 -- wifiAlert, keepAwake, secureInput, helperPrompt.
 
 local look = require("../lib/look")
 local media = require("../lib/media")
+local extras = require("../lib/mullion/extras")
 local gauges = require("../lib/mullion/gauges")
 local glass = require("../lib/mullion/glass")
 local hold = require("../lib/mullion/media-hold")
@@ -237,6 +238,18 @@ local function showWifi(next)
     next.state.panel = "wifi"
 end
 
+-- Whether Mullion helper still needs the user's approval, or stopped.
+local function helperWaits(ctx: Context): boolean
+    local state = menubar.helperState(ctx)
+    return state == "missing" or state == "stopped"
+end
+
+-- The helper tile's click: the panel shows Extras (see popout), which says
+-- what to approve and opens Settings for it.
+local function showExtras(next)
+    next.state.panel = "extras"
+end
+
 local function addLiveStatus(ctx: Context, items, size: number, glyph: number)
     local warnInk = look.statusInk("warning", ctx)
     if wifiAlerting(ctx) then
@@ -247,14 +260,11 @@ local function addLiveStatus(ctx: Context, items, size: number, glyph: number)
                     else "Wi-Fi is off. Click for Wi-Fi" }, ctx), ctx)
     end
 
-    if setting(ctx, "helperPrompt", true) then
-        local state = menubar.helperState(ctx)
-        if state == "missing" or state == "stopped" then
-            items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "puzzlepiece.extension", size = glyph, color = warnInk }),
-                alertProps("warning", { key = "helper-approval", h = size, onClick = "open-settings",
-                    help = if state == "missing" then "Approve Mullion helper in Settings > Network & Permissions > Programs"
-                        else "Mullion helper stopped. Approve it again under Network & Permissions" }, ctx), ctx)
-        end
+    if setting(ctx, "helperPrompt", true) and helperWaits(ctx) then
+        items[#items + 1] = slot(size, look.barGlyph(ctx, { name = "puzzlepiece.extension", size = glyph, color = warnInk }),
+            alertProps("warning", { key = "helper-approval", h = size, onClick = showExtras, popout = true,
+                help = if menubar.helperState(ctx) == "missing" then "Mullion helper needs your approval. Click for how"
+                    else "Mullion helper stopped. Click for how to start it" }, ctx), ctx)
     end
 
     if setting(ctx, "keepAwake", true) and ctx.select("awake", "on") == true then
@@ -463,7 +473,8 @@ end
 -- 2. the meeting tile was clicked ("meeting") and that meeting is neither
 --    over nor dismissed: its card;
 -- 3. the Wi-Fi tile was clicked ("wifi"): Controls' Wi-Fi panel;
--- 4. Now Playing (the media orb's click, or nothing clicked yet).
+-- 4. the helper tile was clicked ("extras") and the helper still waits: Extras;
+-- 5. Now Playing (the media orb's click, or nothing clicked yet).
 -- panelAlert runs first on every draw: its draws tell whether the panel is open.
 function popout(ctx: Context)
     local due = meetings.panelAlert(ctx)
@@ -479,6 +490,8 @@ function popout(ctx: Context)
         return meetings.alertCard(ctx, meeting, "shell toggle live")
     elseif panel == "wifi" and wifiAlerting(ctx) then
         return wifi.popout(ctx)
+    elseif panel == "extras" and helperWaits(ctx) then
+        return extras.panel(ctx)
     end
     return look.mediaPanel(ctx, media.model(ctx :: any))
 end

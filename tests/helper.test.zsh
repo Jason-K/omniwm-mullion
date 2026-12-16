@@ -579,7 +579,8 @@ check "service lookalike suffix" "$(call_service https://zoom.us.evil.com/j/1; p
 # The helper, stood in for: capabilities prints $WORK/mh-caps-answer (each
 # call noted in $WORK/mh-caps); idevices notes its arguments in
 # $WORK/mh-args and lists an iPhone and its watch on USB while $WORK/usb
-# exists, else on Wi-Fi; with $WORK/nolib it cannot load libimobiledevice.
+# exists, else on Wi-Fi; with $WORK/nolib it cannot load libimobiledevice,
+# with $WORK/untrusted a device on USB doesn't trust this Mac.
 TOOL_USE_PATH=
 mkdir -p $WORK/mh
 print -r -- '#!/bin/sh
@@ -590,6 +591,7 @@ case "$1" in
         [ -e '${(qq)WORK}'/nolib ] && exit 69
         on=network
         [ -e '${(qq)WORK}'/usb ] && on=usb
+        [ "$3" = usb ] && [ -e '${(qq)WORK}'/untrusted ] && echo "{\"untrusted\":\"new\"}"
         if [ "$3" = "$on" ]; then
             echo "{\"id\":\"phone\",\"name\":\"My iPhone\",\"kind\":\"iphone\",\"level\":42,\"charging\":true}"
             echo "{\"id\":\"w1\",\"name\":\"My Watch\",\"kind\":\"watch\",\"level\":77,\"charging\":true}"
@@ -636,11 +638,21 @@ check "unplug: Wi-Fi kept again" "$(idevices_read | $JQ -c '[.devices[].id]')" '
 check "unplug: Wi-Fi not asked again" "$(grep -c network $WORK/mh-args)" "0"
 check "mh: reading" "$(idevices_read | $JQ -c '.devices[0]')" \
     '{"id":"phone","name":"My iPhone","kind":"iphone","level":42,"charging":true}'
-# Without libimobiledevice, or without the helper: not installed.
+# What is missing, for the Extras panel: the helper, its reading, or
+# libimobiledevice.
 : >|$WORK/nolib
-check "mh: no libimobiledevice" "$(idevices_read)" '{"error":"not-installed","devices":[]}'
+check "mh: no libimobiledevice" "$(idevices_read)" '{"error":"no-library","devices":[]}'
 rm -f $WORK/nolib
-check "mh: no idevices feature" "$(mh_features=(); idevices_read)" '{"error":"not-installed","devices":[]}'
+check "mh: no idevices feature" "$(mh_features=(); idevices_read)" '{"error":"outdated","devices":[]}'
+check "mh: not installed" "$(MH=; mh_features=(); idevices_read)" '{"error":"not-installed","devices":[]}'
+# A device on USB that doesn't trust this Mac is said, not listed, and no
+# longer said once it does.
+: >|$WORK/usb
+: >|$WORK/untrusted
+check "mh: untrusted" "$(idevices_read | $JQ -c '[.untrusted, [.devices[].id]]')" '[true,["phone","w1"]]'
+rm -f $WORK/untrusted
+check "mh: trusted" "$(idevices_read | $JQ -c '[.untrusted, [.devices[].id]]')" '[null,["phone","w1"]]'
+rm -f $WORK/usb
 # One line that is not JSON (but starts like a device) drops only itself.
 saved_on=$functions[devices_on]
 devices_on() {

@@ -178,9 +178,8 @@ end
 
 -- Every display's brightness row: { id, name, value (0–100), available },
 -- with the command OmniWM sets it by, or the UUID Dimmerly sets it by
--- (lib/mullion/dimmerly.luau, only with the widget's "dimmerly" option on,
--- off by default; OmniWM keeps every display it can set itself). The
--- main display comes first when OmniWM reports it without an id.
+-- (lib/mullion/dimmerly.luau, once the user connected it; OmniWM keeps
+-- every display it can set itself). The main display comes first when OmniWM reports it without an id.
 function controlCenter.brightnessDisplays(ctx)
     local b = ctx.data.brightness
     local rows = {}
@@ -192,7 +191,7 @@ function controlCenter.brightnessDisplays(ctx)
             available = display.available == true,
             command = if display.available then "brightness display " .. display.id else nil }
     end
-    local known = if util.setting(ctx, "dimmerly", false) then dimmerly.displays(ctx.state) else nil
+    local known = dimmerly.displays(ctx.state)
     if not known then
         return rows
     end
@@ -222,10 +221,19 @@ function controlCenter.brightnessDisplays(ctx)
     return rows
 end
 
--- What to say about connecting Dimmerly, or nil: the option is off, or its
--- displays are there.
+-- What to say about connecting Dimmerly, or nil: OmniWM reports no display
+-- it could help with, or its displays are there.
 function controlCenter.dimmerlyStatus(ctx): dimmerly.Status?
-    return if util.setting(ctx, "dimmerly", false) then dimmerly.status(ctx.state) else nil
+    if not ctx.data.brightness then
+        return nil
+    end
+    local rows = controlCenter.brightnessDisplays(ctx)
+    for _, row in rows do
+        if not row.available then
+            return dimmerly.status(ctx.state)
+        end
+    end
+    return if #rows == 0 then dimmerly.status(ctx.state) else nil
 end
 
 -- The click on Connect in the Displays detail.

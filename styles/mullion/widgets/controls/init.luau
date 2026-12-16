@@ -31,6 +31,7 @@ local power = require("../lib/mullion/power")
 local scrollHud = require("../lib/mullion/scroll-hud")
 local util = require("../lib/mullion/util")
 local batteriesPanel = require("../lib/mullion/batteries-panel")
+local extras = require("../lib/mullion/extras")
 
 local slot, captioned = util.slot, util.captioned
 
@@ -358,6 +359,11 @@ local function outputMenu(ctx: Context): Element?
     return glass.menu(ctx, items)
 end
 
+-- The Batteries panel's "Extras…": the open panel becomes Extras.
+local function showExtras(next)
+    next.state.panel = "extras"
+end
+
 -- The panel drawn last, on any display, and how often one was drawn: OmniWM
 -- does not tell a widget whether its panel is open, but draws it only then.
 local drawn: { panel: string?, count: number } = { panel = nil, count = 0 }
@@ -372,7 +378,9 @@ function popout(ctx: Context)
     elseif panel == "bluetooth" then
         return bluetooth.popout(ctx)
     elseif panel == "batteries" then
-        return batteriesPanel.panel(ctx)
+        return batteriesPanel.panel(ctx, showExtras)
+    elseif panel == "extras" then
+        return extras.panel(ctx)
     elseif panel == "volume" then
         return look.panel(ctx, { w = look.panelOuter(look.width), audio.content(ctx, nil, audio.model(ctx)) })
     elseif panel == "layout" then
@@ -390,11 +398,13 @@ end
 --   bluetooth  opens or closes the Bluetooth panel
 --   batteries  opens or closes the Batteries panel
 --   volume     opens or closes the Sound panel
+--   extras     opens or closes the Extras panel (optional tools)
 local TRIGGER_PANELS: { [string]: boolean } = table.freeze({
     wifi = true,
     bluetooth = true,
     batteries = true,
     volume = true,
+    extras = true,
 }) :: any
 
 -- The press of a panel's shortcut under way, shared by every display's bar.

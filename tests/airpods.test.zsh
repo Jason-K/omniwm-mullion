@@ -250,7 +250,8 @@ airpods_apply '{"error":"no-device"}' >/dev/null
 check "settling poll" "$(( next_airpods - SECONDS <= AIRPODS_POLL ))" "1"
 airpods_settle_until=0
 airpods_apply '{"error":"not-installed"}' >/dev/null
-check "missing poll" "$(( next_airpods - SECONDS > AIRPODS_IDLE_POLL ))" "1"
+# Installed a moment ago: found within a minute.
+check "missing poll" "$(( next_airpods - SECONDS <= 60 ))" "1"
 airpods_apply 'nonsense' >/dev/null
 check "bad reading ignored" "$airpods_state" '{"error":"not-installed"}'
 

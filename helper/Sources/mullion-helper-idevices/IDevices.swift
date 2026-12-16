@@ -24,9 +24,12 @@ private let printer = Mutex(())
 /// Set when a device listed on the route could not be reached.
 private let unreachable = Atomic<Bool>(false)
 
-private func emit(_ reading: DeviceReading) {
-  let line = DeviceLine.json(reading)
+private func emit(_ line: String) {
   printer.withLock { _ in print(line) }
+}
+
+private func emit(_ reading: DeviceReading) {
+  emit(DeviceLine.json(reading))
 }
 
 /// One value from a paired watch's registry, copied; the caller frees it.
@@ -79,11 +82,14 @@ private func readWatches(_ md: MobileDevice, _ device: Handle) {
 
 /// One device: its battery, name and class in one lockdown session, then
 /// its watches when it is an iPhone. A device that does not answer, or
-/// reports no level, prints nothing; nor does one that does not trust
-/// this Mac (no pair record, on USB or Wi-Fi alike), which is not asked
-/// to (MobileDevice.hasPairRecord).
+/// reports no level, prints nothing. One that does not trust this Mac (no
+/// pair record, MobileDevice.hasPairRecord) is not asked to: on USB it
+/// prints DeviceLine.untrusted, on Wi-Fi nothing.
 private func readDevice(_ md: MobileDevice, udid: String, lookup: Int32) {
-  guard unsafe md.hasPairRecord(udid) else { return }
+  guard unsafe md.hasPairRecord(udid) else {
+    if lookup == Lookup.usbmux { emit(DeviceLine.untrusted(udid)) }
+    return
+  }
   var device: Handle?
   guard unsafe md.deviceNew(&device, udid, lookup) == 0, let device = unsafe device else {
     unreachable.store(true, ordering: .relaxed)
