@@ -47,8 +47,14 @@ def unwrap:
       .target | unescape; "i")
   else . end;
 
+# Anyone can send an invite, and the patterns here slow down with the square
+# of a link's length. So what is too long to be a link is dropped, and of the
+# rest only the start is read (a conference link comes before the notes).
+def readable:
+  gsub("[^\\s<>\"']{2001,}"; " ") | .[0:50000];
+
 def call_link:
-  unwrap
+  readable | unwrap
   | [scan("https://(?:meet\\.google\\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}(?![a-z])|(?:[a-z0-9-]+\\.)*zoom\\.us/(?:j|my|w)/[^\\s<>\"']+|teams\\.(?:microsoft\\.com|cloud\\.microsoft)/(?:l/meetup-join|meet)/[^\\s<>\"']+|teams\\.live\\.com/meet/[^\\s<>\"']+|(?:[a-z0-9-]+\\.)*webex\\.com/(?:(?:[a-z0-9._-]+/)?j\\.php\\?MTID=|(?:meet|join|m)/|(?:webappng|wbxmjs/joinservice)/sites/[^/\\s<>\"']+/meeting/)[^\\s<>\"']+)"; "i")]
   | map(gsub("&amp;"; "&") | sub("[).,;:!?\\]]+$"; ""))
   | .[0];

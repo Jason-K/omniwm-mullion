@@ -65,6 +65,15 @@ do
     host.check("volume hud: short", #shown.help <= MAX, true)
 end
 
+-- With the volume unknown, a scroll shows no made-up number.
+do
+    local unknown = host.ctx({})
+    local node = host.find(controls.render(unknown), "volume")
+    node.onScroll(unknown, { dy = 1 })
+    host.check("volume unknown: no hud", host.find(controls.render(unknown), "volume-hud"), nil)
+    host.reset()
+end
+
 -- Middle-click mutes or unmutes without opening the panel; click opens it.
 do
     host.reset()
@@ -89,6 +98,7 @@ do
         local barA, barB = host.ctx({}), host.ctx({})
         controls.trigger(barA, { name = panel })
         controls.trigger(barB, { name = panel })
+        host.fire()
         host.check("trigger " .. panel .. ": bar A panel", barA.state.panel, panel)
         host.check("trigger " .. panel .. ": bar B panel", barB.state.panel, panel)
         host.check("trigger " .. panel .. ": toggles once", #host.calls, 1)
@@ -96,6 +106,64 @@ do
         host.reset()
         host.clock += 1
     end
+end
+
+-- With several displays the panel opens on the one with focus, whichever bar
+-- hears of the shortcut first; with none focused, on one of them.
+do
+    local function bar(focused: boolean): any
+        return host.ctx({ bar = { style = {}, workspaces = { { id = "1", focused = true } } },
+            workspaces = { { id = "1", focused = focused } } })
+    end
+    host.clock += 10
+    host.reset()
+    local other, focused = bar(false), bar(true)
+    -- Drawn last, so the focused bar toggles at once (see togglePanel).
+    other.state.panel = "wifi"
+    controls.popout(other)
+    controls.trigger(other, { name = "wifi" })
+    host.check("displays: not on the other one", #host.calls, 0)
+    controls.trigger(focused, { name = "wifi" })
+    host.check("displays: on the focused one", #host.calls, 1)
+    host.fire()
+    host.check("displays: once", #host.calls, 1)
+
+    host.clock += 10
+    host.reset()
+    controls.trigger(bar(false), { name = "wifi" })
+    controls.trigger(bar(false), { name = "wifi" })
+    host.fire()
+    host.check("displays: none focused, once", #host.calls, 1)
+    host.reset()
+
+    -- Another panel's shortcut while one is open switches it: the open panel
+    -- redraws with the new one, and a toggle would close it. The bar with
+    -- the panel is drawn before the focused one hears of the shortcut.
+    host.clock += 10
+    other.state.panel = "wifi"
+    controls.popout(other)
+    host.clock += 10
+    controls.trigger(other, { name = "volume" })
+    controls.popout(other)
+    controls.trigger(focused, { name = "volume" })
+    host.fire()
+    host.check("open panel: switched, not closed", #host.calls, 0)
+    host.check("open panel: the new one", other.state.panel, "volume")
+    -- The same shortcut again closes it.
+    host.clock += 10
+    controls.trigger(other, { name = "volume" })
+    controls.popout(other)
+    controls.trigger(focused, { name = "volume" })
+    host.fire()
+    host.check("open panel: same shortcut closes", #host.calls, 1)
+    -- Closed (nothing redraws), another one opens.
+    host.clock += 10
+    host.reset()
+    controls.trigger(other, { name = "batteries" })
+    controls.trigger(focused, { name = "batteries" })
+    host.fire()
+    host.check("closed panel: another opens", #host.calls, 1)
+    host.reset()
 end
 
 -- Bluetooth icon in the System capsule: off splits the rune around a diagonal

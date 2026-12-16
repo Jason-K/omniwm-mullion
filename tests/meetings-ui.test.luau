@@ -21,11 +21,11 @@ local function commands(): string
     return table.concat(list, ", ")
 end
 
--- Join pauses what plays, and only then: without a player that answers,
+-- Join opens the call, then pauses what plays, and only then: without a player that answers,
 -- "media pause" would send the play/pause key and start the music.
 host.reset()
 meetings.joinCall(host.ctx({ media = { playing = true } }), URL)
-check("join while playing", commands(), "run media pause, open " .. URL)
+check("join while playing", commands(), "open " .. URL .. ", run media pause")
 host.reset()
 meetings.joinCall(host.ctx({ media = { playing = false } }), URL)
 check("join while paused", commands(), "open " .. URL)
@@ -41,7 +41,29 @@ local behind = { ["mullion.players"] = host.encode({ at = NOW, players = {
     { id = "music", playing = false, title = "Creep", artist = "Radiohead" } } }) }
 meetings.joinButton(URL).onClick(host.ctx({ vars = behind, media = { playing = true, bundle = "com.viber.osx" } }))
 check("join with music behind a video", commands(),
-    "run media pause, flex mullion-player-spotify-pause, open " .. URL)
+    "open " .. URL .. ", run media pause, flex mullion-player-spotify-pause")
+
+-- OmniWM refuses the recipe's command outside a click (the join shortcut),
+-- and a click's second one: the call opens all the same, and a player that
+-- was not paused still shows as playing.
+local hold = host.lib("mullion/media-hold")
+local two = { at = NOW, players = {
+    { id = "spotify", playing = true, title = "Numb", artist = "Linkin Park" },
+    { id = "music", playing = true, title = "Creep", artist = "Radiohead" } } }
+for left, want in { [0] = "spotify music", [1] = "music" } do
+    host.reset()
+    host.flexLeft = left
+    local ctx = host.ctx({ vars = { ["mullion.players"] = host.encode(two) } })
+    check("join, " .. left .. " recipe commands: no error", (pcall(meetings.joinCall, ctx, URL)), true)
+    check("join, " .. left .. " recipe commands: opens", host.calls[1] and host.calls[1][2], URL)
+    local playing = {}
+    for _, p in hold.behind(ctx.state, two, nil) do
+        if p.playing then
+            table.insert(playing, p.id)
+        end
+    end
+    check("join, " .. left .. " recipe commands: still playing", table.concat(playing, " "), want)
+end
 
 -- The card's buttons answer the alert, then close the panel.
 local alert = { at = NOW, title = "Standup", start = NOW + 120, finish = NOW + 1800, url = URL, service = "Google Meet" }
@@ -52,7 +74,7 @@ check("card: dismiss button", type(dismiss and dismiss.onClick), "function")
 
 host.reset()
 join.onClick(host.ctx({ media = { playing = true } }))
-check("join: pause, open, close", commands(), "run media pause, open " .. URL .. ", run shell toggle live")
+check("join: open, pause, close", commands(), "open " .. URL .. ", run media pause, run shell toggle live")
 check("join: answered", host.store[meetings.ALERT_ANSWERED], NOW)
 
 host.reset()
@@ -99,6 +121,6 @@ local live = host.widget("live")
 local meetingsVar = host.encode({ at = NOW, meetings = { { start = NOW + 60, finish = NOW + 1800, title = "Standup", url = URL } } })
 host.reset()
 live.trigger(host.ctx({ vars = { ["mullion.meetings"] = meetingsVar }, media = { playing = true } }), { name = "join" })
-check("live join: pauses then opens", commands(), "run media pause, open " .. URL)
+check("live join: opens then pauses", commands(), "open " .. URL .. ", run media pause")
 
 host.done("meetings-ui")

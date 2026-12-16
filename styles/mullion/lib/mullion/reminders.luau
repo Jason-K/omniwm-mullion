@@ -8,6 +8,7 @@
 -- in the list's colour, and the row fades out once Reminders has it. The
 -- plus in the header opens the Reminders app to add one.
 
+local agenda = require("./agenda")
 local look = require("../look")
 
 local reminders = {}
@@ -129,7 +130,7 @@ function reminders.section(ctx: any, width: number): Element?
         return look.promptRow("Open Reminders Privacy Settings…", "reminders settings", width, "lock.fill")
     end
     local now = os.time()
-    local today = ctx.format.date(now, "yyyyMMdd") or ""
+    local today = agenda.dayKey(now)
     -- Items come sorted by due date, undated last: stop at the first one
     -- after today.
     local due = {}
@@ -138,7 +139,7 @@ function reminders.section(ctx: any, width: number): Element?
         if not item.due then
             break
         end
-        local day = ctx.format.date(item.due, "yyyyMMdd") or today
+        local day = agenda.dayKey(item.due)
         if day > today then
             break
         end

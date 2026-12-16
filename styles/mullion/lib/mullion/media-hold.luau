@@ -252,11 +252,13 @@ function hold.behind(state: { [string]: any }, reading: any, bundle: string?): {
 end
 
 -- Pauses or plays player p (an entry of hold.behind) through the recipe.
+-- OmniWM lets a widget run one recipe command per mouse click and raises
+-- otherwise, so nothing is noted before it has run.
 function hold.setPlayer(state: { [string]: any }, p: any, playing: boolean)
+    omniwm.invokeFlexCommand("mullion-player-" .. p.id .. "-" .. (if playing then "play" else "pause"))
     state.playerPending = state.playerPending or {}
     state.playerPending[p.id] = { playing = playing, at = os.time(), due = os.clock() + PLAYER_PENDING }
     p.playing = playing
-    omniwm.invokeFlexCommand("mullion-player-" .. p.id .. "-" .. (if playing then "play" else "pause"))
 end
 
 -- A click handler that pauses player p, or plays it again.
@@ -266,11 +268,14 @@ function hold.playerToggle(p: any): (any) -> ()
     end
 end
 
--- Pauses every player in list that plays (a meeting's Join).
+-- Pauses the players in list that play (a meeting's Join), as far as OmniWM
+-- allows (see hold.setPlayer): the first one on a click, none without.
 function hold.pausePlayers(state: { [string]: any }, list: { any }?)
     for _, p in list or {} do
         if p.playing then
-            hold.setPlayer(state, p, false)
+            if not pcall(hold.setPlayer, state, p, false) then
+                return
+            end
         end
     end
 end

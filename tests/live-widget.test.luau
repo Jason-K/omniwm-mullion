@@ -187,13 +187,13 @@ check("linkless: opens the event", host.calls[1] and host.calls[1][2], "calendar
 check("linkless: nothing else", #host.calls, 1)
 
 host.clock += 1
--- No tile (meetingMinutes 0): join keeps the helper rule, pausing first.
+-- No tile (meetingMinutes 0): join keeps the helper rule, opening first.
 host.reset()
 local noTile = host.ctx({ settings = { meetingMinutes = 0 }, media = { playing = true },
     vars = { ["mullion.meetings"] = helper({ { start = NOW + 60, finish = NOW + 1800, title = "Standup", url = URL_A } }) } })
 host.widget("live").trigger(noTile, { name = "join" })
-check("no tile: pauses", host.calls[1] and host.calls[1][2], "media pause")
-check("no tile: opens the call", host.calls[2] and host.calls[2][2], URL_A)
+check("no tile: opens the call", host.calls[1] and host.calls[1][2], URL_A)
+check("no tile: pauses", host.calls[2] and host.calls[2][2], "media pause")
 
 host.clock += 1
 -- A trigger from the host does nothing.
@@ -253,8 +253,8 @@ host.store[meetings.ALERT_ANSWERED] = 12345
 if join then
     join.onClick(eventCtx)
 end
-check("manual Join: pauses first", host.calls[1] and host.calls[1][2], "media pause")
-check("manual Join: then opens the link", host.calls[2] and host.calls[2][2], URL_A)
+check("manual Join: opens the link first", host.calls[1] and host.calls[1][2], URL_A)
+check("manual Join: then pauses", host.calls[2] and host.calls[2][2], "media pause")
 check("manual Join: an earlier answer survives", host.store[meetings.ALERT_ANSWERED], 12345)
 
 -- A long title is cut so the tooltip stays within 75 characters.
@@ -280,8 +280,8 @@ host.reset()
 if join then
     join.onClick(alertCtx)
 end
-check("alert tile Join: pauses first", host.calls[1] and host.calls[1][2], "media pause")
-check("alert tile Join: then opens the link", host.calls[2] and host.calls[2][2], "https://meet.google.com/aaa-bbbb-ccc")
+check("alert tile Join: opens the link first", host.calls[1] and host.calls[1][2], "https://meet.google.com/aaa-bbbb-ccc")
+check("alert tile Join: then pauses", host.calls[2] and host.calls[2][2], "media pause")
 
 -- A linkless event: Open in Calendar, no Join.
 T = later(600)
@@ -506,7 +506,7 @@ do
     w.render(ctx)
     host.reset()
     meetings.joinCall(ctx, URL_A)
-    check("players: Join pauses it", host.calls[2] and host.calls[2][2], "mullion-player-spotifast-pause")
+    check("players: Join pauses it", host.calls[#host.calls] and host.calls[#host.calls][2], "mullion-player-spotifast-pause")
 
     -- A later reading (still playing) wins over the click.
     local joined = find(w.render(ctx), "background-player")
@@ -724,6 +724,23 @@ do
     local darkGlyph = findGlyph(darkMicTree, "mic.fill")
     check("dark mode mic: translucent warning fill", darkMic and darkMic.fill, "warning/0.16")
     check("dark mode mic: warning glyph ink", darkGlyph and darkGlyph.color, "warning")
+end
+
+-- "shell trigger live media" opens the panel on the display with focus,
+-- whichever bar hears of it first.
+do
+    local function bar(focused: boolean): any
+        return host.ctx({ bar = { style = {}, workspaces = { { id = "1", focused = true } } },
+            workspaces = { { id = "1", focused = focused } } })
+    end
+    host.clock += 10
+    host.reset()
+    live.trigger(bar(false), { name = "media" })
+    check("media trigger: not on the other display", #host.calls, 0)
+    live.trigger(bar(true), { name = "media" })
+    check("media trigger: on the focused one", host.calls[1] and host.calls[1][2], "shell toggle live")
+    host.fire()
+    check("media trigger: once", #host.calls, 1)
 end
 
 host.done("live-widget")

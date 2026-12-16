@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/bin/zsh -f
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 olujicz
 #
@@ -31,6 +31,9 @@
 # run make pin, which updates its hash here (tests/helper.test.zsh checks
 # they match): so a change to any of them asks for approval again.
 #
+# -f on the first line: without it zsh reads the user's ~/.zshenv, and what
+# that prints would end up in the protocol.
+#
 # tests/helper.test.zsh sources this file: the loop at the end runs only when
 # it is run as a program.
 
@@ -54,17 +57,18 @@ typeset -A SOURCE_SHA256=(
     airpods.zsh 28b39724bbe942248bf1af3ba969f732a6afcb3781f6dfe10b1df60a7014b648
     devices.zsh b7880d39f1cc452759ea0a71bdf066da30f3505452f571c29271615655d816bc
     hyper.zsh 6d89c22763dc01146ad229cdec6defda6f7c0d88b392016f9435387a2fe9262a
-    meetings.zsh 2358b24a73d2ce57a49c755e1c3ed22eeb29a5c968797657e4b9c3c0df9c5bbe
+    meetings.zsh 50a5a9c9b7b7d53c8efabaa1e81442278d21c94f2928709d33ab248ee99aee1f
     menubar.zsh 0b7682933d692c8f5a79607f579504a05576baf5383fcff0f8b1a884882a8ba5
-    meetings.jq 7f6789a0028825fc97a3e53ed5cb5ce2dcbe3293798069e2895c543118b51f2a
+    meetings.jq f66501ca7365f9935990a7ef930050bcf9861d49c25350a9e26ecef46f116cee
 )
 MENU_POLL=3
 CTL_TIMEOUT=2
 TOOL_TIMEOUT=8
 # The private temporary folder, $TMPDIR/mullion-helper.XXXXXXXX. Its pid
 # file names the provider that owns it, so a later start can tell a folder
-# a killed provider left (see jobs_prune) from a live instance's.
-JOBS=$(mktemp -d -t mullion-helper) || exit 1
+# a killed provider left (see jobs_prune) from a live instance's. By its path,
+# as GNU's mktemp, which may come first in PATH, reads -t another way.
+JOBS=$(/usr/bin/mktemp -d -t mullion-helper) || exit 1
 print -r -- $$ >|$JOBS/pid
 trap on_exit EXIT
 CTL=/Applications/OmniWM.app/Contents/MacOS/omniwmctl

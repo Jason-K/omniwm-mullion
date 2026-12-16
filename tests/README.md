@@ -21,6 +21,7 @@ local ctx = host.ctx({ vars = { ["mullion.alert"] = host.encode({ ... }) } })
 host.find(live.render(ctx), "meeting")        -- the node keyed "meeting"
 host.calls                                    -- { {"run", "media pause"}, {"open", url} }
 host.store, host.now, host.reset()
+host.fire()                                   -- run the omniwm.after timers waiting
 ```
 
 The luau CLI cannot read files, so `make test` first bundles the style into

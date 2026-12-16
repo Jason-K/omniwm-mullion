@@ -191,7 +191,6 @@ meetings_refresh() {
     local from=$(( EPOCHSECONDS - 12 * 3600 - APPLE_EPOCH )) to=$(( EPOCHSECONDS + 36 * 3600 - APPLE_EPOCH ))
     # Occurrences, so repeating meetings count too, with the text a link can
     # be in. Read-only: Calendar keeps writing the database meanwhile.
-    local rows
     calendar_sql "
         select cast(coalesce(oc.occurrence_start_date, oc.occurrence_date) + $APPLE_EPOCH as integer) as start,
             cast(coalesce(oc.occurrence_start_date, oc.occurrence_date) + $APPLE_EPOCH
@@ -212,11 +211,15 @@ meetings_refresh() {
         meetings_failed $(meetings_error "$REPLY")
         return
     fi
+    # sqlite3 prints nothing for no rows. Timed like sqlite3, as the texts are
+    # other people's.
+    [[ -s $JOBS/calendar.out ]] || print -r -- '[]' >|$JOBS/calendar.out
+    local reading=
+    TOOL_TIMEOUT=$CALENDAR_TIMEOUT TIMED_ERR=/dev/null timed $JOBS/meetings.out \
+        $JQ -c --argjson at $EPOCHSECONDS --argjson endless $ENDLESS \
+        -f "$(source_path meetings.jq)" $JOBS/calendar.out && reading=$(<$JOBS/meetings.out)
+    rm -f $JOBS/meetings.out
     calendar_read out
-    rows=$REPLY
-    local reading
-    reading=$($JQ -c --argjson at $EPOCHSECONDS --argjson endless $ENDLESS \
-        -f "$(source_path meetings.jq)" <<<"${rows:-[]}" 2>/dev/null)
     if [[ -z $reading ]]; then
         meetings_failed query-failed
         return
@@ -416,6 +419,25 @@ meeting_card() {
     card_recheck=$(( EPOCHSECONDS + CARD_CHECK ))
 }
 
+# "14:30–15:00" or "2:30 PM–3:00 PM" into REPLY ($1: start, $2: end), as macOS
+# writes times for the user, who may have chosen another clock than the
+# region's. The 24-hour clock when macOS does not answer in time.
+clock_range() {
+    local from to
+    REPLY=
+    TOOL_TIMEOUT=$CTL_TIMEOUT TIMED_ERR=/dev/null timed $JOBS/clock.out osascript -l JavaScript -e '
+        function run(times) {
+            ObjC.import("Foundation")
+            return times.map(t => $.NSDateFormatter.localizedStringFromDateDateStyleTimeStyle(
+                $.NSDate.dateWithTimeIntervalSince1970(Number(t)), 0, 1).js).join("–")
+        }' $1 $2 && REPLY=$(<$JOBS/clock.out)
+    rm -f $JOBS/clock.out
+    [[ -n $REPLY ]] && return
+    strftime -s from %H:%M $1
+    strftime -s to %H:%M $2
+    REPLY="$from–$to"
+}
+
 # One meeting's alert ($1: start, $2: end, as meetings.jq works it out, $3:
 # link, $4: title, $5: 1 to use the meeting card).
 meeting_alert() {
@@ -443,10 +465,9 @@ meeting_alert() {
             fi
         fi
     fi
-    local detail from to
-    strftime -s from %H:%M $start
-    strftime -s to %H:%M $finish
-    detail="$from–$to"
+    local detail
+    clock_range $start $finish
+    detail=$REPLY
     call_service $url
     [[ -n $REPLY ]] && detail+=" · $REPLY"
     meetings_notify "$title" "$url" "$detail"

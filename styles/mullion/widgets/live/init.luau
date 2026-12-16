@@ -508,9 +508,9 @@ function trigger(ctx: Context, event: any)
             return
         end
         ctx.state.panel = nil
-        if util.once("live-media", 0.25) then
+        util.onFocusedBar(ctx, "live-media", function()
             omniwm.run("shell toggle live")
-        end
+        end)
     elseif event.name == "seek" then
         local target = tonumber(event.value)
         if target then

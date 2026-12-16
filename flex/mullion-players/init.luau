@@ -48,15 +48,18 @@ local PLAYERS: { [string]: { [string]: { string } } } = {
 local READ = { "/bin/sh", "-c", [[
 spotifast=/Applications/Spotifast.app/Contents/MacOS/Spotifast
 limit() { /usr/bin/perl -e 'alarm shift; exec @ARGV' 20 "$@"; }
+# Asked only while it runs: a tell would launch one that quit just now.
 osa() {
-    limit /usr/bin/osascript -e "tell application \"$1\" to return (player state as text) & tab & (name of current track) & tab & (artist of current track)" 2>/dev/null
+    limit /usr/bin/osascript -e "if application \"$1\" is running then tell application \"$1\" to return (player state as text) & tab & (name of current track) & tab & (artist of current track)" 2>/dev/null
 }
+# This user's processes only, not another account's (fast user switching).
+runs() { pgrep -U "$(id -u)" -xq "$1"; }
 {
-    if pgrep -xq Spotifast; then
+    if runs Spotifast; then
         limit "$spotifast" now-playing --raw 2>/dev/null | awk -F '\t' 'NR == 1 { print "spotifast\t" $1 "\t" $2 "\t" $3 }' &
     fi
-    if pgrep -xq Spotify; then osa Spotify | awk '{ print "spotify\t" $0 }' & fi
-    if pgrep -xq Music; then osa Music | awk '{ print "music\t" $0 }' & fi
+    if runs Spotify; then osa Spotify | awk '{ print "spotify\t" $0 }' & fi
+    if runs Music; then osa Music | awk '{ print "music\t" $0 }' & fi
     wait
 } | /usr/bin/jq -cRn --argjson at "$(date +%s)" \
     '{at: $at, players: [inputs | split("\t") | select(length >= 4)

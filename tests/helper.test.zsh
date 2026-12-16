@@ -57,6 +57,23 @@ check "safe link keeps unsafe escapes" "$(link_of "$safe/?url=https%3A%2F%2Fzoom
 check "html escapes" "$(link_of '<a href="https://zoom.us/j/1?a=1&amp;b=2">join</a>')" "https://zoom.us/j/1?a=1&b=2"
 check "trailing punctuation" "$(link_of 'Join (https://zoom.us/j/1).')" "https://zoom.us/j/1"
 check "no link" "$(link_of 'Lunch at the usual place')" "none"
+# Anyone can send an invite, so no text may hold the reading up: a link too
+# long to be one is skipped, and only the start of a huge text is read.
+zmodload zsh/datetime
+huge() { # $1: name, $2: perl that prints the text, $3: the link wanted
+    typeset -F began=$EPOCHREALTIME
+    local got
+    perl -e "$2; print ' https://zoom.us/j/2'" >|$WORK/huge
+    /usr/bin/jq -Rsc '[{start: 1, finish: 2, title: "m", text: .}]' $WORK/huge >|$WORK/huge.json
+    got=$(perl -e 'alarm 3; exec @ARGV' /usr/bin/jq -r --argjson at 0 --argjson endless 900 \
+        -f $HELPER_DIR/meetings.jq $WORK/huge.json 2>/dev/null | /usr/bin/jq -r '.meetings[0].url // "none"')
+    check "huge: $1" "$got" "$3"
+    check "huge: $1, quickly" "$(( EPOCHREALTIME - began < 2 ))" "1"
+}
+huge "escapes" "print '$safe/?url=', '%41' x 33000" "https://zoom.us/j/2"
+huge "punctuation" "print 'https://zoom.us/j/1', ')' x 50000, 'x'" "https://zoom.us/j/2"
+huge "safe links in one" "print '$safe/?x=1&' x 20000" "https://zoom.us/j/2"
+huge "many safe links" "print '$safe/?url=https://a.example/ ' x 20000" "none"
 
 # The rows reach back 12 hours: finished meetings go, running ones stay.
 kept_at() {
@@ -171,8 +188,9 @@ check "changed file reported" "$(HERE=$WORK/changed verify_sources)" \
 HERE=$WORK/changed verify_sources >/dev/null
 check "changed file not used" "$(source_ok meetings.jq || print no)" "no"
 # The temporary folder's path may hold spaces.
+# (macOS's mktemp by its path: another one first in PATH reads -t otherwise.)
 mkdir -p "$WORK/with space"
-check "temporary folder with a space" "$(zsh -c 'mktemp() { command mktemp -d "$work/with space/XXXXXX" }
+check "temporary folder with a space" "$(zsh -c '/usr/bin/mktemp() { command /usr/bin/mktemp -d "$work/with space/XXXXXX" }
     work=$2; source "$1"; print -r -- $+functions[hyper_start]' zsh $HELPER_DIR/provider.zsh $WORK 2>&1)" "1"
 # make pin: a stale hash is told (make install stops on it), then updated.
 mkdir -p $WORK/pin
@@ -191,6 +209,11 @@ check "changed part: ends" "$?" "1"
 check "changed part reported" "$out" \
     '["state","error","airpods.zsh is not the file this helper was approved with: reinstall Mullion"]'
 check "changed part not run" "$([[ -e $HOME/ran ]] && print ran || print no)" "no"
+# Run as OmniWM does, by its first line: the user's .zshenv is not read, as
+# anything it prints would end up in the protocol.
+print -r -- 'print from zshenv' >|$HOME/.zshenv
+check "the user's .zshenv not read" "$(env -u ZDOTDIR $WORK/part/provider.zsh </dev/null 2>/dev/null)" "$out"
+rm $HOME/.zshenv
 check "unchanged file used" "$(source_ok status-icon.awk && print yes)" "yes"
 verify_sources
 
@@ -284,6 +307,21 @@ check "refused: error published" "$(grep 'shell set mullion.meetings' $CALLS | t
 check "refused: logged" "$(grep -c 'did not take the meetings reading' <<<"$logged")" "1"
 check "refused: alerts still read it" "$($JQ '.meetings | length' <<<"$meeting_reading")" "3"
 CTL=$WORK/omniwmctl
+
+# A jq that hangs on an invite is ended, and the error is told.
+real_jq=$JQ saved_timeout=$CALENDAR_TIMEOUT
+print -r -- '#!/bin/sh
+case "$*" in *meetings.jq*) exec sleep 10 ;; esac
+exec '${(qq)real_jq}' "$@"' >|$WORK/jq-hangs
+chmod +x $WORK/jq-hangs
+JQ=$WORK/jq-hangs CALENDAR_TIMEOUT=1 meetings_key= sent_at=()
+: >|$CALLS
+typeset -F began=$EPOCHREALTIME
+meetings_refresh >/dev/null
+check "hung jq: ended" "$(( EPOCHREALTIME - began < 5 ))" "1"
+check "hung jq: error published" "$(grep -c 'mullion.meetings.*query-failed' $CALLS)" "1"
+check "hung jq: rows removed" "$(print -l $JOBS/(calendar|meetings).*(N))" ""
+JQ=$real_jq CALENDAR_TIMEOUT=$saved_timeout meetings_key=
 
 # An older database without those columns still reads.
 OLD=$WORK/old.sqlitedb
@@ -504,6 +542,21 @@ default
 -group
 mullion.meeting.https://zoom.us/j/5'
 TOOL_DIRS=($saved_dirs) TOOL_USE_PATH=$saved_use_path
+
+# The notification's times follow the user's clock, as macOS writes them;
+# without an answer, the 24-hour clock.
+saved_notify=$functions[meetings_notify]
+meetings_notify() { noted_detail=$3 }
+osascript() { print -r -- '9:00 AM–9:30 AM' }
+meeting_alert 1796652000 1796653800 https://zoom.us/j/5 Standup 0
+check "notify: the user's clock" "$noted_detail" '9:00 AM–9:30 AM · Zoom'
+osascript() { return 1 }
+meeting_alert 1796652000 1796653800 https://zoom.us/j/6 Standup 0
+strftime -s from %H:%M 1796652000
+strftime -s to %H:%M 1796653800
+check "notify: no answer" "$noted_detail" "$from–$to · Zoom"
+unfunction osascript
+functions[meetings_notify]=$saved_notify
 
 # ---- Call services: the same hosts as links.luau (tests/links.test.luau) ----
 

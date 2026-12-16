@@ -14,6 +14,13 @@ local PAST = 3
 -- have none left.
 local FALLBACK = 3
 
+-- A day's sort key in local time, the same for every time on that day. Not
+-- ctx.format.date: it takes a template, so "yyyyMMdd" comes back in the
+-- order the user's region writes dates ("16.12.2026"), which does not sort.
+function agenda.dayKey(seconds: number): string
+    return os.date("%Y%m%d", math.floor(seconds)) :: string
+end
+
 -- About tomorrow's noon (within the hour a clock change moves it), from
 -- today's: a day of 23 or 25 hours cannot skip to the day after or stay on
 -- today. Worked out from the local time of day, not with os.time, which

@@ -80,8 +80,10 @@ local function context(data: { [string]: any }): any
     local ctx = host.ctx(data)
     ctx.format = {
         date = function(t: number, format: string?): string
-            return (os.date(if format == "yyyyMMdd" then "!%Y%m%d" elseif format == "jmm" then "!%H:%M"
-                elseif format == "EEEdMMM" then "!%d.%m" else "!%d.%m %H:%M", t)) :: string
+            -- As OmniWM: local time, and a template it puts in the locale's
+            -- own order (here German), never the order it was written in.
+            return (os.date(if format == "yyyyMMdd" then "%d.%m.%Y" elseif format == "jmm" then "%H:%M"
+                elseif format == "EEEdMMM" then "%d.%m" else "%d.%m %H:%M", t)) :: string
         end,
         percent = function(v: number): string
             return string.format("%d%%", math.round(v * 100))
@@ -96,13 +98,19 @@ local function context(data: { [string]: any }): any
     return ctx
 end
 
+-- The time of a local date (os.time reads a table as UTC in Luau).
+local function at(year: number, month: number, day: number, hour: number): number
+    local utc = os.time({ year = year, month = month, day = day, hour = hour })
+    return utc - (os.time(os.date("*t", utc) :: any) - utc)
+end
+
 -- ---- Reminders ----
 
 do
     local reminders = host.lib("mullion/reminders")
     local DAY = 86400
-    local midnight = host.now - host.now % DAY
-    local noon = midnight + DAY / 2
+    local noon = at(2026, 12, 7, 12)
+    local midnight = noon - DAY / 2
     local real = host.now
     host.now = noon
     local function item(id: string, due: number?, more: { [string]: any }?): any
@@ -139,7 +147,7 @@ do
         local node = textNode(host.find(tree, "reminder:" .. id), when)
         return node and node.color
     end
-    check("reminders: overdue in red, with its day", whenColor("old", os.date("!%d.%m %H:%M", noon - DAY) :: string), "error")
+    check("reminders: overdue in red, with its day", whenColor("old", os.date("%d.%m %H:%M", noon - DAY) :: string), "error")
     check("reminders: overdue today in red", whenColor("late", "11:59"), "error")
     check("reminders: not yet due in grey", whenColor("soon", "12:01"), "secondaryForeground")
     has("reminders: one list, not named", tree, "Home", false)
@@ -182,6 +190,19 @@ do
     tree = reminders.section(ctx, 300)
     check("reminders: a failed one is unticked", button(tree, "Complete") ~= nil, true)
     has("reminders: and says why", tree, "Not allowed")
+
+    -- Across a month's and a year's end the days still sort.
+    for name, days in { month = { at(2027, 1, 31, 12), at(2027, 2, 1, 12) },
+        year = { at(2026, 12, 31, 12), at(2027, 1, 1, 12) } } do
+        host.now = days[1]
+        tree = draw({ item("last", days[1] + 60), item("next", days[2]) })
+        check("reminders: " .. name .. " end, today's", host.find(tree, "reminder:last") ~= nil, true)
+        check("reminders: " .. name .. " end, not tomorrow's", host.find(tree, "reminder:next"), nil)
+        host.now = days[2]
+        tree = draw({ item("last", days[1], { allDay = true }) })
+        check("reminders: " .. name .. " end, yesterday's is overdue",
+            color(host.find(tree, "reminder:last"), os.date("%d.%m", days[1]) :: string), "error")
+    end
     host.now = real
 end
 
@@ -360,6 +381,57 @@ do
     -- look.smallButton returns a lookNode wrapping its props at [1].
     local help = if type(btnProps) == "table" then (btnProps.help or (btnProps[1] and btnProps[1].help)) else nil
     check("calendar header: Open Calendar tooltip", help, "Open Calendar")
+end
+
+-- ---- Calendar agenda: today and tomorrow across a month's end ----
+
+do
+    local calendar = host.lib("calendar")
+    local function event(title: string, start: number): any
+        return { id = title, title = title, start = start, ["end"] = start + 3600, allDay = false, day = "Day",
+            time = "", color = "#FF0000FF" }
+    end
+    for name, days in { month = { at(2027, 1, 31, 8), at(2027, 2, 1, 8), at(2027, 2, 3, 8) },
+        year = { at(2026, 12, 31, 8), at(2027, 1, 1, 8), at(2027, 1, 3, 8) } } do
+        local model = calendar.model(context({ seconds = days[1], calendar = { access = "full",
+            events = { event("today", days[1] + 60), event("tomorrow", days[2]), event("later", days[3]) } } }))
+        local titles = {}
+        for index, entry in model.agenda do
+            titles[index] = entry.title
+        end
+        check("agenda: " .. name .. " end", table.concat(titles, ","), "today,tomorrow")
+    end
+end
+
+-- ---- Calendar grid: the weekend's days are dimmed ----
+
+do
+    local calendar = host.lib("calendar")
+    local LATIN = { "S", "M", "T", "W", "T", "F", "S" }
+    local HEBREW = { "א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳" }
+    -- The first seven days of December 2026 (the 1st is a Tuesday) that are
+    -- dimmed, with first (1 Sunday … 7 Saturday) in the first column.
+    local function dimmed(first: number, symbols: { string }, year: number?): string
+        local weekdays = {}
+        for column = 0, 6 do
+            weekdays[column + 1] = symbols[(first - 1 + column) % 7 + 1]
+        end
+        local tree = calendar.content(context({ seconds = host.now, calendar = { access = "denied", events = {},
+            month = { title = "Month", year = year or 2026, month = 12, weekdays = weekdays,
+                offset = (3 - first) % 7, days = 31, today = 16, marked = {} } } }), 280)
+        local days = {}
+        for day = 1, 7 do
+            if color(tree, tostring(day)) == "secondaryForeground" then
+                table.insert(days, day)
+            end
+        end
+        return table.concat(days, ",")
+    end
+    check("weekend: Monday first", dimmed(2, LATIN), "5,6")
+    check("weekend: Sunday first", dimmed(1, LATIN), "5,6")
+    check("weekend: Sunday first in Hebrew is Friday and Saturday", dimmed(1, HEBREW), "4,5")
+    check("weekend: Saturday first is Friday and Saturday", dimmed(7, LATIN), "4,5")
+    check("weekend: not guessed in another calendar", dimmed(2, LATIN, 1448), "")
 end
 
 host.done("panels")

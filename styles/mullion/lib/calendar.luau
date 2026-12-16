@@ -59,11 +59,6 @@ local function remaining(now: number, finish: number): string
     return if rest == 0 then string.format("%d h left", hours) else string.format("%d h %d min left", hours, rest)
 end
 
--- A day's sort key, the same for every event that starts on it.
-local function dayKey(ctx, seconds: number): string
-    return ctx.format.date(seconds, "yyyyMMdd") or tostring(math.floor(seconds / 86400))
-end
-
 -- "14:30–14:45": start and end in the user's 12- or 24-hour clock ("jmm"
 -- follows it, whatever the locale writes between hours and minutes).
 local function timeRange(ctx, event): string
@@ -135,15 +130,13 @@ function calendar.model(ctx, compact: boolean?)
         local limit = tonumber((ctx.data.settings or {}).agendaEvents) or AGENDA
         local links = meetings.list(ctx)
         m.linksProblem = meetings.problem(ctx)
-        local today = dayKey(ctx, now)
-        local tomorrow = dayKey(ctx, agenda.tomorrowNoon(now))
+        local today = agenda.dayKey(now)
+        local tomorrow = agenda.dayKey(agenda.tomorrowNoon(now))
         local first, firstEvent
         m.agenda, first, firstEvent = agenda.pick(data.events, {
             now = now, today = today, tomorrow = tomorrow, limit = limit,
             joinBefore = meetings.JOIN_BEFORE,
-            dayKey = function(seconds: number): string
-                return dayKey(ctx, seconds)
-            end,
+            dayKey = agenda.dayKey,
             build = function(event, key: string, over: boolean)
                 local when = if event.allDay then "All day" else timeRange(ctx, event)
                 return { title = event.title, color = event.color, day = event.day,
@@ -174,21 +167,32 @@ function calendar.model(ctx, compact: boolean?)
     return m
 end
 
-local function weekendDay(firstWday: number?, day: number): boolean
-    if not firstWday then
-        return false
+-- The month's weekend columns (0 is the first), or nothing when they cannot
+-- be told. OmniWM gives neither the weekend nor the first column's weekday,
+-- so that comes from the month's 1st, and only in the Gregorian calendar
+-- (another one numbers its years far from this one's). The weekend is
+-- Saturday and Sunday, but Friday and Saturday where the week starts on
+-- Saturday, or on Sunday with Hebrew or Arabic weekday names.
+local function weekendColumns(month): { [number]: boolean }
+    if type(month.year) ~= "number" or type(month.month) ~= "number" then
+        return {}
     end
-    local wday = (firstWday + day - 2) % 7 + 1
-    return wday == 1 or wday == 7
+    local thisYear = (os.date("*t", os.time()) :: any).year
+    if math.abs(month.year - thisYear) > 5 then
+        return {}
+    end
+    local first = os.date("!*t", os.time({ year = month.year, month = month.month, day = 1, hour = 12 })) :: any
+    -- 1 is Sunday, 7 Saturday.
+    local start = (first.wday - 1 - month.offset) % 7 + 1
+    local symbol = month.weekdays[1] or ""
+    local letter = if symbol ~= "" and utf8.len(symbol) then utf8.codepoint(symbol) else 0
+    local fridayFirst = start == 7 or (start == 1 and letter >= 0x590 and letter <= 0x6FF)
+    return { [(7 - start) % 7] = true, [((if fridayFirst then 6 else 1) - start) % 7] = true }
 end
 
 local function grid(month, width: number)
     local cell = width / 7
-    local firstWday: number? = nil
-    if type(month.year) == "number" and type(month.month) == "number" then
-        local t = os.date("!*t", os.time({ year = month.year, month = month.month, day = 1, hour = 12 })) :: any
-        firstWday = t and t.wday
-    end
+    local weekend = weekendColumns(month)
     local rows = { w = width, gap = 2, center = false }
     local header = { gap = 0 }
     for _, symbol in month.weekdays do
@@ -202,11 +206,10 @@ local function grid(month, width: number)
     end
     for day = 1, month.days do
         local today = day == month.today
-        local weekend = weekendDay(firstWday, day)
         week[#week + 1] = ui.column{ w = cell, h = 30, gap = 1.5, center = true,
             ui.stack{ w = 24, h = 24, radius = look.radius(12), fill = if today then "accent" else nil,
                 look.text{ text = tostring(day), size = 12, weight = if today then "semibold" else nil,
-                    color = if today then "accentForeground" elseif weekend then "secondaryForeground" else "foreground" } },
+                    color = if today then "accentForeground" elseif weekend[#week] then "secondaryForeground" else "foreground" } },
             ui.box{ w = 3, h = 3, radius = 1.5,
                 fill = if not month.marked[day] then nil elseif today then "accent" else "secondaryForeground/0.72" } }
         if #week == 7 then

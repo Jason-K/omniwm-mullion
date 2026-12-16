@@ -48,19 +48,21 @@ meetings.link = links.link
 -- The video service of a call link (see links.luau).
 meetings.service = links.service
 
--- Opens the call `url`, pausing first what plays in Now Playing (music,
--- or a video in the browser): the call needs the sound. "media pause" only
+-- Opens the call `url`, then pauses what plays in Now Playing (music, or a
+-- video in the browser): the call needs the sound. The call comes first, so
+-- nothing that goes wrong with the music can keep it shut. "media pause" only
 -- while something plays, as without a player that answers it OmniWM sends
 -- the play/pause key, which would start it. Music playing in another app
 -- behind it (hold.behind) is paused too, read here rather than from the
--- Live Activity's state, which the calendar panel's Join cannot see.
+-- Live Activity's state, which the calendar panel's Join cannot see; only
+-- from a click, though, not from "shell trigger live join" (hold.pausePlayers).
 function meetings.joinCall(ctx: Context, url: string)
+    omniwm.open(url)
     if ctx.select("media", "playing") == true then
         omniwm.run("media pause")
     end
     hold.pausePlayers(ctx.state, hold.behind(ctx.state, vars.read(ctx, "mullion.players", hold.PLAYERS_STALE),
         ctx.select("media", "bundle")))
-    omniwm.open(url)
 end
 
 -- A click handler that joins the call `url` (meetings.joinCall).
@@ -273,8 +275,8 @@ end
 -- The card for `a`. `close` is the command that closes the panel it sits
 -- in ("shell toggle live"). For an alert (`a.at` set), Join and Dismiss
 -- answer it, then run `close`. Opened by hand, it has Open in Calendar and
--- Join, and stores nothing, so an earlier answer stays. Join pauses what
--- plays first (meetings.joinCall).
+-- Join, and stores nothing, so an earlier answer stays. Join also
+-- pauses what plays (meetings.joinCall).
 function meetings.alertCard(ctx: Context, a: Card, close: string)
     local now = os.time()
     local detail = meetings.timeRange(ctx, a) or ""

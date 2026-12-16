@@ -362,7 +362,8 @@ function audio.volumeControls(props: { [any]: any }, inPlace: boolean?, hudKey: 
     props.popout = inPlace == true
     props.onScroll = function(next, event)
         local steps = audio.scroll(next, event, VOLUME_STEP)
-        if steps ~= 0 and hudKey ~= nil then
+        -- Without a known volume there is no number to show.
+        if steps ~= 0 and hudKey ~= nil and type(next.data.volume) == "number" then
             scrollHud.step(next.state, hudKey, next.data.volume, steps * VOLUME_STEP)
         end
     end

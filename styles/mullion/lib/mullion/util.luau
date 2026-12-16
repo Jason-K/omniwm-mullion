@@ -11,6 +11,7 @@
 -- requires workspace-hooks, which requires this module.
 local glass = require("./glass")
 local pills = require("./pills")
+local render = require("./workspace-render")
 
 local util = {}
 
@@ -71,6 +72,25 @@ function util.once(name: string, seconds: number): boolean
     end
     ran[name] = now
     return true
+end
+
+-- Runs `act` once for a trigger that opens a panel, on the display with
+-- keyboard focus: the panel opens at the bar that asks for it, and OmniWM
+-- asks the bars in no useful order. The other bars wait a moment and act
+-- only when none has focus (it is on a display without a bar). Their window
+-- is longer than the focused bar's, so a quick second press stays with it.
+function util.onFocusedBar(ctx: any, name: string, act: () -> ())
+    if render.barDisplayFocused(ctx) then
+        if util.once(name, 0.25) then
+            act()
+        end
+        return
+    end
+    omniwm.after(0.05, function()
+        if util.once(name, 0.35) then
+            act()
+        end
+    end)
 end
 
 -- A tile in a bar pill (look.tile) that glides in and out (look.presence).

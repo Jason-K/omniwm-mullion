@@ -23,12 +23,20 @@ script=${script//\/usr\/bin\/osascript/$WORK/osascript}
 script=${script//\/Applications\/Spotifast.app\/Contents\/MacOS\/Spotifast/$WORK/spotifast}
 
 mkdir -p $WORK/bin
+# pgrep finds a player of this user's only with -U (another account's, in
+# fast user switching, is not ours to ask).
 print -r -- '#!/bin/sh
-exit 0' >|$WORK/bin/pgrep
+case "$*" in "-U $(id -u) "*) exit 0 ;; esac
+exit 1' >|$WORK/bin/pgrep
 print -r -- '#!/bin/sh
 printf "playing\tNumb\tLinkin Park\n"' >|$WORK/spotifast
-# Spotify hangs when the file hang is there.
+# Spotify hangs when the file hang is there. With the file quit, the players
+# quit after pgrep saw them: a script that does not ask first launches them.
 print -r -- '#!/bin/sh
+if [ -e "$0.quit" ]; then
+    case $2 in *" is running then "*) ;; *) echo "$2" >>"$0.launched" ;; esac
+    exit 0
+fi
 case $2 in
 *Spotify*) [ ! -e "$0.hang" ] || exec sleep 10; printf "paused\tOne \"two\"\tU2\n" ;;
 *Music*) printf "playing\tCreep\tRadiohead\n" ;;
@@ -44,5 +52,9 @@ check "every player" "$(players)" 'spotifast true Numb, spotify false One "two",
 typeset -F SECONDS=0
 check "a hung player is left out" "$(players)" 'spotifast true Numb, music true Creep'
 check "within its limit" "$(( SECONDS < 8 ))" 1
+rm $WORK/osascript.hang
+: >|$WORK/osascript.quit
+check "players that just quit are left out" "$(players)" 'spotifast true Numb'
+check "and not launched" "$(cat $WORK/osascript.launched 2>/dev/null)" ""
 
 finish flex-players

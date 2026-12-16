@@ -32,6 +32,12 @@ host.http = {} :: { (any) -> () }
 -- The requests themselves, in the same order, for their headers.
 host.requests = {} :: { any }
 host.store = {} :: { [string]: any }
+-- omniwm.after's timers, oldest first; host.fire() runs them.
+host.timers = {} :: { { callback: () -> (), cancelled: boolean } }
+-- How many more times omniwm.invokeFlexCommand works before it raises, as
+-- OmniWM's does outside a mouse click and on a click's second command; nil
+-- for no limit.
+host.flexLeft = nil :: number?
 
 -- Decoded values by their token; vars.read caches by text, so each token
 -- is new.
@@ -54,6 +60,18 @@ function host.reset()
     table.clear(host.store)
     table.clear(host.http)
     table.clear(host.requests)
+    table.clear(host.timers)
+    host.flexLeft = nil
+end
+
+-- Runs the timers waiting now, and those they start.
+function host.fire()
+    while #host.timers > 0 do
+        local timer = table.remove(host.timers, 1) :: any
+        if not timer.cancelled then
+            timer.callback()
+        end
+    end
 end
 
 -- A callable that returns its props table tagged with `kind`.
@@ -241,7 +259,13 @@ local omniwm = {
     log = function(text)
         record("log", text)
     end,
-    after = function() end,
+    after = function(_delay, callback)
+        local timer = { callback = callback, cancelled = false }
+        table.insert(host.timers, timer)
+        return { cancel = function()
+            timer.cancelled = true
+        end }
+    end,
     http = function(request, callback)
         record("http", request.method or "GET", request.url, request.body)
         table.insert(host.http, callback)
@@ -249,6 +273,12 @@ local omniwm = {
         return { cancel = function() end }
     end,
     invokeFlexCommand = function(name)
+        if host.flexLeft then
+            if host.flexLeft == 0 then
+                error("omniwm.invokeFlexCommand requires a mouse click")
+            end
+            host.flexLeft -= 1
+        end
         record("flex", name)
     end,
     lock = function()
@@ -278,8 +308,8 @@ local env = setmetatable({
         end,
     },
     os = setmetatable({
-        time = function()
-            return host.now
+        time = function(date: any?)
+            return if date then os.time(date) else host.now
         end,
         clock = function()
             return host.clock
