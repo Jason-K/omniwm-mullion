@@ -78,9 +78,9 @@ Both only carry forward an approval you already gave from this install folder. T
 ## Branches
 
 - **`main`** holds only what works with the latest stable OmniWM. Community publishes from it.
-- **`develop`** holds work that needs an OmniWM canary: a new command, setting or shell API that no stable release has yet. Branch from `develop` for such work, and merge `main` into it often.
+- **`develop`** holds work that needs an OmniWM canary: a new command, setting or shell API that no stable release has yet. Branch from `develop` for such work. Whenever `main` changes, rebase `develop` onto it (`git rebase main`, then `git push --force-with-lease`), so `develop` stays `main` plus its canary commits.
 - `make switch TO=main`, `TO=develop` or `TO=community` installs that branch, or puts back the version from OmniWM's Community gallery; `make switch` says which one is installed (`tools/switch.sh`).
-- When OmniWM releases a stable version, merge `develop` into `main`, then raise `minOmniWM` in `styles/mullion/style.luau` and the oldest commit in CI's `matrix.omniwm` to that release.
+- When OmniWM releases a stable version, fast-forward `main` to `develop` (`git merge --ff-only develop`), then raise `minOmniWM` in `styles/mullion/style.luau` and the oldest commit in CI's `matrix.omniwm` to that release.
 
 ## Versions and releases
 
