@@ -1,6 +1,8 @@
 # Bar size per display
 
-The bar is 48 pt wide by default, with 42 pt glass capsules and 36 × 36 pt inner circles. Everything on it scales with that width. The default suits Retina displays. On a non-Retina display such as a 1080p monitor, use 50 pt. For a slimmer bar on Retina, 44 pt (or 40 pt minimum) still fits. Set the width per display in `~/.config/omniwm/shell/shell.luau`. The `id` must be a UUID, or OmniWM ignores the entry:
+The bar is 48 pt wide by default, with 42 pt glass capsules and 36 × 36 pt inner circles. Everything on it scales with that width. The default suits Retina displays. On a non-Retina (1x) display such as a 1080p monitor, use 50 pt. For a slimmer bar on Retina, 44 pt (or 40 pt minimum) still fits.
+
+Set the width per display in `~/.config/omniwm/shell/shell.luau`. The `id` must be a UUID, or OmniWM ignores the entry:
 
 ```lua
 profiles = { mullion = { monitorBarOverrides = {

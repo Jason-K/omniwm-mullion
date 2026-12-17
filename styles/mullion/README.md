@@ -23,7 +23,7 @@ A vertical bar of Liquid Glass capsules floats over the wallpaper along the left
 - Workspaces and scratchpads share one tall capsule. The active workspace sits in a frosted glass lens with an accent symbol, Dock-sized app icons and a focus dot. Other workspaces with windows shrink to one mini-icon or a 2×2 cluster, and empty ones fade back.
 - Windows that share a column are outlined together; in a tabbed column the tabs behind the active one are dimmed.
 - The Live Activity capsule in the middle shows only what is live: a meeting soon, Now Playing, an active mic or camera, heavy CPU, a hot CPU, memory pressure, a nearly full disk, a keyboard mode, Keep Awake, Secure Input, or Wi-Fi off.
-- Tiles that repeat the macOS menu bar (clock, notifications, Wi-Fi, Bluetooth, Control Center, OmniWM, hidden menu bar items, power) show while the menu bar hides them; by default the clock always shows. That needs **Mullion helper** approved under **Settings > Network & Permissions > Programs**; until then every tile shows and the Live Activity shows an orb that opens Extras.
+- Tiles that repeat the macOS menu bar (clock, notifications, Wi-Fi, Bluetooth, Control Center, OmniWM, hidden menu bar items, power) show while the menu bar hides them. By default the clock always shows. Hiding them needs **Mullion helper** approved under **Settings > Network & Permissions > Programs**. Until then every tile shows, and the Live Activity shows an orb that opens Extras.
 - Buttons dip when pressed, alerts grow in with a spring, the clock's digits roll, and panels open as one Liquid Glass sheet.
 
 ## Clicks and gestures
@@ -54,7 +54,7 @@ A vertical bar of Liquid Glass capsules floats over the wallpaper along the left
 
 Mullion's own right-clicks are shortcuts: each is also a plain click away, mostly at a panel's end. Right-click a tile (Option + right-click on one that uses right-click itself) to remove, add or reorder widgets. They are also in **Settings > Styles & Widgets > Bar**, with each widget's [options](https://github.com/olujicz/omniwm-mullion/blob/main/docs/options.md). Your `shell.luau` may set its own `leading` or `trailing` list; it replaces Mullion's, so new widgets appear only once you add them.
 
-To add in **Add Widget…**, on the same glass tile: **Weather**, the **Column map** of the active workspace, **Menu bar apps** (any running app's menu bar item, OmniWM 0.9.5), and OmniWM's own widgets such as Calendar, World Clock and Active Window.
+**Add Widget…**, on the same glass tile, also offers **Weather**, the **Column map** of the active workspace, **Menu bar apps** (any running app's menu bar item, OmniWM 0.9.5), and OmniWM's own widgets such as Calendar, World Clock and Active Window.
 
 ### Commands for shortcuts
 

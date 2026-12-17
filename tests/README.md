@@ -47,7 +47,8 @@ Grow the fake only as far as a test needs: a widget that reads a new
 - **A new widget is smoke-tested for free** (`widgets-smoke.test.luau`);
   add a widget test when it has logic: what shows when, what a click does.
 - **What tests cannot see** (look, motion, hover, the real panel opening)
-  needs a check on screen: `tools/scenario.sh` puts the style in a state to
-  check, and the README lists what to look at after a change to the card.
+  needs a check on screen. `tools/scenario.sh` puts the style in a state to
+  check. [CONTRIBUTING.md](../CONTRIBUTING.md#checking-the-meeting-card)
+  lists what to look at after a change to the card.
 - Keep it plain: assertions on keys and calls, no snapshot files, no new
   test framework.
