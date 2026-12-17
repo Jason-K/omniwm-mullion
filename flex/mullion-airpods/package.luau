@@ -4,7 +4,7 @@ return {
     format = 1,
     kind = "flex",
     name = "mullion-airpods",
-    version = "1.0.0",
+    version = "1.0.1",
     api = 1,
     author = "olujicz",
     license = "GPL-2.0-only",
@@ -12,4 +12,5 @@ return {
     tags = { "mullion", "airpods", "pods-control", "noise cancellation" },
     title = "Mullion AirPods",
     summary = "AirPods Listening Mode and Conversation Awareness in Mullion's sound panel, with pods-control.",
+    previews = { "sound-panel.png" },
 }
