@@ -9,7 +9,7 @@
 ### Changed
 
 - **Community previews** are wide close-ups that fill the gallery's preview strip: the meeting card, the bar across the top over the menu bar, the bar's four looks, the Sound panel and the workspaces. The tall shots of the whole bar stay in the README.
-- The docs suggest a 40-point bar across the top (`overlappingMenuBar`).
+- The docs say Mullion is made for a side bar and also works across the top, over the menu bar, best 40 points high (`overlappingMenuBar`).
 
 ## 0.6.0 (2026-12-17)
 
