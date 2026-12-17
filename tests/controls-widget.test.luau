@@ -208,4 +208,49 @@ do
     host.look.bluetoothIcon = prevBtIcon
 end
 
+-- AirPods listening modes: the tick moves only when OmniWM took the Flex
+-- command, which it refuses with an error after too many.
+do
+    host.reset()
+    local noise = host.lib("mullion/noise-control")
+    local listening = host.lib("mullion/listening")
+    local pods = host.ctx({ outputs = { { id = "1", name = "AirPods Pro", default = true, transport = "bluetooth",
+        kind = "airpodspro" } }, vars = {
+        ["mullion.airpods"] = host.encode({ device = "AirPods Pro", mode = "off", modes = { "off", "transparency" },
+            at = host.now }),
+        ["mullion.airpodsCommands"] = host.encode({ version = 2, at = host.now }) } })
+    pods.state.listeningOpen = true
+    local row = host.find(noise.section(pods, 300), "mode:transparency")
+    host.flexLeft = 0
+    host.check("noise: refused command", (pcall(row.onClick, pods)), false)
+    host.check("noise: refused, no tick", listening.shown(pods, noise.reading(pods), "mode"), "off")
+    host.reset()
+    row.onClick(pods)
+    host.check("noise: taken, ticked", listening.shown(pods, noise.reading(pods), "mode"), "transparency")
+end
+
+-- The clock's rule above the date is as firm as the bar's other rules, also
+-- over app windows (auto-hide).
+do
+    local glass = host.lib("mullion/glass")
+    local bar = host.ctx({ clock = "09:41", date = "Thu 17 Dec", bar = { style = { vertical = true, autoHide = true } } })
+    local pills = host.lib("mullion/pills")
+    local rule = nil
+    local shown = pills.clockBar(bar, { time = "09:41", date = "Thu 17 Dec", hour = "09", minute = "41", showDate = true })
+    local function walk(node)
+        if type(node) ~= "table" then
+            return
+        end
+        if node.decorative and node.fill then
+            rule = node
+        end
+        for _, child in ipairs(node) do
+            walk(child)
+        end
+    end
+    walk(shown)
+    host.check("clock: over a window", glass.overWindow(bar), true)
+    host.check("clock: rule", rule and rule.fill, glass.separatorFor(bar))
+end
+
 host.done("controls-widget")

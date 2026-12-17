@@ -187,6 +187,24 @@ do
     host.check("pill: PUT", host.calls[#host.calls][4], '{"brightness":55}')
 end
 
+-- Lid open, the monitor is the main display: the pill sets the monitor
+-- (through Dimmerly), not the built-in display macOS can dim.
+do
+    host.reset()
+    host.clock = 310
+    host.store.dimmerlyKey = KEY
+    local ctx = host.ctx({ brightness = { available = false, value = 0, mainDisplayId = PHILIPS, displays = {
+        { id = BUILT_IN, name = "Built-in", value = 50, available = true },
+        { id = PHILIPS, name = "PHL 276E8V", value = 0, available = false } } } })
+    local panel = function()
+        return controlCenter.panel(host.look, ctx, { w = 308 }, 0, 0)
+    end
+    panel()
+    answer(1, { { uuid = PHILIPS, name = "PHL 276E8V", brightness = 30, builtIn = false } })
+    host.check("pill: the main display", host.find(panel(), "cc-display-brightness-" .. PHILIPS) ~= nil, true)
+    host.check("pill: not the built-in one", host.find(panel(), "cc-display-brightness-" .. BUILT_IN), nil)
+end
+
 -- Connecting: a fresh Control Center, no key yet.
 local function connecting(clock: number)
     host.reset()

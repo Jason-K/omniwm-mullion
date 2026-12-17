@@ -4,8 +4,7 @@
 --
 -- Modified by olujicz: 2026-12-08 to 2026-12-14. Based on the sections of
 -- OmniWM's Default system stats widget (widgets/system-stats), changed to:
--- Mullion's unified macOS 27 System Stats popover, through OmniWM's
--- look.systemStatsSection hook: single smoky Liquid Glass sheet with hairline
+-- Mullion's unified macOS 27 System Stats popover: single smoky Liquid Glass sheet with hairline
 -- dividers (added in look.systemStatsPanel), 28×28 circular host badge, full-
 -- width meters, network sparkline with colour key and stable tabular rates,
 -- accurate "Not charging" battery status, and OmniWM 0.9.5's detail feeds

@@ -5,18 +5,25 @@
 -- Run: luau tests/slider-drag.test.luau
 --
 -- OmniShell's omniwm global is stood in for: omniwm.run records each command
--- (the CLI's globals are read-only, so setPercent gets it as its environment).
+-- and omniwm.after each timer (the CLI's globals are read-only, so the two
+-- functions that use it get it as their environment).
 
 local drag = require("../styles/mullion/lib/mullion/slider-drag")
 
 local ran = {}
-setfenv(drag.setPercent, setmetatable({
+local timers = {}
+local env: any = setmetatable({
     omniwm = {
         run = function(command: string)
             ran[#ran + 1] = command
         end,
+        after = function(seconds: number, callback: () -> ())
+            timers[#timers + 1] = { seconds = seconds, callback = callback }
+        end,
     },
-}, { __index = _G }) :: any)
+}, { __index = _G })
+setfenv(drag.setPercent, env)
+setfenv(drag.handler, env)
 
 local failures = 0
 local function check(name: string, got, want)
@@ -120,6 +127,19 @@ do
     check("settled: holds within the second", drag.level(owner.state, "level", 0.2), 0.7)
     owner.state["level:settled"].at = os.clock() - 1.05
     check("settled: expires just after the second", drag.level(owner.state, "level", 0.2), 0.2)
+end
+
+-- The hold ends by itself: a redraw (a state change) comes once it is over,
+-- also when the system reports nothing new.
+do
+    local owner, _, send = slider()
+    send("changed", 0.7)
+    table.clear(timers)
+    send("ended", 0.7)
+    check("settled: one redraw planned", #timers, 1)
+    check("settled: after the hold", timers[1].seconds > 1, true)
+    timers[1].callback()
+    check("settled: state changed", owner.state["level:woke"] ~= nil, true)
 end
 
 -- reset forgets both the drag and the settled level.

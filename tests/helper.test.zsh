@@ -333,8 +333,8 @@ meetings_key=
 meetings_refresh >/dev/null
 check "old database" "$($JQ -r '[.meetings[].title] | join(",")' <<<"$meeting_reading")" "Standup"
 
-# Alerts: once per meeting; the meeting card for the first, a notification
-# for others at the same time, and a notification without the card.
+# Alerts: once per meeting; one meeting card for all that are due, and a
+# notification for each without the card.
 CALENDAR_DB=$DB
 calendar_checked=
 meetings_key=
@@ -361,7 +361,18 @@ check "card rechecked once" "$(grep -c 'shell trigger live alert' $CALLS)" "2"
 check "card recheck done" "$card_recheck" "0"
 check "card reading" "$(grep 'shell set mullion.alert' $CALLS | sed 's/^shell set mullion.alert //' | $JQ -r '[.title, .url, (.finish > .start)] | map(tostring) | join(" ")')" \
     "Accepted https://zoom.us/j/4 true"
-check "notification once" "$(wc -l <$NOTES | tr -d ' ')" "2"
+# The others go with the card: the widget knows which are ignored and
+# whether the card is on, so no notification goes past it.
+check "card: the others" "$(grep 'shell set mullion.alert' $CALLS | head -1 | sed 's/^shell set mullion.alert //' | $JQ -r '[.others[].title] | join(",")')" \
+    "Standup,Standup"
+check "card: no notifications" "$(wc -l <$NOTES | tr -d ' ')" "0"
+# What does not fit OmniWM's 4,096 bytes goes without its link.
+: >|$CALLS
+long=https://zoom.us/j/$(printf 'x%.0s' {1..1900})
+meeting_card $now $(( now + 60 )) $long One "k 1" $now $(( now + 60 )) $long Two "k 2" $now $(( now + 60 )) '' "-Three" "k 3"
+card=$(grep 'shell set mullion.alert' $CALLS | sed 's/^shell set mullion.alert //')
+check "card: fits" "$(( ${#card} < 4096 ))" "1"
+check "card: long link dropped" "$($JQ -r '[.others[] | .title + (if has("url") then "+" else "" end)] | join(",")' <<<"$card")" "Two,-Three+"
 
 no_card
 reset_alerts
@@ -390,7 +401,7 @@ exit 1' >|$CTL
 reset_alerts
 : >|$NOTES
 meetings_alert
-check "card busy: no notification" "$(sort $NOTES | paste -sd, -)" "notify Standup,notify Standup"
+check "card busy: no notification" "$(sort $NOTES | paste -sd, -)" ""
 alert_key $(( soon + APPLE_EPOCH )) https://zoom.us/j/4
 card_key=$REPLY
 check "card busy: tried again" "${alerted[$card_key]:-none}" "0"
@@ -548,10 +559,10 @@ TOOL_DIRS=($saved_dirs) TOOL_USE_PATH=$saved_use_path
 saved_notify=$functions[meetings_notify]
 meetings_notify() { noted_detail=$3 }
 osascript() { print -r -- '9:00 AM–9:30 AM' }
-meeting_alert 1796652000 1796653800 https://zoom.us/j/5 Standup 0
+meeting_notice 1796652000 1796653800 https://zoom.us/j/5 Standup
 check "notify: the user's clock" "$noted_detail" '9:00 AM–9:30 AM · Zoom'
 osascript() { return 1 }
-meeting_alert 1796652000 1796653800 https://zoom.us/j/6 Standup 0
+meeting_notice 1796652000 1796653800 https://zoom.us/j/6 Standup
 strftime -s from %H:%M 1796652000
 strftime -s to %H:%M 1796653800
 check "notify: no answer" "$noted_detail" "$from–$to · Zoom"

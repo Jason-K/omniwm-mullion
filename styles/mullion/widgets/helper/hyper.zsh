@@ -76,6 +76,7 @@ hyper_off() {
     publish mullion.hyper "{\"enabled\":$on,\"hyper\":false}"
 }
 hyper_start() {
+    local had=$hyper_pid
     hyper_checked=$SECONDS
     [[ -n $hyper_announced ]] || { hyper_off && hyper_announced=1 }
     [[ -n $hyper_enabled ]] || return 0
@@ -88,7 +89,12 @@ hyper_start() {
         kill $hyper_pid 2>/dev/null
     fi
     hyper_pid=
-    [[ -n $MH && -n ${mh_features[watch-hyper]:-} && -n $ctl ]] || return 1
+    if [[ -z $MH || -z ${mh_features[watch-hyper]:-} || -z $ctl ]]; then
+        # The watcher that ran may have gone while Hyper was held: without
+        # another to say so, the hints would stay. Tried again if it fails.
+        [[ -n $had ]] && { hyper_off || hyper_announced= }
+        return 1
+    fi
     "$MH" watch-hyper "$ctl" "$shortcuts_hyper" </dev/null >/dev/null 2>&1 &
     hyper_pid=$!
     hyper_key_running=$want

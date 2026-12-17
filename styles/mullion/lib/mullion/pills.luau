@@ -510,7 +510,7 @@ function pills.clockBar(ctx, m)
     if m.showDate then
         local weekday, monthDay = dayParts(ctx, m.date)
         props[#props + 1] = ui.box{ w = 1, h = 3 }
-        props[#props + 1] = glass.divider(ctx, glass.insetSpan(w))
+        props[#props + 1] = glass.insetRule(ctx, w)
         props[#props + 1] = ui.box{ w = 1, h = 3 }
         props[#props + 1] = ui.text{ text = weekday, size = smallSize, weight = "medium",
             color = IDLE_HINT, maxWidth = w - 2 }

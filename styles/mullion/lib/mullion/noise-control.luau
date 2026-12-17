@@ -103,11 +103,13 @@ local function block(ctx: Context, band: { [any]: any }, inner: number, title: s
             radius = glass.MENU.rowRadius, hover = glass.HOVER,
             appear = entrance(#band),
             onClick = function(next)
+                -- First, as OmniWM may refuse it with an error: then no tick
+                -- moves to a mode that was never asked for.
+                omniwm.invokeFlexCommand(command .. entry.id)
                 if type(next.state.listeningPending) ~= "table" then
                     next.state.listeningPending = {}
                 end
                 next.state.listeningPending[field] = { value = entry.id, at = os.clock() }
-                omniwm.invokeFlexCommand(command .. entry.id)
                 -- Redraw once the click stops pending (listening.shown), in
                 -- case no new reading arrives to do it: the widget redraws
                 -- on timed updates only once a minute.

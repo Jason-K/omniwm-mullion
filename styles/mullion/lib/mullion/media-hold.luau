@@ -27,6 +27,8 @@ local ART_GRACE = 1.2
 local PAUSE_GRACE = 0.75
 local PAUSE_DEBOUNCE = 0.25
 local SWITCH_WINDOW = 0.9
+-- How long a pause by hand waits for the player to report it.
+local MANUAL_WINDOW = 2
 
 -- The cover's crossfade, and its fade in and out.
 hold.ART_FADE = 0.24
@@ -46,9 +48,10 @@ function hold.breath(prefix: string, artwork: string, depth: number): Pulse
 end
 
 -- Marks a pause made by hand (a click on play/pause), shown at once instead
--- of held. Cleared once the player plays again.
+-- of held. The player still reports playing for a moment after the click;
+-- cleared once it plays again, or keeps playing for MANUAL_WINDOW seconds.
 function hold.pauseByHand(state: { [string]: any })
-    state.mediaManualPause = true
+    state.mediaManualPause = os.clock()
 end
 
 -- A click handler that plays or pauses: runs `command` (the player's
@@ -92,7 +95,10 @@ end
 
 local function pauseHold(state: { [string]: any }, h: any, playing: boolean, now: number): boolean
     if playing then
-        state.mediaManualPause = nil
+        local clicked = state.mediaManualPause
+        if clicked and (h.playing == false or now - clicked > MANUAL_WINDOW) then
+            state.mediaManualPause = nil
+        end
         h.pauseUntil, h.pauseExpired = nil, nil
         return true
     end

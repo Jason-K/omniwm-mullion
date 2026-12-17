@@ -69,6 +69,12 @@ function drag.handler(key: string, apply: (number) -> (), live: boolean?)
                 local final = value or (if type(last) == "number" then last else nil)
                 if final ~= nil then
                     owner.state[sk] = { value = final, at = os.clock() }
+                    -- Redraw once the hold is over, in case no new reading
+                    -- comes to do it (the display refused the level).
+                    local state = owner.state
+                    omniwm.after(SETTLE_SECONDS + 0.05, function()
+                        state[key .. ":woke"] = os.clock()
+                    end)
                 else
                     owner.state[sk] = nil
                 end

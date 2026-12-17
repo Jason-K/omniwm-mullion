@@ -153,8 +153,8 @@ links.JOIN_BEFORE = JOIN_BEFORE
 -- (JOIN_BEFORE before the start until the end), the earliest that
 -- agenda.isNext shows, so the shortcut joins the meeting the card and the
 -- live tile show; failing that, the latest-starting one still on. nil when
--- none.
-function links.current(ctx, now: number?): any
+-- none. `skip` says which meetings to leave out (meetings.current).
+function links.current(ctx, now: number?, skip: ((any) -> boolean)?): any
     local list = links.list(ctx)
     if not list then
         return nil
@@ -164,6 +164,7 @@ function links.current(ctx, now: number?): any
     for _, meeting in list do
         if type(meeting.url) == "string" and type(meeting.start) == "number" and type(meeting.finish) == "number"
             and links.service(meeting.url) ~= nil
+            and not (skip and skip(meeting))
             and meeting.start - JOIN_BEFORE <= at and at < links.ends(meeting) then
             if agenda.isNext({ start = meeting.start, ["end"] = links.ends(meeting) }, at, JOIN_BEFORE, JOIN_BEFORE) then
                 if shown == nil or meeting.start < shown.start then
@@ -180,7 +181,8 @@ end
 -- The meeting alert: when the meeting card (meetings.alertCard) shows and
 -- what it says. A minute before a meeting with a call, the helper
 -- (widgets/helper, meeting_card in meetings.zsh) publishes the meeting as
--- the shell value mullion.alert, { at, title, start, finish, url }, then
+-- the shell value mullion.alert, { at, title, start, finish, url, others }
+-- (others: the meetings due with it, [{ title, start, finish, url }]), then
 -- runs "shell trigger live alert": the Live Activity capsule's panel opens
 -- beside it (see "Opening the card" below), and shows the card instead of
 -- Now Playing while the alert is fresh. Tested by
@@ -194,28 +196,57 @@ export type Alert = {
     finish: number, -- when it is over: its end, or 15 minutes in without one (links.ends)
     url: string?, -- a call link of a known service (links.service), else nil
     service: string?, -- as links.service names it
+    also: string?, -- the titles of the meetings due with it
 }
 
--- The alert the helper published, or nil when there is none or it is not
--- one. A link of an unknown service is dropped, as everywhere else: Join
--- opens only the calls the calendar panel would.
-function links.alert(ctx): Alert?
-    local value = vars.read(ctx, "mullion.alert")
-    if not value or type(value.at) ~= "number" or type(value.start) ~= "number"
-        or type(value.finish) ~= "number" then
+-- One meeting of the alert published `at`, or nil when it is not one. A
+-- link of an unknown service is dropped, as everywhere else: Join opens only
+-- the calls the calendar panel would.
+local function alertOf(value: any, at: number): Alert?
+    if type(value) ~= "table" or type(value.start) ~= "number" or type(value.finish) ~= "number" then
         return nil
     end
     local title = if type(value.title) == "string" and value.title ~= "" then value.title else "Meeting"
     local url = if type(value.url) == "string" then value.url else nil
     local service = if url then links.service(url) else nil
     return {
-        at = value.at,
+        at = at,
         title = title,
         start = value.start,
         finish = links.ends({ start = value.start, finish = value.finish }),
         url = if service then url else nil,
         service = service,
+        also = nil,
     }
+end
+
+-- The alert the helper published, or nil when there is none. Of meetings due
+-- together it is the first that `skip` (the ignored ones) does not leave out.
+function links.alert(ctx, skip: ((Alert) -> boolean)?): Alert?
+    local value = vars.read(ctx, "mullion.alert")
+    if not value or type(value.at) ~= "number" then
+        return nil
+    end
+    local due = { value }
+    if type(value.others) == "table" then
+        table.move(value.others, 1, #value.others, 2, due)
+    end
+    local first: Alert? = nil
+    local also = {}
+    for _, one in due do
+        local alert = alertOf(one, value.at)
+        if alert and not (skip and skip(alert)) then
+            if first then
+                also[#also + 1] = alert.title
+            else
+                first = alert
+            end
+        end
+    end
+    if first and #also > 0 then
+        first.also = table.concat(also, ", ")
+    end
+    return first
 end
 
 -- How long after the helper published it the card is still what the Live

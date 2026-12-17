@@ -42,10 +42,6 @@ local function pressureName(pressure: string): string
     return if pressure == "warning" then "Warning" else "Critical"
 end
 
-local function speed(ctx: Context, bytes: number?): string
-    return ctx.format.bytes(bytes or 0, "file") .. "/s"
-end
-
 local function batteryStatus(ctx: Context): string
     local power = ctx.data.power
     if power and power.charged then
@@ -127,9 +123,8 @@ function statsModel.read(look: any, ctx: Context)
             and string.format("%s°C", ctx.format.number(metric.temperature, 0)) or nil
     end
     local history = data.networkHistory
-    m.network = { down = speed(ctx, data.network and data.network.down), up = speed(ctx, data.network and data.network.up),
-        total = history and string.format("↓%s ↑%s", ctx.format.bytes(history.received, "file"),
-            ctx.format.bytes(history.sent, "file")) or "…" }
+    m.network = { total = history and string.format("↓%s ↑%s", ctx.format.bytes(history.received, "file"),
+        ctx.format.bytes(history.sent, "file")) or "…" }
     if history and #history.down >= 2 then
         local top = 1024
         for _, value in history.down do

@@ -110,6 +110,20 @@ do
     local backWin = nav.resolveWindow(lengths, gap, viewport, cue, st, 1, "ws-1")
     check("resolve reveals ws 1 first", backWin.first, 1)
     check("resolve reveals ws 1 last", backWin.last, 4)
+
+    -- The focused tile grows past the edge of the window: it is revealed.
+    -- Scrolled away from, it stays hidden when another tile grows.
+    local grow: { [string]: any } = {}
+    local row = { 50, 50, 50, 50, 60, 50, 50 }
+    local before = nav.resolveWindow(row, 4, 300, 24, grow, 5, "ws-5")
+    check("grow: in view before", before.first <= 5 and before.last >= 5, true)
+    row[5] = 90
+    local after = nav.resolveWindow(row, 4, 300, 24, grow, 5, "ws-5")
+    check("grow: still in view", after.first <= 5 and after.last >= 5, true)
+    grow.workspaceViewFirst = 1
+    check("grow: scroll kept", nav.resolveWindow(row, 4, 300, 24, grow, 5, "ws-5").first, 1)
+    row[7] = 60
+    check("grow: scroll kept on a redraw", nav.resolveWindow(row, 4, 300, 24, grow, 5, "ws-5").first, 1)
 end
 
 -- Overflow cues: each is at least a 20 pt button (the kit's smallest click

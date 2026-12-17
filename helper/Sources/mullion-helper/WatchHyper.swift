@@ -214,7 +214,10 @@ private final class HyperWatcher {
   }
 
   /// A listen-only head tap with its run loop source, or nil without
-  /// Input Monitoring (or when the source cannot be made).
+  /// Input Monitoring (or when the source cannot be made). It sits where
+  /// events enter the window server: OmniWM swallows the Hyper trigger in a
+  /// session tap, and one it adds later goes ahead of ours there. The session
+  /// tap is for a macOS that refuses the first.
   func makeTap() -> (CFMachPort, CFRunLoopSource)? {
     let events: CGEventMask =
       (1 << CGEventType.flagsChanged.rawValue)
@@ -226,13 +229,14 @@ private final class HyperWatcher {
       }
       return unsafe Unmanaged.passUnretained(event)
     }
-    guard
-      let tap = unsafe CGEvent.tapCreate(
-        tap: .cgSessionEventTap, place: .headInsertEventTap,
+    func create(_ location: CGEventTapLocation) -> CFMachPort? {
+      unsafe CGEvent.tapCreate(
+        tap: location, place: .headInsertEventTap,
         options: .listenOnly, eventsOfInterest: events,
         callback: callback,
         userInfo: Unmanaged.passUnretained(self).toOpaque())
-    else { return nil }
+    }
+    guard let tap = create(.cghidEventTap) ?? create(.cgSessionEventTap) else { return nil }
     guard let source = CFMachPortCreateRunLoopSource(nil, tap, 0) else {
       CFMachPortInvalidate(tap)
       return nil

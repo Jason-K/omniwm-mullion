@@ -799,4 +799,56 @@ do
     check("media trigger: once", #host.calls, 1)
 end
 
+-- Two meetings due together share the card: it names the other, Ignore goes
+-- on to it in the open panel, and the second Ignore closes the panel.
+do
+    local t = later(600)
+    local function due(name: string, url: string)
+        return { title = name, start = t + 60, finish = t + 1800, url = url }
+    end
+    local alert: any = due("Standup", URL_A)
+    alert.at, alert.others = t, { due("Review", URL_B) }
+    local ctx = host.ctx({ vars = { ["mullion.alert"] = host.encode(alert) } })
+    host.reset()
+    live.trigger(ctx, { name = "alert" })
+    local shared = live.popout(ctx)
+    check("due together: first card", find(shared, "title").text, "Standup")
+    check("due together: names the other", find(shared, "also").text, "Also starting: Review")
+    table.clear(host.calls)
+    find(shared, "dismiss").onClick(ctx)
+    check("due together: the panel stays", #host.calls, 0)
+    shared = live.popout(ctx)
+    check("due together: second card", find(shared, "title").text, "Review")
+    check("due together: nothing else", find(shared, "also"), nil)
+    find(shared, "dismiss").onClick(ctx)
+    check("due together: closes", host.calls[1] and host.calls[1][2], "shell toggle live")
+    host.reset()
+end
+
+-- The join shortcut skips an ignored meeting.
+do
+    local t = later(600)
+    local ctx = host.ctx({ vars = { ["mullion.meetings"] = host.encode({ at = t,
+        meetings = { { start = t + 60, finish = t + 1800, title = "Standup", url = URL_A } } }) } })
+    host.reset()
+    meetings.ignore({ title = "Standup", start = t + 60, finish = t + 1800, url = URL_A })
+    live.trigger(ctx, { name = "join" })
+    check("join: not an ignored meeting", host.calls[1] and host.calls[1][1], "log")
+    host.reset()
+end
+
+-- Three overlapping events: the tile and the card are about the alerted one,
+-- also when one without a call starts at the same time and is listed first.
+do
+    local t = later(600)
+    local ctx = host.ctx({ calendar = calendar({ event("A", "Workshop", t - 900), event("C", "Lunch", t + 60),
+        event("B", "Standup", t + 60) }), vars = {
+        ["mullion.meetings"] = host.encode({ at = t, meetings = {
+            { start = t + 60, finish = t + 1860, title = "Standup", url = URL_B } } }),
+        ["mullion.alert"] = host.encode({ at = t, title = "Standup", start = t + 60, finish = t + 1860, url = URL_B }) } })
+    local shown = meetings.shown(ctx)
+    check("overlapping: the alerted meeting", shown and shown.title, "Standup")
+    check("overlapping: its alert", shown and shown.alertAt, t)
+end
+
 host.done("live-widget")

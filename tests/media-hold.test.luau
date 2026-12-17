@@ -190,6 +190,26 @@ do
     check("later pause held", hold.media(ctx, "live", media({ playing = false })).playing, true)
 end
 
+-- The widget redraws between the click and the player's report: the pause by
+-- hand still counts, but not for ever.
+do
+    now = 1000
+    local ctx = context()
+    hold.media(ctx, "live", media())
+    hold.pauseByHand(ctx.state)
+    now = 1000.1
+    hold.media(ctx, "live", media())
+    now = 1000.3
+    check("hand pause: at once after a redraw", hold.media(ctx, "live", media({ playing = false })).playing, false)
+    now = 1010
+    ctx = context()
+    hold.media(ctx, "live", media())
+    hold.pauseByHand(ctx.state)
+    now = 1013
+    hold.media(ctx, "live", media())
+    check("hand pause: given up", ctx.state.mediaManualPause, nil)
+end
+
 -- Views keep their holds apart.
 do
     now = 1000

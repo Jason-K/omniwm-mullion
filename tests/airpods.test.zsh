@@ -240,7 +240,13 @@ check "off: device file gone" "$([[ -e $AIRPODS_DEVICE_FILE ]] && print kept || 
 check "off by option" "$(OMNIWM_PROVIDER_OPTIONS='{"noiseControl":false}' zsh -c 'source "$1"; print -r -- ${airpods_enabled:-off}' zsh $ROOT/styles/mullion/widgets/helper/provider.zsh)" "off"
 airpods_enabled=1
 
-# Next reading: soon while no AirPods answer, later while they do.
+# Next reading: soon after one that fails once (a Bluetooth hiccup), later
+# when they keep failing.
+airpods_settle_until=0
+airpods_apply "$STATE" >/dev/null
+airpods_apply '{"error":"no-device"}' >/dev/null
+check "hiccup: read again soon" "$(( next_airpods - SECONDS <= AIRPODS_POLL ))" "1"
+airpods_settle_until=0
 airpods_apply '{"error":"no-device"}' >/dev/null
 check "idle poll" "$(( next_airpods - SECONDS > 4 && next_airpods - SECONDS <= AIRPODS_IDLE_POLL ))" "1"
 # Just after the orb asked (AirPods became the output), a failed reading is

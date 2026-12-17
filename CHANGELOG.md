@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+Approve **Mullion helper** again after updating: its provider changed.
+
+### Changed
+
+- **Meetings at the same time share one card.** It names the others, and
+  **Ignore** goes on to the next one. Until now the others came as macOS
+  notifications, even ignored ones or with the card turned off.
+
+### Fixed
+
+- **Join** (`omniwmctl shell trigger live join`) no longer joins a meeting you
+  ignored, and the card finds its meeting among three overlapping ones.
+- Control Center's **Display** pill sets the main display, also when that is
+  an external monitor and the built-in display is on.
+- The active workspace stays in view when it grows on a bar too short for
+  all workspaces.
+- The AirPods orb comes back within seconds after a failed reading, not after
+  five minutes, and its menu ticks a mode only once it was asked for.
+- A pause by hand shows at once, also when the bar redraws in between.
+- A slider goes back to the real level when the display or device refuses the
+  new one.
+- Shortcut hints no longer stay on when mullion-helper is removed while Hyper
+  is held.
+- The line above the clock's date is easier to see on a bar that auto-hides.
+- `tools/autohide.sh` keeps a linked `shell.luau` a link, keeps its
+  permissions, and handles `;` between settings.
+
+### mullion-helper (next release)
+
+- Shortcut hints keep working with Caps Lock as Hyper after OmniWM sets up its
+  shortcuts again.
+
 ## 0.4.1 (2026-12-16)
 
 ### Changed

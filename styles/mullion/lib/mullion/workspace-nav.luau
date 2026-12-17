@@ -156,7 +156,10 @@ end
 
 -- Resolves the current overflow slice from persisted `state`: preserves the
 -- user's manual scroll position across unrelated redraws, and auto-reveals
--- `focusedIndex` on initial overflow or whenever the focused workspace changes.
+-- `focusedIndex` on initial overflow, whenever the focused workspace changes,
+-- and when it was in view but no longer fits there (a tile grew, the bar got
+-- shorter). workspaceViewShownAt is the `first` it was last in view at: a
+-- scroll changes `first`, so one that hides the focused tile stands.
 function nav.resolveWindow(lengths: { number }, stepGap: number, viewport: number, cueSpan: number,
     state: { [string]: any }, focusedIndex: number?, focusedId: string?): OverflowWindow
     local limit = nav.maxFirst(lengths, stepGap, viewport, cueSpan)
@@ -166,7 +169,9 @@ function nav.resolveWindow(lengths: { number }, stepGap: number, viewport: numbe
     local first = if type(savedFirst) == "number" then math.clamp(math.floor(savedFirst), 1, limit) else 1
     local win = nav.windowAt(lengths, stepGap, viewport, cueSpan, first)
 
-    if (isInitial or focusedChanged) and focusedIndex ~= nil then
+    local pushedOut = savedFirst == state.workspaceViewShownAt
+
+    if (isInitial or focusedChanged or pushedOut) and focusedIndex ~= nil then
         if focusedIndex < win.first then
             win = nav.windowAt(lengths, stepGap, viewport, cueSpan, math.clamp(focusedIndex, 1, limit))
         elseif focusedIndex > win.last then
@@ -184,6 +189,8 @@ function nav.resolveWindow(lengths: { number }, stepGap: number, viewport: numbe
 
     state.workspaceViewFirst = win.first
     state.workspaceViewFocusedId = focusedId
+    local inView = focusedIndex ~= nil and focusedIndex >= win.first and focusedIndex <= win.last
+    state.workspaceViewShownAt = if inView then win.first else nil
     return win
 end
 

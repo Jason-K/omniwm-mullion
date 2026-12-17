@@ -30,7 +30,6 @@ local pills = require("./mullion/pills")
 local workspaceHooks = require("./mullion/workspace-hooks")
 -- The command palette in the same glass (lib/mullion/palette.luau).
 local palette = require("./mullion/palette")
-local systemStats = require("./mullion/system-stats")
 local weatherPanel = require("./mullion/weather-panel")
 -- Panel titles, section labels and list rows (lib/mullion/parts.luau).
 local parts = require("./mullion/parts")
@@ -448,12 +447,6 @@ local hooks = {
     bluetoothBar = pills.anchor,
     mediaBar = pills.anchor,
     volumeBar = pills.anchor,
-
-    -- The system stats panel's sections
-    -- (lib/mullion/system-stats.luau).
-    systemStatsSection = function(ctx, kind, m, width)
-        return systemStats.section(L, ctx, kind, m, width)
-    end,
 
     -- Hidden unless System Stats' "button" option is on
     -- (widgets/system-stats/settings.luau): then nil lets the widget draw its

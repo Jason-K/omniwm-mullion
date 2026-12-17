@@ -308,6 +308,18 @@ MH=$WORK/watch-hyper-ctl mh_key=$MH
 (cd $WORK && CTL=./omniwmctl && hyper_start && for i in {1..100}; do [[ -s $WORK/hyper-ctl ]] && break; zselect -t 3; done; kill $hyper_pid)
 check "watcher: absolute omniwmctl" "$(cat $WORK/hyper-ctl 2>/dev/null)" "${WORK:A}/omniwmctl"
 CTL=$saved_ctl
+# One that ran and has no successor (mullion-helper removed) leaves Hyper
+# released: it may have gone while Hyper was held.
+saved_publish=$functions[publish]
+publish() { print -r -- "$*" >>$WORK/hyper-off }
+: >|$WORK/hyper-off
+sleep 30 &
+hyper_pid=$! hyper_key_running=old hyper_announced=1 MH=
+hyper_start
+check "watcher: gone, Hyper released" "$(<$WORK/hyper-off)" 'mullion.hyper {"enabled":true,"hyper":false}'
+hyper_start
+check "watcher: gone, said once" "$(wc -l <$WORK/hyper-off | tr -d ' ')" "1"
+functions[publish]=$saved_publish
 MH= mh_key= mh_features=()
 functions[refresh]=$saved
 

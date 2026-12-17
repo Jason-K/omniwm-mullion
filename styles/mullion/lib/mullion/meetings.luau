@@ -38,10 +38,6 @@ end
 -- the calendar panel's Join button does (it reads meetings.JOIN_BEFORE).
 meetings.JOIN_BEFORE = links.JOIN_BEFORE
 
--- The meeting to join now: the one the card and the live tile show, else
--- one still on (see links.luau, and "The current meeting" in agenda.luau).
-meetings.current = links.current
-
 -- The call link for one of OmniWM's calendar events (see links.luau).
 meetings.link = links.link
 
@@ -146,6 +142,13 @@ function meetings.ignored(m: Meeting): boolean
     return false
 end
 
+-- The meeting to join now: the one the card and the live tile show, else
+-- one still on (see links.luau, and "The current meeting" in agenda.luau),
+-- never an ignored one.
+function meetings.current(ctx: Context): any
+    return links.current(ctx, nil, meetings.ignored)
+end
+
 -- Ignores `m` until it ends: the Live Activity shows no tile and no card for
 -- it. The calendar panel still lists it, with Join.
 function meetings.ignore(m: { read title: string, read start: number, read finish: number, read url: string? })
@@ -228,7 +231,8 @@ function meetings.shown(ctx: Context): Shown?
                 end
                 if first == nil then
                     first, firstUrl = event, url
-                elseif not fresh or event.start ~= first.start then
+                elseif not fresh or event.start > fresh.start then
+                    -- Past the alert's start too: its event is not here.
                     break
                 end
             end
@@ -255,6 +259,7 @@ export type Card = {
     service: string?,
     at: number?,
     eventId: string?,
+    also: string?, -- the titles of the meetings due with the alert's
 }
 
 -- The card of the meeting the tile shows. Its `at` is the meeting's fresh
@@ -278,10 +283,10 @@ local function cardOpener(): links.Opener
     return opener :: links.Opener
 end
 
--- The published alert, or nil when there is none or its meeting is ignored.
+-- The published alert, or nil when there is none or all its meetings are
+-- ignored.
 local function liveAlert(ctx: Context): links.Alert?
-    local a = links.alert(ctx)
-    return if a and not meetings.ignored(a :: any) then a else nil
+    return links.alert(ctx, meetings.ignored :: any)
 end
 
 -- Opens the card for the published alert when it is due and not open yet
@@ -355,6 +360,10 @@ function meetings.alertCard(ctx: Context, a: Card, close: string)
         text[#text + 1] = look.text{ key = "detail", text = detail, size = 13, color = "secondaryForeground",
             lines = 1, maxWidth = TEXT }
     end
+    if a.also then
+        text[#text + 1] = look.text{ key = "also", text = "Also starting: " .. a.also, size = 13,
+            color = "secondaryForeground", lines = 1, maxWidth = TEXT }
+    end
 
     local buttons: { [any]: any } = { key = "buttons", w = WIDTH, gap = BUTTON_GAP }
     local eventId = a.eventId
@@ -363,6 +372,10 @@ function meetings.alertCard(ctx: Context, a: Card, close: string)
     local dismiss = answer()
     buttons[1] = cardButton("dismiss", "Ignore", nil, false, width, function(clicked: Context)
         meetings.ignore(a)
+        local other = if at ~= nil then liveAlert(clicked) else nil
+        if other and other.at == at then
+            return -- due with it: the open panel goes on to its card
+        end
         dismiss(clicked)
     end, "Ignore this meeting: hides its tile and alert")
     if eventId then

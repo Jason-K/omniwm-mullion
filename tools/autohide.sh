@@ -30,10 +30,13 @@ python=$(command -v python3 || true)
 result=$("$python" - "$mode" "$config" <<'PY'
 import os
 import re
+import shutil
 import sys
 import tempfile
 
-mode, path = sys.argv[1], sys.argv[2]
+# A shell.luau that is a link (dotfiles) stays one: the file it points to is
+# rewritten, with its permissions.
+mode, path = sys.argv[1], os.path.realpath(sys.argv[2])
 
 MANAGED_KEYS = ("autoHide", "transparentBackground", "backgroundOpacity")
 ON_ENTRIES = (
@@ -241,7 +244,7 @@ def edit_workspace_bar_body(body: str, indent: str, target: str) -> str:
             return "\n" + lines + indent
         if "\n" not in out:
             # Convert single-line non-empty table to multi-line cleanly
-            inner = stripped.rstrip(",")
+            inner = stripped.rstrip(",; \t")
             return f"\n{lines}{item_indent}{inner},\n{indent}"
         # Multi-line table: insert right after the opening newline
         if out.startswith("\n"):
@@ -372,6 +375,8 @@ if updated != src or (target == "on" and not os.path.exists(path)):
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(updated)
+        if os.path.exists(path):
+            shutil.copymode(path, tmp)
         os.replace(tmp, path)
     except Exception:
         if os.path.exists(tmp):

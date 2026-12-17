@@ -154,6 +154,9 @@ airpods_published_at=0
 airpods_base=
 airpods_ca=
 airpods_device_saved=$'\n'
+# Whether the last reading succeeded. One that fails right after counts as a
+# hiccup: the next ones come every AIRPODS_POLL seconds again for a while.
+airpods_answered=
 airpods_apply() {
     local -a out
     out=("${(@f)$($JQ -r --argjson at $EPOCHSECONDS 'objects
@@ -176,9 +179,13 @@ airpods_apply() {
     airpods_save_device "${out[7]:-}"
     local wait
     case ${out[2]:-} in
-        '') wait=$AIRPODS_POLL ;;
-        not-installed) wait=$AIRPODS_MISSING_POLL ;;
-        *) (( SECONDS < airpods_settle_until )) && wait=$AIRPODS_POLL || wait=$AIRPODS_IDLE_POLL ;;
+        '') airpods_answered=1 wait=$AIRPODS_POLL ;;
+        not-installed) airpods_answered= wait=$AIRPODS_MISSING_POLL ;;
+        *)
+            [[ -n $airpods_answered ]] && airpods_settle_until=$(( SECONDS + AIRPODS_SETTLE ))
+            airpods_answered=
+            (( SECONDS < airpods_settle_until )) && wait=$AIRPODS_POLL || wait=$AIRPODS_IDLE_POLL
+            ;;
     esac
     next_airpods=$(( SECONDS + wait ))
 }

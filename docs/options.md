@@ -13,7 +13,7 @@ Click the clock for the calendar. It shows the month, then the next event within
 
 The card has a **Join** button from 30 minutes before a Google Meet, Zoom, Teams or Webex call, also when Outlook wrapped the link (Safe Links). A meeting without an end time keeps it for 15 minutes after it starts. The Mullion helper reads the call links from macOS Calendar, through OmniWM's Full Disk Access. When it cannot, the panel says so under the events.
 
-A minute before each call, the Live Activity capsule opens a card like a Calendar notification, with **Join** and **Ignore**, on the focused display. A click elsewhere closes it, as with any popover, and the capsule's panel is Now Playing again; the meeting tile keeps the countdown.
+A minute before each call, the Live Activity capsule opens a card like a Calendar notification, with **Join** and **Ignore**, on the focused display. A click elsewhere closes it, as with any popover, and the capsule's panel is Now Playing again; the meeting tile keeps the countdown. Meetings starting at the same time share the card: it shows one and names the others, and **Ignore** goes on to the next.
 
 Click the meeting tile for its card at any time: **Join** when the meeting has a call, **Calendar** to open the event. **Ignore** hides the meeting: its tile goes away and no alert comes for it, unless it moves to another time. The calendar panel still lists it, with **Join**.
 
@@ -52,7 +52,7 @@ Approve **Mullion helper** under **Settings > Network & Permissions > Programs**
 
 - **Control Center** (`control-center`) has no options. With a monitor macOS can't dim, **Display** offers **Connect Dimmerly…**; see [External monitor brightness](optional-dependencies.md#external-monitor-brightness-dimmerly).
 - **Notifications** (`notifications`): **Click opens Notification Center** (`native`, off). While it is on, right-click the bell for Mullion's list.
-- **OmniWM** (`omniwm`): **Icon color** (`iconColor`) sets the logo's colour. The layout (Niri or Dwindle) shows under the logo while **Settings > Workspace Bar > Show Layout** is on.
+- **OmniWM** (`omniwm`): **Icon color** (`iconColor`) sets the logo's colour. The layout (Niri or Dwindle) shows under the logo while **Settings > Menu Bar > Show Layout** is on.
 - **Hidden menu bar items** (`tray`): **Show how many items are hidden** (`count`, on). The tile shows while OmniWM's Hidden Bar is on (**Settings > Menu Bar**; needs macOS 27 and Full Disk Access).
 - **Power** (`power`): **Show Lock Screen** (`lock`), **Show Sleep** (`sleep`), **Show Log Out** (`logout`), **Show Restart** (`restart`) and **Show Shut Down** (`shutdown`), all on.
 - **System Stats** (`system-stats`): **Show button on the bar** (`button`, off). It has no menu bar item to follow, so its panel opens from the Live Activity's alerts or `omniwmctl shell toggle system-stats`; Control Center shows the same stats in place.
@@ -62,7 +62,7 @@ Approve **Mullion helper** under **Settings > Network & Permissions > Programs**
 
 ## Workspace labels
 
-Workspaces show their name as text. A number or a short name shows in full; a longer name is smaller and cut to fit (hover for all of it). A text colour set in **Settings > Bar** applies to idle labels. To give them SF Symbols, copy `styles/mullion/lib/mullion/workspaces.luau` to `~/.config/omniwm/shell/lib/mullion/workspaces.luau` and fill it in:
+Workspaces show their name as text. A number or a short name shows in full; a longer name is smaller and cut to fit (hover for all of it). A text colour set in **Settings > Styles & Widgets > Bar** applies to idle labels. To give them SF Symbols, copy `styles/mullion/lib/mullion/workspaces.luau` to `~/.config/omniwm/shell/lib/mullion/workspaces.luau` and fill it in:
 
 ```lua
 return {

@@ -119,6 +119,21 @@ check "custom toggle: status on" "$(run status)" "on"
 check "custom toggle: sets transparentBackground" "$(grep -c 'transparentBackground = false,' $OMNIWM_SHELL_CONFIG)" "1"
 check "custom toggle: sets backgroundOpacity" "$(grep -c 'backgroundOpacity = 0.05,' $OMNIWM_SHELL_CONFIG)" "1"
 
+# ---- one-line table with ";" separators stays valid Lua ----
+print -r -- 'return { profiles = { mullion = { workspaceBar = { position = "left"; } } } }' >|$OMNIWM_SHELL_CONFIG
+run on >/dev/null
+check "semicolon: no stray separator" "$(grep -c ';,' $OMNIWM_SHELL_CONFIG)" "0"
+check "semicolon: key kept" "$(grep -c 'position = "left",' $OMNIWM_SHELL_CONFIG)" "1"
+
+# ---- a linked shell.luau (dotfiles) stays a link, with its permissions ----
+mv $OMNIWM_SHELL_CONFIG $WORK/dotfile.luau
+chmod 644 $WORK/dotfile.luau
+ln -s $WORK/dotfile.luau $OMNIWM_SHELL_CONFIG
+run off >/dev/null
+check "link: kept" "$([[ -L $OMNIWM_SHELL_CONFIG ]] && echo yes || echo no)" "yes"
+check "link: its file changed" "$(grep -c autoHide $WORK/dotfile.luau)" "0"
+check "link: permissions kept" "$(stat -f %Lp $WORK/dotfile.luau)" "644"
+
 # ---- bad usage exits 2 ----
 if run bogus 2>/dev/null; then
     check "bad usage: fails" "ok" "fail"

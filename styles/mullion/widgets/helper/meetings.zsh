@@ -23,8 +23,8 @@
 #   asks the capsule to open its panel with "shell trigger live alert"; see
 #   lib/mullion/meetings.luau), or when
 #   OmniWM cannot show it, a macOS notification (click to join with
-#   terminal-notifier). The card shows one meeting: others starting at the
-#   same time get a notification. url: see
+#   terminal-notifier). Others starting at the same time go out with it: the
+#   card names them, and shows the next one once the first is ignored. url: see
 #   meetings.jq (the running and soonest meetings that fit in 3,800 bytes,
 #   under OmniWM's 4,096-byte limit for a shell value; at most 50). item:
 #   the event's identifier, so Join goes with that event alone (see
@@ -243,8 +243,7 @@ meetings_refresh() {
 # Alert once per meeting, from ALERT_BEFORE seconds before a meeting with a
 # call until ALERT_AFTER seconds after it starts, unless it is over by then.
 # alerted is keyed by start and a digest of start and link (see alert_key),
-# so meetings starting at the same time each get one. The meeting card holds
-# one meeting: the first gets it, the others a notification. jq runs only
+# so meetings starting at the same time are told apart. jq runs only
 # when a meeting not yet alerted is in that window, once for all due
 # meetings: four lines each (start, end, link, title on one line). The
 # alerted file is read again and written under a lock meanwhile, so a second
@@ -291,12 +290,12 @@ meetings_alert() {
 # The due meetings' alerts (see meetings_alert). A meeting is over at its
 # end (meetings.jq works it out); the reading may be a minute old, so that
 # is checked again here. The reading holds each event, so an invite in two
-# calendars is there twice: quiet calendars are left out first, then one
-# alert goes out per start and link, so the copy in an audible calendar
-# still alerts.
+# calendars is there twice: quiet calendars are left out first, then each
+# start and link alerts once, so the copy in an audible calendar still
+# alerts. Those not alerted yet go out together (meetings_show).
 meetings_due() {
-    local start finish url title key card=1 changed= REPLY
-    local -a fields
+    local start finish url title key REPLY
+    local -a fields due
     fields=("${(@f)$($JQ -r --argjson now $EPOCHSECONDS --argjson before $ALERT_BEFORE \
         --argjson after $ALERT_AFTER --argjson quiet "$quiet" "$LOUD"'
         [.meetings[] | select(.start - $now <= $before and $now - .start <= $after) | loud
@@ -311,12 +310,9 @@ meetings_due() {
         fields=("${(@)fields[5,-1]}")
         alert_key $start "$url" || continue
         key=$REPLY
-        [[ ${alerted[$key]:-} == 1 ]] && { card=0; continue }
-        meeting_alert $start $finish "$url" "$title" $card
-        [[ ${alerted[$key]:-} == 1 ]] && changed=1
-        card=0
+        [[ ${alerted[$key]:-} == 1 ]] || due+=($start $finish "$url" "$title" "$key")
     done
-    [[ -n $changed ]] && alerted_save
+    (( ${#due} )) && meetings_show "${due[@]}" && alerted_save
 }
 
 # A meeting's key in alerted, alert_tries and the alerted file ($1: start,
@@ -398,21 +394,31 @@ call_service() {
     esac
 }
 
-# The meeting card ($1: start, $2: end, $3: link, $4: title, $5: its
-# alerted key): publishes the meeting as mullion.alert, then triggers the
-# live widget, which opens its panel for the card unless it is open already
-# (meetings.openCard in lib/mullion/meetings.luau). The alert keeps the
-# `at` of its first try, so trying again neither opens the card twice nor
-# brings back one answered. CARD_CHECK seconds later meetings_alert
-# triggers once more, so the widget can check that the panel did open.
-# OmniWM answers the trigger "not_found" (on stdout) when the live widget is
-# not on the bar; meeting_alert tells that apart from other failures. Fails
-# without showing the card.
+# The meeting card of the meetings due now ($@: start, end, link, title and
+# alerted key of each): publishes the first as mullion.alert, the rest as
+# its `others`, then triggers the live widget, which opens its panel for the
+# card unless it is open already (meetings.openCard in
+# lib/mullion/meetings.luau). The widget gets them all, as only it knows
+# which were ignored and whether the card is on. The value stays under
+# OmniWM's 4,096-byte limit: one of the others goes without its link, or not
+# at all, when it would not fit. The alert keeps the `at` of its first try,
+# so trying again neither opens the card twice nor brings back one answered.
+# CARD_CHECK seconds later meetings_alert triggers once more, so the widget
+# can check that the panel did open. OmniWM answers the trigger "not_found"
+# (on stdout) when the live widget is not on the bar; meetings_show tells
+# that apart from other failures. Fails without showing the card.
 meeting_card() {
-    local card at=${card_at[$5]:-$EPOCHSECONDS}
-    card_at[$5]=$at
-    card=$($JQ -cn --arg title "$4" --arg url "$3" --argjson start $1 --argjson finish $2 \
-        --argjson at $at '{at: $at, title: $title, start: $start, finish: $finish, url: $url}') || return
+    local card key=$5
+    local at=${card_at[$key]:-$EPOCHSECONDS}
+    card_at[$key]=$at
+    card=$(print -rl -- "$@" | $JQ -Rnc --argjson at $at '
+        def size: tojson | utf8bytelength;
+        [inputs] as $in
+        | [range(0; $in | length; 5) | {start: ($in[.] | tonumber), finish: ($in[. + 1] | tonumber),
+            url: $in[. + 2], title: $in[. + 3][0:300]}] as $all
+        | reduce $all[1:][] as $one ({at: $at} + $all[0];
+            (.others += [$one]) as $whole | (.others += [$one | del(.url)]) as $bare
+            | if ($whole | size) <= 3800 then $whole elif ($bare | size) <= 3800 then $bare else . end)') || return
     publish mullion.alert "$card" || return
     TOOL_TIMEOUT=$CTL_TIMEOUT TIMED_ERR=$JOBS/trigger.err timed $JOBS/trigger.out \
         "$CTL" shell trigger live alert || return
@@ -438,19 +444,13 @@ clock_range() {
     REPLY="$from–$to"
 }
 
-# One meeting's alert ($1: start, $2: end, as meetings.jq works it out, $3:
-# link, $4: title, $5: 1 to use the meeting card).
-meeting_alert() {
-    local start=$1 finish=$2 url=$3 title=$4
-    [[ $start == <-> && $finish == <-> ]] || return
-    local REPLY key
-    alert_key $start "$url" || return
-    key=$REPLY
-    alerted[$key]=1
-    if (( $5 )); then
-        : >|$JOBS/trigger.out >|$JOBS/trigger.err
-        meeting_card $start $finish "$url" "$title" $key && return
-        local answer
+# The alert of the meetings due now ($@: as meeting_card takes them): the
+# meeting card, else a notification for each. Fails when it is to be tried
+# again on the next pass.
+meetings_show() {
+    local answer key first=$5 notify= start finish url title
+    : >|$JOBS/trigger.out >|$JOBS/trigger.err
+    if ! meeting_card "$@"; then
         answer=$(<$JOBS/trigger.out)$'\n'$(<$JOBS/trigger.err)
         # No Live Activity capsule: notify. Any other failure (OmniWM busy, a
         # timeout) may still have shown the card, so try again on the next
@@ -458,19 +458,30 @@ meeting_alert() {
         # widget opens each alert once (meeting_card), and an OmniWM that
         # keeps failing still leaves a notification.
         if [[ $answer != *not_found* ]]; then
-            alert_tries[$key]=$(( ${alert_tries[$key]:-0} + 1 ))
-            if (( alert_tries[$key] < CARD_TRIES )); then
-                alerted[$key]=0
-                return
+            alert_tries[$first]=$(( ${alert_tries[$first]:-0} + 1 ))
+            if (( alert_tries[$first] < CARD_TRIES )); then
+                alerted[$first]=0
+                return 1
             fi
         fi
+        notify=1
     fi
-    local detail
-    clock_range $start $finish
+    for start finish url title key in "$@"; do
+        alerted[$key]=1
+        [[ -n $notify ]] && meeting_notice $start $finish "$url" "$title"
+    done
+    return 0
+}
+
+# One meeting's notification ($1: start, $2: end, as meetings.jq works it
+# out, $3: link, $4: title).
+meeting_notice() {
+    local detail REPLY
+    clock_range $1 $2
     detail=$REPLY
-    call_service $url
+    call_service $3
     [[ -n $REPLY ]] && detail+=" · $REPLY"
-    meetings_notify "$title" "$url" "$detail"
+    meetings_notify "$4" "$3" "$detail"
 }
 
 # terminal-notifier, looked up on every use so installing it later works

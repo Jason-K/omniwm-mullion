@@ -73,6 +73,20 @@ check("unknown service: no name", odd.service, nil)
 -- No end: on for 15 minutes after the start, as links.ends counts it.
 check("no end", (read({ at = NOW, title = "x", start = NOW, finish = NOW }) :: any).finish, NOW + 15 * MINUTE)
 
+-- Meetings due together: the first not left out, and the others' titles.
+local together = { at = NOW, title = "A", start = NOW + MINUTE, finish = NOW + 30 * MINUTE, others = {
+    { title = "B", start = NOW + MINUTE, finish = NOW + 30 * MINUTE, url = "https://zoom.us/j/2" },
+    { title = "broken" }, { title = "C", start = NOW + MINUTE, finish = NOW + 30 * MINUTE } } }
+local lead = read(together) :: any
+check("together: first", lead.title, "A")
+check("together: also", lead.also, "B, C")
+local second = links.alert(context(together), function(m) return m.title == "A" end) :: any
+check("together: first skipped", second.title, "B")
+check("together: same alert", second.at, NOW)
+check("together: its own link", second.url, "https://zoom.us/j/2")
+check("together: also without it", second.also, "C")
+check("together: all skipped", links.alert(context(together), function() return true end), nil)
+
 -- The line under the title.
 check("61 s before", links.alertLead(a, NOW - 1), "Starts in 1 min")
 check("5 min before", links.alertLead(a, NOW + MINUTE - 5 * MINUTE), "Starts in 5 min")

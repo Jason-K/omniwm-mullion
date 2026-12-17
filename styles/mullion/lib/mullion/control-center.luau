@@ -322,7 +322,7 @@ end
 local function primaryDisplay(ctx)
     local rows = controlCenter.brightnessDisplays(ctx)
     local b = ctx.data.brightness
-    local main = b and b.available and (b.mainDisplayId or "main")
+    local main = b and (b.mainDisplayId or "main")
     local first
     for _, row in rows do
         if row.available then

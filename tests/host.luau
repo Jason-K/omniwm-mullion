@@ -118,9 +118,6 @@ local look = setmetatable({
     panelWidth = function()
         return 320
     end,
-    systemStatsWidth = function()
-        return 320
-    end,
     scale = function()
         return 1
     end,
