@@ -22,7 +22,8 @@ The recipe takes no shortcut, so it never clashes with yours. To switch between 
 
 ```lua
 omniwm.keymap.set("Control+Option+Command+Shift+Y", function()
-    omniwm.launch({ "/bin/sh", "-c", 'PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" exec pods-control "$@"',
+    -- By full path: what OmniWM launches inherits its Full Disk Access.
+    omniwm.launch({ "/bin/sh", "-c", 'for p in /opt/homebrew/bin/pods-control /usr/local/bin/pods-control; do [ -x "$p" ] && exec "$p" "$@"; done; exit 127',
         "pods-control", "listening-mode", "cycle", "--modes", "noise-cancellation,transparency", "--json" },
         function(result)
             local mode = string.match(result.stdout, '"listeningMode"%s*:%s*"([%w%-]+)"')

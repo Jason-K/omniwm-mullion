@@ -45,6 +45,8 @@ local PLAYERS: { [string]: { [string]: { string } } } = {
 -- players are read side by side, each for at most 20 seconds, so one that
 -- hangs is left out instead of holding up the others. Sorted, as they may
 -- finish in any order.
+-- Every program by its full path: OmniWM runs this with its Full Disk
+-- Access, which the programs inherit, so nothing comes from PATH.
 local READ = { "/bin/sh", "-c", [[
 spotifast=/Applications/Spotifast.app/Contents/MacOS/Spotifast
 limit() { /usr/bin/perl -e 'alarm shift; exec @ARGV' 20 "$@"; }
@@ -53,15 +55,15 @@ osa() {
     limit /usr/bin/osascript -e "if application \"$1\" is running then tell application \"$1\" to return (player state as text) & tab & (name of current track) & tab & (artist of current track)" 2>/dev/null
 }
 # This user's processes only, not another account's (fast user switching).
-runs() { pgrep -U "$(id -u)" -xq "$1"; }
+runs() { /usr/bin/pgrep -U "$(/usr/bin/id -u)" -xq "$1"; }
 {
     if runs Spotifast; then
-        limit "$spotifast" now-playing --raw 2>/dev/null | awk -F '\t' 'NR == 1 { print "spotifast\t" $1 "\t" $2 "\t" $3 }' &
+        limit "$spotifast" now-playing --raw 2>/dev/null | /usr/bin/awk -F '\t' 'NR == 1 { print "spotifast\t" $1 "\t" $2 "\t" $3 }' &
     fi
-    if runs Spotify; then osa Spotify | awk '{ print "spotify\t" $0 }' & fi
-    if runs Music; then osa Music | awk '{ print "music\t" $0 }' & fi
+    if runs Spotify; then osa Spotify | /usr/bin/awk '{ print "spotify\t" $0 }' & fi
+    if runs Music; then osa Music | /usr/bin/awk '{ print "music\t" $0 }' & fi
     wait
-} | /usr/bin/jq -cRn --argjson at "$(date +%s)" \
+} | /usr/bin/jq -cRn --argjson at "$(/bin/date +%s)" \
     '{at: $at, players: [inputs | split("\t") | select(length >= 4)
         | {id: .[0], playing: (.[1] == "playing"), title: .[2], artist: .[3]}]
         | sort_by(.id as $id | ["spotifast", "spotify", "music"] | index($id))}'

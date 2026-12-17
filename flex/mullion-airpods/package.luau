@@ -4,7 +4,7 @@ return {
     format = 1,
     kind = "flex",
     name = "mullion-airpods",
-    version = "1.0.1",
+    version = "1.0.2",
     api = 1,
     author = "olujicz",
     license = "GPL-2.0-only",

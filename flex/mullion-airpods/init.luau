@@ -20,13 +20,16 @@
 -- that device's name to ~/Library/Caches/mullion/airpods-device; without
 -- the file pods-control chooses, as before.
 
--- pods-control from Homebrew, on Apple silicon or Intel, or ~/.local/bin
--- (the helper's TOOL_DIRS), with --device for the helper's pair when it
--- wrote one.
-local PODS = { "/bin/sh", "-c", [[PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
-device=$(cat "$HOME/Library/Caches/mullion/airpods-device" 2>/dev/null)
+-- pods-control from Homebrew, on Apple silicon or Intel (the helper's
+-- TOOL_DIRS), by its full path, with --device for the helper's pair when it
+-- wrote one. Not from ~/.local/bin or PATH: OmniWM runs this with its Full
+-- Disk Access, which the program inherits, and anything running as the
+-- user can add to those. Exits 127 when neither has it.
+local PODS = { "/bin/sh", "-c", [[for pods in /opt/homebrew/bin/pods-control /usr/local/bin/pods-control; do [ -x "$pods" ] && break; pods=; done
+[ -n "$pods" ] || exit 127
+device=$(/bin/cat "$HOME/Library/Caches/mullion/airpods-device" 2>/dev/null)
 if [ -n "$device" ]; then set -- --device "$device" "$@"; fi
-exec pods-control "$@"]], "pods-control" }
+exec "$pods" "$@"]], "pods-control" }
 
 local function announce(field: string, value: string)
     omniwm.dispatch("shell", "set", "mullion.airpodsSet",

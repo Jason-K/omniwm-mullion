@@ -18,10 +18,13 @@ source ${0:A:h}/lib.zsh
 recipe=$(<$ROOT/flex/mullion-airpods/init.luau)
 check "PODS runs sh" "$(grep -c '^local PODS = { "/bin/sh", "-c", \[\[' <<<$recipe)" "1"
 wrapper=${${recipe#*\[\[}%%\]\]*}
-# Its first line puts Homebrew first on PATH, where a real pods-control may
-# be: checked as text, then left out, so the stand-in is found.
-check "Homebrew and ~/.local/bin on PATH" "${wrapper%%$'\n'*}" 'PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"'
-body=${wrapper#*$'\n'}
+# Its first line looks in Homebrew's folders only, by full path, where a
+# real pods-control may be: checked as text, then replaced, so the stand-in
+# is what runs.
+check "Homebrew folders only" "${wrapper%%$'\n'*}" 'for pods in /opt/homebrew/bin/pods-control /usr/local/bin/pods-control; do [ -x "$pods" ] && break; pods=; done'
+check "no PATH" "$(grep -c 'PATH\|\.local/bin\|exec pods-control' <<<$wrapper)" "0"
+body="pods=$WORK/bin/pods-control
+${wrapper#*$'\n'}"
 
 # pods-control stand-in: prints each argument in brackets.
 mkdir -p $WORK/bin
@@ -44,13 +47,22 @@ check "no device file" "$(pods listening-mode set off)" '[listening-mode][set][o
 : >|$DEVICE
 check "empty device file" "$(pods conversation-awareness set on)" '[conversation-awareness][set][on]'
 
-# The whole wrapper, PATH line included, finds a pods-control in
-# ~/.local/bin (the helper's TOOL_DIRS) when PATH has none. The Homebrew
-# folders are taken out, so a real pods-control there is not found first.
+# The whole wrapper never runs a pods-control from ~/.local/bin or PATH,
+# which anything running as the user can write to: without one in
+# Homebrew's folders it exits 127. Those folders are pointed elsewhere, so a
+# real pods-control there is not found.
 mkdir -p $WORK/home/.local/bin
 print -r -- '#!/bin/sh
 printf "local[%s]" "$@"' >|$WORK/home/.local/bin/pods-control
 chmod +x $WORK/home/.local/bin/pods-control
-check "~/.local/bin found" "$(HOME=$WORK/home PATH=/usr/bin:/bin /bin/sh -c ${wrapper/\/opt\/homebrew\/bin:\/usr\/local\/bin:/} pods-control status)" 'local[status]'
+cp $WORK/home/.local/bin/pods-control $WORK/bin/pods-control-path
+nohome=${${wrapper//\/opt\/homebrew\/bin/$WORK/none}//\/usr\/local\/bin/$WORK/none}
+out=$(HOME=$WORK/home PATH=$WORK/home/.local/bin:/usr/bin:/bin /bin/sh -c $nohome pods-control status)
+check "~/.local/bin and PATH not used" "$? $out" "127 "
+# One in Homebrew's folder is run by its full path.
+mkdir -p $WORK/brew
+cp $WORK/home/.local/bin/pods-control $WORK/brew/pods-control
+inbrew=${wrapper//\/opt\/homebrew\/bin/$WORK/brew}
+check "Homebrew's found" "$(HOME=$WORK/home PATH=/usr/bin:/bin /bin/sh -c $inbrew pods-control status)" 'local[status]'
 
 finish flex-airpods

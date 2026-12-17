@@ -20,6 +20,8 @@ script=${${recipe#*local READ = *\[\[}%%\]\]*}
 check "a limit of 20 seconds" "$(grep -c "exec @ARGV' 20 " <<<$script)" "1"
 script=${script/exec @ARGV\' 20 /exec @ARGV\' 1 }
 script=${script//\/usr\/bin\/osascript/$WORK/osascript}
+script=${script//\/usr\/bin\/pgrep/$WORK/bin/pgrep}
+check "no bare commands" "$(grep -cE '(^|[|;&({] *|\$\()(pgrep|id|awk|date|osascript|jq|perl) ' <<<${${recipe#*local READ = *\[\[}%%\]\]*})" "0"
 script=${script//\/Applications\/Spotifast.app\/Contents\/MacOS\/Spotifast/$WORK/spotifast}
 
 mkdir -p $WORK/bin
