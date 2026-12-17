@@ -12,8 +12,10 @@
 #   - hides other workspaces' app icons (hideInactiveIcons, in shell.luau)
 #   - hides desktop icons and desktop widgets
 #   - publishes a made-up meeting for the meeting card
-# The bar is shot docked and in auto-hide, each in dark and light. Each shot is cropped to the bar and the panel beside it. Look through every
-# PNG before you commit it: the clock and the bar's tiles are real.
+# It takes the whole bar docked and in auto-hide, each in dark and light, for
+# the READMEs, and the Community previews: wide crops of the bar with the
+# panel beside it (see W and H below). Look through every PNG before you
+# commit it: the clock and the bar's tiles are real.
 set -eu
 # shellcheck source=tools/ctl.sh
 . "$(dirname "$0")/ctl.sh"
@@ -22,12 +24,16 @@ out=${1:-${TMPDIR:-/tmp}/mullion-screenshots}
 mkdir -p "$out"
 here=$(cd "$(dirname "$0")" && pwd)
 config=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$HOME/.config/omniwm/shell/shell.luau")
+# Every Community preview is W x H points, 2:1: the gallery fits each into a
+# strip 160 points high, so a tall shot of the bar shrinks to a sliver.
+W=800
+H=400
 APPS="com.apple.calculator" # only: Chess titles its window with your name, Font Book lists your languages
-PANEL_WIDTH=480 # points: the bar and the widest panel beside it
 
 die() { echo "screenshots: $*" >&2; exit 1; }
 
 command -v jq >/dev/null || die "needs jq"
+command -v magick >/dev/null || die "needs ImageMagick (brew install imagemagick)"
 ioreg -n Root -d1 -a | grep -A1 CGSSessionScreenIsLocked | grep -q true &&
     die "the screen is locked; unlock it first"
 ctl ping >/dev/null || die "OmniWM doesn't answer omniwmctl"
@@ -102,23 +108,62 @@ for app in $APPS; do
 done
 sleep 3
 
-shot() { # name width
-    screencapture -x -R"$bar_x,$bar_top,$2,$bar_h" "$out/$1.png"
+# Windows on every workspace (OmniWM's Community window, say) would show in
+# the previews beside the bar.
+in_view=$(osascript -l JavaScript -e "ObjC.import('CoreGraphics');
+    const all = ObjC.castRefToObject(\$.CGWindowListCopyWindowInfo(\$.kCGWindowListOptionOnScreenOnly | \$.kCGWindowListExcludeDesktopElements, 0));
+    const names = [];
+    for (let i = 0; i < all.count; i++) {
+        const w = ObjC.deepUnwrap(all.objectAtIndex(i)), b = w.kCGWindowBounds;
+        if (w.kCGWindowLayer === 0 && w.kCGWindowOwnerName !== 'Calculator'
+            && b.X < $bar_x + $W && b.X + b.Width > $bar_x + $bar_w && b.Y < $bar_top + $bar_h && b.Y + b.Height > $bar_top)
+            names.push(w.kCGWindowOwnerName + (w.kCGWindowName ? ' (' + w.kCGWindowName + ')' : ''));
+    }
+    names.join(', ')")
+[ -z "$in_view" ] || die "close or move these windows, which would show beside the bar: $in_view"
+
+# Each is cropped from a strip of the screen as tall as the bar, W points wide.
+strips=$(mktemp -d)
+strip() { # name
+    screencapture -x -R"$bar_x,$bar_top,$W,$bar_h" "$strips/$1.png"
+}
+crop() { # name strip top [width height], in points
+    px=$(magick identify -format %w "$strips/$2.png")
+    s=$((px / W))
+    magick "$strips/$2.png" -crop "$((${4:-$W} * s))x$((${5:-$H} * s))+0+$(($3 * s))" +repage "$out/$1.png"
+}
+bar() { # name: the whole bar, for the READMEs
+    screencapture -x -R"$bar_x,$bar_top,$bar_w,$bar_h" "$out/$1.png"
     echo "$out/$1.png"
 }
 
 set_dark true
 sleep 2
-shot bar-dark "$bar_w"
+bar dark
+strip docked-dark
+crop workspaces docked-dark 0 $((W / 2)) $((H / 2)) # closer: the top has little beside it
+echo "$out/workspaces.png"
 set_dark false
 sleep 2
-shot bar-light "$bar_w"
+bar light
+strip docked-light
 set_dark true
 sleep 2
 
+# The Sound panel, not Control Center: Control Center shows the Wi-Fi name.
+ctl shell trigger controls volume >/dev/null
+sleep 2
+strip sound
+crop sound sound $((bar_h - H))
+echo "$out/sound.png"
+ctl shell trigger controls volume >/dev/null
+sleep 1
+
 TITLE="Team sync" sh "$here/scenario.sh" alert >/dev/null
 sleep 2
-shot meeting-card "$PANEL_WIDTH"
+strip meeting
+crop meeting-card meeting $(((bar_h - H) / 2))
+echo "$out/meeting-card.png"
 sh "$here/scenario.sh" clear >/dev/null
 ctl shell toggle live >/dev/null 2>&1 || true
 sleep 1
@@ -130,7 +175,20 @@ sleep 2
 osascript -l JavaScript -e "ObjC.import('CoreGraphics'); \$.CGEventPost(\$.kCGHIDEventTap,
     \$.CGEventCreateMouseEvent(null, \$.kCGEventMouseMoved, { x: $bar_x + 1, y: $bar_top + $bar_h / 2 }, 0))" >/dev/null
 sleep 2
-shot bar-autohide-dark "$bar_w"
+bar autohide-dark
+strip autohide-dark
 set_dark false
 sleep 2
-shot bar-autohide-light "$bar_w"
+bar autohide-light
+strip autohide-light
+
+# The bar's bottom in all four looks, side by side: docked and auto-hide, in
+# Dark and Light.
+for look in docked-dark docked-light autohide-dark autohide-light; do
+    crop "bottom-$look" "$look" $((bar_h - H)) $((W / 4))
+    mv "$out/bottom-$look.png" "$strips/"
+done
+magick "$strips/bottom-docked-dark.png" "$strips/bottom-docked-light.png" \
+    "$strips/bottom-autohide-dark.png" "$strips/bottom-autohide-light.png" +append "$out/appearances.png"
+echo "$out/appearances.png"
+rm -rf "$strips"

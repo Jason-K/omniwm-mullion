@@ -4,9 +4,13 @@ A vertical Liquid Glass workspace bar, like the bar between window panes, in nat
 
 ## Previews
 
-![Docked, Dark Mode](previews/dark.png) ![Docked, Light Mode](previews/light.png) ![Auto-hide, Dark Mode](previews/autohide-dark.png) ![Auto-hide, Light Mode](previews/autohide-light.png)
-
 ![Meeting card](previews/meeting-card.png)
+
+![Docked and auto-hide, Dark and Light](previews/appearances.png)
+
+![Sound panel](previews/sound.png)
+
+![Workspaces](previews/workspaces.png)
 
 ## What it changes
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Community previews** are wide close-ups that fill the gallery's preview strip: the meeting card, the bar's four looks, the Sound panel and the workspaces. The tall shots of the whole bar stay in the README.
+
 ## 0.6.0 (2026-12-17)
 
 ### Changed

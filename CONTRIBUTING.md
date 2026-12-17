@@ -39,7 +39,7 @@ To check the meeting card on screen without a real meeting, `tools/scenario.sh a
 
 ## Screenshots
 
-`make screenshots` retakes the bar and panel shots from the installed style. For about 30 seconds it takes over the screen: it switches to an empty workspace with Calculator, hides desktop icons, desktop widgets and other workspaces' app icons, and shows a made-up meeting. Then it puts everything back. The PNGs go to `$TMPDIR/mullion-screenshots`, or `make screenshots OUT=<dir>`. Look through each one before you commit it: the clock and the bar's tiles are real.
+`make screenshots` retakes the bar and panel shots from the installed style. For about 30 seconds it takes over the screen: it switches to an empty workspace with Calculator, hides desktop icons, desktop widgets and other workspaces' app icons, and shows a made-up meeting. Then it puts everything back. It takes the whole bar for the READMEs and wide 2:1 crops for the Community previews, because the gallery shows each preview in a strip 160 points high. It stops first if a window would show beside the bar. The PNGs go to `$TMPDIR/mullion-screenshots`, or `make screenshots OUT=<dir>`. Look through each one before you commit it: the clock and the bar's tiles are real.
 
 ## CI
 
