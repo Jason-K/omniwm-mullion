@@ -85,15 +85,15 @@ profiles = { mullion = { workspaceBar = { position = "right" } } },
 
 For another width on one display, see [Bar size per display](bar-size.md).
 
-## Bar at the top
+## Bar at the top or bottom
 
-Mullion is made for a bar on the side, and that's where it's tested most. It also works across the top, over the macOS menu bar (`overlappingMenuBar`). There it reads best 40 points high, a little taller than a MacBook's menu bar beside the notch. Lower than 40, the capsules fill the bar to its edges and small symbols get cramped:
+Mullion is made for a bar on the side, and that's where it's tested most. It also works across the top, over the macOS menu bar (`overlappingMenuBar`) or below it (`belowMenuBar`), and across the bottom (`bottom`). Across the screen it reads best 40 points high, a little taller than a MacBook's menu bar beside the notch. Lower than 40, the capsules fill the bar to its edges and small symbols get cramped:
 
 ```lua
 profiles = { mullion = { workspaceBar = { position = "overlappingMenuBar", height = 40 } } },
 ```
 
-The panels then open below the bar.
+For the bottom, use `position = "bottom"`. The panels open toward the middle of the screen: below a bar at the top, above one at the bottom. With the bar off the menu bar, tiles the menu bar already shows step aside as usual ([Mullion helper](#mullion-helper-helper)).
 
 ![The bar across the top, 40 points high, with the Sound panel open](../styles/mullion/previews/menu-bar.png)
 
