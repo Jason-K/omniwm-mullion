@@ -22,7 +22,7 @@ Before version 7, Homebrew doesn't know `brew trust`. You see an error for it, a
 
 ## AirPods noise control (pods-control)
 
-While AirPods are the sound output, an orb shows in the middle of the bar. Click it and pick a mode. To hide the orb, turn off the helper's option **Show AirPods noise control** (`noiseControl`). To have noise control in the sound panel instead, see [Noise control in the sound panel](noise-control.md).
+While AirPods are the sound output, click their row in the sound panel to pick a mode. That needs the recipe **Mullion AirPods**; see [AirPods noise control](noise-control.md). Without the recipe, an orb in the middle of the bar switches the mode instead. To turn noise control off, turn off the helper's option **Show AirPods noise control** (`noiseControl`).
 
 ## iPhone, iPad and Apple Watch batteries (mullion-helper)
 

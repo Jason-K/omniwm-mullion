@@ -1,6 +1,8 @@
-# AirPods noise control in the sound panel
+# AirPods noise control
 
-By default, AirPods noise control is an orb in the middle of the bar, after the Live Activity. It can sit in the sound panel instead, the way the macOS Sound menu shows it. Click the AirPods row while they are the output, and **Listening Mode** and **Conversation Awareness** open under it.
+AirPods noise control sits in the sound panel, the way the macOS Sound menu shows it. Open the panel from the volume tile and click the AirPods row while they are the output. **Listening Mode** and **Conversation Awareness** open under it.
+
+The sound panel needs the recipe **Mullion AirPods** (below). Without it, noise control is an orb in the middle of the bar instead, after the Live Activity, while AirPods are the output. Click the orb to switch the mode.
 
 It needs [pods-control](optional-dependencies.md#airpods-noise-control-pods-control).
 

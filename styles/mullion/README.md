@@ -28,7 +28,7 @@ A vertical bar of Liquid Glass capsules floats over the wallpaper along the left
 | Battery | Batteries panel | — | Battery settings (the Mac's battery) |
 | Volume | Sound panel (middle-click: mute) | Change the volume | Sound menu: outputs, Sound Settings… |
 | Keyboard layout | Input Source menu | — | — |
-| AirPods orb | Switch noise control | — | — |
+| AirPods orb (recipe off) | Noise control | — | — |
 | Microphone | Mute or unmute | — | Input settings |
 | Now Playing | Media panel | — | — |
 | Meeting countdown | Meeting card: Join, Ignore | — | Open the event |
@@ -44,7 +44,7 @@ A vertical bar of Liquid Glass capsules floats over the wallpaper along the left
 | Weather | Forecast | — | — |
 | Column map | Focus that column | — | — |
 
-Mullion's own right-clicks are shortcuts: each is also a plain click away, mostly at the end of a panel. Right-click a tile (Option + right-click on one that uses right-click itself) to remove, add or reorder widgets. They are also in **Settings > Styles & Widgets > Bar**, with each widget's [options](https://github.com/olujicz/omniwm-mullion/blob/main/docs/options.md). Your `shell.luau` may set its own `leading` or `trailing` list; it replaces Mullion's, so new widgets appear only once you add them.
+Mullion's own right-clicks are shortcuts: each is also a plain click away, mostly at a panel's end. Right-click a tile (Option + right-click on one that uses right-click itself) to remove, add or reorder widgets. They are also in **Settings > Styles & Widgets > Bar**, with each widget's [options](https://github.com/olujicz/omniwm-mullion/blob/main/docs/options.md). Your `shell.luau` may set its own `leading` or `trailing` list; it replaces Mullion's, so new widgets appear only once you add them.
 
 To add in **Add Widget…**, on the same glass tile: **Weather**, the **Column map** of the active workspace, **Menu bar apps** (any running app's menu bar item, OmniWM 0.9.5), and OmniWM's own widgets such as Calendar, World Clock and Active Window.
 
