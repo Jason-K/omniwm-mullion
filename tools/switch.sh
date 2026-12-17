@@ -11,8 +11,9 @@
 #
 # main follows the latest stable OmniWM, develop the canary (CONTRIBUTING.md,
 # Branches). A branch installs its last commit (uncommitted changes stay
-# out) from a temporary git worktree with make install APPROVE=1, which asks
-# before it carries the helper's approval forward. A copy from Community
+# out) from a temporary git worktree with make install APPROVE=unattended,
+# which carries the helper's approval forward without asking (a helper
+# never approved or denied in OmniWM's Settings stays so). A copy from Community
 # first moves to .backups/community-mullion-<date>. community moves the
 # local copy away as make uninstall does, then puts the newest of those
 # backups back, or opens OmniWM's Settings to install it from Community when
@@ -85,9 +86,9 @@ to_branch() {
     # The tools come from the repository's mise.toml, which mise trusts; the
     # worktree's copy is new to it.
     if command -v mise >/dev/null 2>&1; then
-        (cd "$repo" && mise exec -- make -C "$tree" install APPROVE=1 SOURCE_BRANCH="$branch")
+        (cd "$repo" && mise exec -- make -C "$tree" install APPROVE=unattended SOURCE_BRANCH="$branch")
     else
-        make -C "$tree" install APPROVE=1 SOURCE_BRANCH="$branch"
+        make -C "$tree" install APPROVE=unattended SOURCE_BRANCH="$branch"
     fi
 }
 
