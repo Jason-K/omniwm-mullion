@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-17)
 
 Approve **Mullion helper** again after updating: its provider changed.
 
@@ -9,6 +9,8 @@ Approve **Mullion helper** again after updating: its provider changed.
 - **Meetings at the same time share one card.** It names the others, and
   **Ignore** goes on to the next one. Until now the others came as macOS
   notifications, even ignored ones or with the card turned off.
+- The README is a short install guide. Development notes moved to
+  [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Fixed
 
