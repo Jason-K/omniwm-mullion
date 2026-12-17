@@ -46,6 +46,8 @@ To see what's ready, open **Control Center** on the bar, then **Extras**. It giv
 
 ## Help and docs
 
+All of it is also on the [Mullion site](https://olujicz.github.io/omniwm-mullion/).
+
 - Using Mullion: [what's on the bar](styles/mullion/README.md), [options](docs/options.md), [bar size per display](docs/bar-size.md)
 - Features: [batteries](docs/batteries.md), [AirPods noise control](docs/noise-control.md), [music behind a video or call](docs/players.md), [Dimmerly](docs/dimmerly.md)
 - When something's wrong: [known issues](docs/known-issues.md), [OmniWM bugs to report](docs/upstream-bugs.md)

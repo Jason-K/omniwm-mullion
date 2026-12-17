@@ -1,0 +1,75 @@
+---
+title: Mullion for OmniWM
+description: A slim Liquid Glass bar along the edge of your screen, in native macOS colours.
+template: splash
+hero:
+  tagline: A slim bar of Liquid Glass along the edge of your screen, in native macOS colours. Made for the side, and at home across the top or bottom too.
+  actions:
+    - text: Install
+      link: /omniwm-mullion/install/
+      icon: right-arrow
+    - text: What's on the bar
+      link: /omniwm-mullion/bar/
+      variant: minimal
+    - text: GitHub
+      link: https://github.com/olujicz/omniwm-mullion
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, Steps } from '@astrojs/starlight/components';
+import { Image } from 'astro:assets';
+import menuBar from '../../../../styles/mullion/previews/menu-bar.png';
+import appearances from '../../../../styles/mullion/previews/appearances.png';
+import meeting from '../../../../styles/mullion/previews/meeting-card.png';
+import sound from '../../../../styles/mullion/previews/sound.png';
+import workspaces from '../../../../styles/mullion/previews/workspaces.png';
+
+<Image class="lead-shot" src={meeting} alt="A meeting card beside the bar, with Ignore and Join" loading="eager" />
+
+<CardGrid>
+	<Card title="Workspaces at a glance" icon="seti:layout">
+		Your OmniWM workspaces, Wi-Fi, Bluetooth, batteries, volume and a clock, in one quiet strip.
+	</Card>
+	<Card title="Live when it matters" icon="star">
+		Music, calls, a meeting about to start or a system alert show up only while they're happening.
+	</Card>
+	<Card title="Join meetings" icon="rocket">
+		A card a minute before each call, with Join and Ignore, for Meet, Zoom, Teams and Webex.
+	</Card>
+	<Card title="Native look" icon="approve-check">
+		Follows Dark and Light Mode and your accent colour. Docked or in auto-hide.
+	</Card>
+</CardGrid>
+
+## See it
+
+<div class="gallery">
+	<figure><Image src={appearances} alt="Mullion docked and in auto-hide, in Dark and Light Mode" /><figcaption>Docked or in auto-hide, in Dark and Light Mode.</figcaption></figure>
+	<figure><Image src={menuBar} alt="The bar across the top, over the menu bar, with the Sound panel open" /><figcaption>Across the top, over the menu bar.</figcaption></figure>
+	<figure><Image src={sound} alt="The Sound panel opened from the bar" /><figcaption>Panels open right beside the bar.</figcaption></figure>
+	<figure><Image src={workspaces} alt="Workspaces on the bar" /><figcaption>Workspaces and their apps at a glance.</figcaption></figure>
+</div>
+
+<style>{`
+	.gallery { display: grid; grid-template-columns: 1fr; gap: 1.5rem; }
+	@media (min-width: 50rem) { .gallery { grid-template-columns: 1fr 1fr; } }
+	.gallery figure { margin: 0; }
+	.lead-shot { border-radius: 20px; width: 100%; height: auto; box-shadow: var(--m-shadow); margin-bottom: 3rem; }
+	.gallery img { border-radius: 20px; width: 100%; height: auto; box-shadow: var(--m-shadow); }
+	.gallery figcaption { margin-top: 0.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+`}</style>
+
+## Get it
+
+You need OmniWM 0.9.5 or later, on an Apple Silicon Mac with macOS 26 or later.
+
+<Steps>
+
+1. In OmniWM, open **Community** and search for **Mullion**.
+2. Click **Install**, then **Use Style**.
+3. Approve **Mullion helper** under **Settings > Network & Permissions > Programs**.
+
+</Steps>
+
+[All install steps, and how to update or remove →](/omniwm-mullion/install/)

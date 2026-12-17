@@ -41,6 +41,10 @@ To check the meeting card on screen without a real meeting, `tools/scenario.sh a
 
 `make screenshots` retakes the bar and panel shots from the installed style. For about 30 seconds it takes over the screen: it switches to an empty workspace with Calculator, puts two Apple apps on another empty workspace to show how an inactive one looks, hides desktop icons and desktop widgets, and shows a made-up meeting. Your other workspaces show their app icons. Then it puts everything back. It takes the whole bar for the READMEs and wide 2:1 crops for the Community previews, because the gallery shows each preview in a strip 160 points high. It stops first if a window would show beside the bar. The PNGs go to `$TMPDIR/mullion-screenshots`, or `make screenshots OUT=<dir>`. Look through each one before you commit it: the clock and the bar's tiles are real.
 
+## Documentation site
+
+The site at <https://olujicz.github.io/omniwm-mullion/> is built from this repository by `site/` (Astro Starlight). `site/scripts/sync-docs.mjs` copies the pages it lists (the README's install steps, the style's README, the public `docs/*.md` and the changelog) into the site, so `docs/` stays the only copy. A new doc shows up once you add it to that list and to the sidebar in `site/astro.config.mjs`. The look, after Mullion's own glass, is `site/src/styles/macos.css`. Run it locally with `cd site && npm install && npm run dev`. `.github/workflows/pages.yml` builds and publishes it from `main` on a Linux runner; the macOS checks skip pushes that change only the site or Markdown.
+
 ## CI
 
 CI runs the same checks against OmniWM's own sources at the commits listed under `matrix.omniwm` in `.github/workflows/check.yml`. Those are 0.9.5, the oldest release Mullion supports, and the newest release or canary it was tested with. Move the second one when you install a newer OmniWM. Mullion needs 0.9.5 or later (`minOmniWM` in `styles/mullion/style.luau`): it uses shell API added after 0.9.0, and Community installs packages with programs only from 0.9.5.

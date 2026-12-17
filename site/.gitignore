@@ -1,0 +1,15 @@
+# build output
+dist/
+# generated types
+.astro/
+# pages copied from the repository by scripts/sync-docs.mjs
+src/content/docs/*.md
+
+# dependencies
+node_modules/
+
+# logs
+npm-debug.log*
+
+# macOS-specific files
+.DS_Store

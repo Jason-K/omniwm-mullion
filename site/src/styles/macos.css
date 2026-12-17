@@ -1,0 +1,355 @@
+/* Mullion's look, for the web: Liquid Glass capsules floating over a
+   wallpaper, the way the bar floats beside your windows. The values come
+   from styles/mullion/lib/mullion/glass.luau and lib/look.luau:
+   - glass tint: #3A3A3C at 45 % (Dark), #ECECEC at 40 % (Light)
+   - over-window tint for reading: #16161A / #F5F5F7 at 96 %
+   - panels 20 pt corners, cards 14 pt with a foreground/0.05 fill, rows 8 pt
+   - the current item is a neutral frosted lens (foreground/0.12, rim 0.16)
+     with an accent label, like the active workspace
+   - separators foreground/0.16 (Dark), 0.22 (Light)
+   - springs with a small bounce; buttons dip to 94 % while held */
+
+:root {
+	--sl-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif;
+	--sl-font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+
+	--m-gap: 0.75rem;
+	--m-panel: 20px;
+	--m-card: 14px;
+	--m-row: 8px;
+	--m-blur: blur(30px) saturate(190%);
+	--m-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
+
+	/* Dark Mode, the look Mullion is tuned for. */
+	--sl-color-accent-low: #0a2c52;
+	--sl-color-accent: #0a84ff;
+	--sl-color-accent-high: #8fc3ff;
+	--sl-color-white: #ffffff;
+	--sl-color-gray-1: #ebebf0;
+	--sl-color-gray-2: #d1d1d6;
+	--sl-color-gray-3: #98989d;
+	--sl-color-gray-4: #636366;
+	--sl-color-gray-5: #3a3a3c;
+	--sl-color-gray-6: #2c2c2e;
+	--sl-color-black: #16161a;
+	--m-fg: 255 255 255;
+	--m-glass: rgb(58 58 60 / 0.45);
+	--m-sheet: rgb(22 22 26 / 0.94);
+	--m-rim: rgb(255 255 255 / 0.16);
+	--m-highlight: rgb(255 255 255 / 0.1);
+	--m-shadow: 0 10px 36px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.4);
+	--m-separator: rgb(255 255 255 / 0.16);
+	--m-selection: rgb(10 132 255 / 0.58);
+	--m-wallpaper:
+		radial-gradient(ellipse 140% 90% at 115% 115%, transparent 58%, rgb(170 160 255 / 0.45) 58.4%, rgb(120 110 220 / 0.12) 60%, transparent 63%),
+		radial-gradient(ellipse 120% 70% at -20% -30%, transparent 60%, rgb(170 160 255 / 0.32) 60.3%, transparent 62.5%),
+		radial-gradient(70rem 45rem at 80% 10%, rgb(94 88 190 / 0.55), transparent 65%),
+		radial-gradient(60rem 40rem at 10% 90%, rgb(60 54 140 / 0.5), transparent 65%),
+		linear-gradient(160deg, #24223f 0%, #16152a 55%, #0f0e1c 100%);
+
+	--sl-color-hairline-light: var(--m-separator);
+	--sl-color-hairline: var(--m-separator);
+	--sl-color-hairline-shade: var(--m-separator);
+	--sl-color-bg-nav: var(--m-glass);
+	--sl-color-bg-sidebar: var(--m-glass);
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #d9eaff;
+	--sl-color-accent: #007aff;
+	--sl-color-accent-high: #0058c4;
+	--sl-color-white: #1d1d1f;
+	--sl-color-gray-1: #2c2c2e;
+	--sl-color-gray-2: #3a3a3c;
+	--sl-color-gray-3: #6e6e73;
+	--sl-color-gray-4: #8e8e93;
+	--sl-color-gray-5: #d1d1d6;
+	--sl-color-gray-6: #ececee;
+	--sl-color-gray-7: #f5f5f7;
+	--sl-color-black: #f5f5f7;
+	--m-fg: 0 0 0;
+	--m-glass: rgb(236 236 236 / 0.4);
+	--m-sheet: rgb(245 245 247 / 0.96);
+	--m-rim: rgb(255 255 255 / 0.7);
+	--m-highlight: rgb(255 255 255 / 0.55);
+	--m-shadow: 0 10px 36px rgb(80 60 30 / 0.18), 0 1px 3px rgb(0 0 0 / 0.12);
+	--m-separator: rgb(0 0 0 / 0.12);
+	--m-selection: rgb(0 122 255 / 0.82);
+	--m-wallpaper:
+		radial-gradient(ellipse 140% 90% at 115% 115%, transparent 58%, rgb(255 248 235 / 0.9) 58.4%, rgb(255 240 215 / 0.25) 60%, transparent 63%),
+		radial-gradient(ellipse 120% 70% at -20% -30%, transparent 60%, rgb(255 250 240 / 0.8) 60.3%, transparent 62.5%),
+		radial-gradient(70rem 45rem at 85% 5%, rgb(240 222 190 / 0.9), transparent 65%),
+		radial-gradient(60rem 40rem at 5% 95%, rgb(196 160 115 / 0.55), transparent 65%),
+		linear-gradient(160deg, #efe4d2 0%, #dcc8a8 55%, #b89a72 100%);
+}
+
+/* ---- The wallpaper everything floats over ---- */
+
+body {
+	background: var(--m-wallpaper) fixed, var(--sl-color-black);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3 {
+	letter-spacing: -0.02em;
+}
+.sl-markdown-content :is(h2, h3, h4) code {
+	font-size: 0.75em !important;
+	vertical-align: 0.1em;
+}
+
+/* ---- Liquid Glass: the capsule material ---- */
+
+header.header,
+.card,
+.pagination-links a,
+mobile-starlight-toc nav {
+	background: var(--m-glass);
+	-webkit-backdrop-filter: var(--m-blur);
+	backdrop-filter: var(--m-blur);
+	box-shadow: inset 0 0 0 0.5px var(--m-rim), inset 0 1px 0 var(--m-highlight), var(--m-shadow);
+	border: none;
+}
+
+/* The header floats like the bar across the top. */
+header.header {
+	inset: var(--m-gap) var(--m-gap) auto;
+	width: auto;
+	border-radius: var(--m-panel);
+}
+.main-frame {
+	padding-top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height) + 3 * var(--m-gap));
+}
+
+/* On a phone the menu opens on a near-opaque sheet under the header. */
+@media (max-width: 49.99rem) {
+	.sidebar-pane {
+		inset-block-start: calc(var(--sl-nav-height) + 2 * var(--m-gap));
+		background: var(--m-sheet);
+		-webkit-backdrop-filter: var(--m-blur);
+		backdrop-filter: var(--m-blur);
+	}
+}
+/* The menu button: a round glass button, like the bar's primaryButton. */
+.sl-menu-button {
+	top: calc((var(--sl-nav-height) - var(--sl-menu-button-size)) / 2 + var(--m-gap));
+	inset-inline-end: calc(var(--sl-nav-pad-x) + var(--m-gap));
+}
+.sl-menu-button,
+:root[data-theme='light'] .sl-menu-button {
+	background: rgb(var(--m-fg) / 0.12);
+	color: var(--sl-color-white);
+	box-shadow: inset 0 0 0 0.5px rgb(var(--m-fg) / 0.16);
+}
+.sl-menu-button:has(~ :popover-open),
+:root[data-theme='light'] .sl-menu-button:has(~ :popover-open) {
+	background: var(--sl-color-accent);
+	color: #fff;
+}
+mobile-starlight-toc nav {
+	top: calc(var(--sl-nav-height) + 2 * var(--m-gap));
+	inset-inline: var(--m-gap);
+	border-radius: var(--m-card);
+}
+
+@media (min-width: 50rem) {
+	mobile-starlight-toc nav {
+		inset-inline-start: calc(var(--sl-content-inline-start, 0px) + var(--m-gap));
+	}
+	/* The sidebar floats like the bar along the side. */
+	.sidebar-pane {
+		background: var(--m-glass);
+		-webkit-backdrop-filter: var(--m-blur);
+		backdrop-filter: var(--m-blur);
+		box-shadow: inset 0 0 0 0.5px var(--m-rim), inset 0 1px 0 var(--m-highlight), var(--m-shadow);
+		border: none;
+		inset-block: calc(var(--sl-nav-height) + 2 * var(--m-gap)) var(--m-gap);
+		inset-inline-start: var(--m-gap);
+		width: calc(var(--sl-sidebar-width) - 2 * var(--m-gap));
+		height: auto;
+		border-radius: var(--m-panel);
+	}
+	.sidebar-content {
+		padding: 0.75rem 0.6rem 1.25rem;
+	}
+
+}
+
+/* The page you read sits on a near-opaque sheet, like the bar over windows. */
+:root[data-has-sidebar] .main-pane main {
+	background: var(--m-sheet);
+	-webkit-backdrop-filter: var(--m-blur);
+	backdrop-filter: var(--m-blur);
+	border-radius: var(--m-panel);
+	box-shadow: inset 0 0 0 0.5px var(--m-rim), var(--m-shadow);
+	margin: 0 var(--m-gap) var(--m-gap);
+	overflow: clip;
+}
+@media (min-width: 50rem) {
+	:root[data-has-sidebar] .main-pane main {
+		margin-inline-start: 0;
+	}
+}
+
+.right-sidebar {
+	border-inline-start: none;
+}
+@media (min-width: 72rem) {
+	.right-sidebar {
+		padding-top: calc(var(--sl-nav-height) + 2 * var(--m-gap));
+	}
+}
+mobile-starlight-toc summary .toggle {
+	border-radius: 999px;
+	border: none;
+	background: rgb(var(--m-fg) / 0.08);
+	color: var(--sl-color-white);
+}
+.right-sidebar-panel a[aria-current='true'] {
+	color: var(--sl-color-accent);
+}
+
+/* ---- Source-list rows ---- */
+
+.sidebar-content a {
+	border-radius: var(--m-row);
+	padding: 0.28rem 0.65rem;
+	transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+.sidebar-content a:hover {
+	background: rgb(var(--m-fg) / 0.07);
+}
+/* The current page: a frosted lens with an accent label, like the active workspace. */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover {
+	background: rgb(var(--m-fg) / 0.12);
+	box-shadow: inset 0 0 0 0.5px rgb(var(--m-fg) / 0.16);
+	color: var(--sl-color-accent);
+	font-weight: 600;
+}
+.sidebar-content .group-label .large {
+	font-size: var(--sl-text-xs);
+	font-weight: 600;
+	color: var(--sl-color-gray-3);
+}
+.sidebar-content ul ul li {
+	border-inline-start: none;
+	margin-inline-start: 0;
+}
+.sidebar-content .sl-badge {
+	border-radius: 999px;
+}
+
+/* ---- Controls ---- */
+
+site-search button[data-open-modal] {
+	border-radius: 999px;
+	background: rgb(var(--m-fg) / 0.08);
+	border: none;
+	box-shadow: inset 0 0 0 0.5px rgb(var(--m-fg) / 0.12);
+}
+starlight-theme-select select {
+	border-radius: 999px;
+}
+.sl-link-button,
+.pagination-links a,
+site-search button[data-open-modal] {
+	transition: transform 260ms var(--m-spring), background-color 160ms ease;
+}
+.sl-link-button:active,
+.pagination-links a:active {
+	transform: scale(0.94);
+}
+.sl-link-button.primary {
+	background: var(--sl-color-accent);
+	border-color: transparent;
+	color: #fff;
+}
+.sl-link-button.secondary,
+.sl-link-button.minimal {
+	border: none;
+}
+.sl-link-button.secondary {
+	background: rgb(var(--m-fg) / 0.12);
+	color: var(--sl-color-white);
+}
+
+/* The search window: a glass popover. */
+site-search dialog {
+	border-radius: var(--m-panel);
+	border: none;
+	background: var(--m-sheet);
+	-webkit-backdrop-filter: var(--m-blur);
+	backdrop-filter: var(--m-blur);
+	box-shadow: inset 0 0 0 0.5px var(--m-rim), var(--m-shadow);
+}
+
+/* ---- Content ---- */
+
+.content-panel + .content-panel {
+	border-top: 0.5px solid var(--m-separator);
+}
+.card {
+	border-radius: var(--m-card);
+}
+.card .icon {
+	border-radius: var(--m-row);
+}
+.pagination-links a {
+	border-radius: var(--m-card);
+}
+.starlight-aside {
+	border-radius: var(--m-card);
+	border: none;
+	box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--sl-color-asides-border) 45%, transparent);
+}
+.sl-markdown-content img {
+	border-radius: var(--m-card);
+	box-shadow: var(--m-shadow);
+}
+.sl-markdown-content code:not(pre code) {
+	border-radius: 5px;
+	padding: 0.1em 0.35em;
+	background: rgb(var(--m-fg) / 0.07);
+}
+.sl-markdown-content table {
+	border-radius: var(--m-row);
+}
+::selection {
+	background: var(--m-selection);
+	color: #fff;
+}
+
+/* ---- The landing page ---- */
+
+:root:not([data-has-sidebar]) .main-frame {
+	padding-top: calc(var(--sl-nav-height) + 2 * var(--m-gap));
+}
+.hero h1 {
+	font-weight: 700;
+}
+:root:not([data-has-sidebar]) .sl-markdown-content h2 {
+	text-shadow: 0 1px 12px rgb(0 0 0 / 0.15);
+}
+
+/* ---- What the Mac asks for ---- */
+
+@media (prefers-reduced-transparency: reduce) {
+	:root {
+		--m-glass: var(--sl-color-gray-6);
+		--m-sheet: var(--sl-color-black);
+	}
+	* {
+		-webkit-backdrop-filter: none !important;
+		backdrop-filter: none !important;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.sl-link-button:active,
+	.pagination-links a:active {
+		transform: none;
+	}
+}
