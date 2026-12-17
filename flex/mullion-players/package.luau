@@ -4,7 +4,7 @@ return {
     format = 1,
     kind = "flex",
     name = "mullion-players",
-    version = "1.0.1",
+    version = "1.0.2",
     api = 1,
     author = "olujicz",
     license = "GPL-2.0-only",
@@ -12,4 +12,5 @@ return {
     tags = { "mullion", "spotify", "music", "now playing" },
     title = "Mullion Players",
     summary = "Pause or play Spotify and Music from Mullion's Live Activity after a video or call app took Now Playing.",
+    previews = { "now-playing.png" },
 }
