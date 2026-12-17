@@ -1,9 +1,21 @@
 name: Check
 
+# Changes to only the site (site/, built by pages.yml on Linux) or the
+# Markdown docs need no macOS runner.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - site/**
+      - docs/**
+      - "**/*.md"
+      - .github/workflows/pages.yml
   pull_request:
+    paths-ignore:
+      - site/**
+      - docs/**
+      - "**/*.md"
+      - .github/workflows/pages.yml
 
 permissions:
   contents: read
