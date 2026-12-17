@@ -95,6 +95,8 @@ profiles = { mullion = { workspaceBar = { position = "overlappingMenuBar", heigh
 
 The panels then open below the bar.
 
+![The bar across the top, 40 points high, with the Sound panel open](../styles/mullion/previews/menu-bar.png)
+
 ## Auto-hide
 
 The bar can hide at the screen edge and show when the pointer touches it. Turn it on in your profile in `~/.config/omniwm/shell/shell.luau`. With `revealModifier`, holding Hyper shows the bar too, with its shortcut hints:

@@ -6,6 +6,8 @@ A vertical Liquid Glass workspace bar, like the bar between window panes, in nat
 
 ![Meeting card](previews/meeting-card.png)
 
+![Across the top](previews/menu-bar.png)
+
 ![Docked and auto-hide, Dark and Light](previews/appearances.png)
 
 ![Sound panel](previews/sound.png)

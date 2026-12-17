@@ -15,6 +15,8 @@ The bar shows your workspaces, Wi-Fi, Bluetooth, batteries, volume and a clock. 
 
 ![A meeting card beside the bar, with Ignore and Join](styles/mullion/previews/meeting-card.png)
 
+![The bar across the top, over the menu bar, with the Sound panel open](styles/mullion/previews/menu-bar.png)
+
 ## Install
 
 You need **OmniWM 0.9.5** or later, on an Apple Silicon Mac with macOS 26 or later.
