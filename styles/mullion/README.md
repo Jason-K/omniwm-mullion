@@ -4,11 +4,13 @@ A vertical Liquid Glass workspace bar, like the bar between window panes, in nat
 
 ## Previews
 
-![Mullion in Dark Mode: workspace capsule at the top, now playing, menu bar tiles, controls and clock at the bottom](previews/dark.png) ![Mullion in Light Mode, same layout](previews/light.png)
+![Docked, Dark Mode](previews/dark.png) ![Docked, Light Mode](previews/light.png) ![Auto-hide, Dark Mode](previews/autohide-dark.png) ![Auto-hide, Light Mode](previews/autohide-light.png)
+
+![Meeting card](previews/meeting-card.png)
 
 ## What it changes
 
-A vertical bar of Liquid Glass capsules floats over the wallpaper along the left (or right) edge of every display. Its space is reserved, so windows tile beside it. At rest the bar holds three capsules: Workspaces at the top, System & Connectivity (Wi-Fi, Bluetooth, keyboard layout, batteries, volume) lower down, and a Clock pill near the bottom. A Live Activity capsule appears in the middle only while media, a call, a meeting or an alert is active. Colours follow the macOS appearance and your accent colour.
+A vertical bar of Liquid Glass capsules floats over the wallpaper along the left (or right) edge of every display. Its space is reserved, so windows tile beside it. At rest the bar holds three capsules: Workspaces at the top, System & Connectivity (Wi-Fi, Bluetooth, keyboard layout, batteries, volume) lower down, and a Clock pill near the bottom, with the power tile under it. A Live Activity capsule appears in the middle only while media, a call, a meeting or an alert is active. Colours follow the macOS appearance and your accent colour.
 
 ### Look and motion
 

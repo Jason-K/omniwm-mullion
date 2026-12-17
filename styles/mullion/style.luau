@@ -4,7 +4,7 @@
 return {
     format = 1,
     name = "mullion",
-    version = "0.5.0",
+    version = "0.6.0",
     api = 1,
     minOmniWM = "0.9.5",
     author = "olujicz",
@@ -14,5 +14,5 @@ return {
     title = "Mullion",
     summary = "A vertical Liquid Glass workspace bar, like the bar between window panes, in native macOS colours.",
     description = "Workspaces and scratchpads share one tall glass capsule on the left (or right) edge, with Wi-Fi, Bluetooth, batteries, volume and the clock in capsules below. A Live Activity capsule appears for meetings, now playing and system alerts. Tiles that repeat the menu bar show only while it hides them, and every tile can be removed or added in Settings. Colours follow the macOS appearance and accent colour.",
-    previews = { "dark.png", "light.png" },
+    previews = { "dark.png", "light.png", "autohide-dark.png", "autohide-light.png", "meeting-card.png" },
 }
