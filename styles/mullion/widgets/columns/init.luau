@@ -23,8 +23,14 @@ local util = require("../lib/mullion/util")
 
 local setting = util.setting
 
-local CELL_HEIGHT = 20
-local GAP = 2
+-- Each column is a capsule BAR wide on a hit area BAR + SPACE wide; rows
+-- of columns sit ROW_GAP apart. A row of columns is HEIGHT of the tile's
+-- width tall, a symbol's height, so the tile is a round glass button like
+-- the bar's other one-symbol tiles; more rows make it a taller capsule.
+local BAR, SPACE, ROW_GAP = 4, 3, 4
+local HEIGHT, ROWS_HEIGHT = 0.42, 0.3
+-- Unfocused columns, and the other windows of the focused stacked column.
+local IDLE, STACKED = "foreground/0.3", "accent/0.4"
 
 -- A column of the focused workspace: its index and its windows.
 type Column = { index: number, items: { any } }
@@ -73,8 +79,7 @@ local function columns(ctx: Context): { Column }
     return result
 end
 
-local function cell(column: Column, w: number, cellHeight: number?)
-    local cellH = cellHeight or CELL_HEIGHT
+local function cell(column: Column, w: number, cellH: number)
     local focused, tabbed, target = false, false, column.items[1]
     for _, item in column.items do
         focused = focused or item.focused
@@ -88,29 +93,25 @@ local function cell(column: Column, w: number, cellHeight: number?)
             target = item
         end
     end
-    local fill = if focused then "accent" else "foreground/0.35"
-    -- Focused column spans full height; unfocused columns recede slightly so
-    -- focus is conveyed by height/shape as well as colour.
-    local bodyHeight = if focused then cellH else cellH - 2
-    -- Cap segments so every stacked pane stays at least 2 pt tall (even on slim
-    -- horizontal bars); the tooltip still names every window.
-    local maxSegments = math.max(1, math.min(7, math.floor((bodyHeight + 1) / 3)))
+    local fill = if focused then "accent" else IDLE
+    -- Cap segments so every stacked pane stays at least 3 pt tall; the
+    -- tooltip still names every window.
+    local maxSegments = math.max(1, math.min(6, math.floor((cellH + 1.5) / 4.5)))
     local segments = if tabbed then 1 else math.min(#column.items, maxSegments)
     local names = {}
     for _, item in column.items do
         names[#names + 1] = item.name
     end
-    local radius = math.min(1.5, w / 2)
-    local props = look.pressable({ key = "column-" .. tostring(column.index), w = w, h = cellH, gap = 1,
-        center = true, radius = 3, hover = look.controlHover, onClick = "window focus " .. target.id,
+    local props = look.pressable({ key = "column-" .. tostring(column.index), w = w + SPACE, h = cellH,
+        gap = 1.5, center = true, radius = (w + SPACE) / 2, hover = look.controlHover,
+        onClick = "window focus " .. target.id,
         help = string.format("Column %s: %s", tostring(column.index), table.concat(names, ", ")) })
     if tabbed and #column.items > 1 then
-        -- Tabbed column: thin tab bar cap over the active pane.
-        props[#props + 1] = ui.box{ w = w, h = 2, radius = 1, fill = if focused then "accent/0.65" else "foreground/0.55" }
-        props[#props + 1] = ui.box{ w = w, h = bodyHeight - 3, radius = radius, fill = fill }
+        -- Tabbed column: a thin tab bar over the active pane.
+        props[#props + 1] = ui.box{ w = w, h = 2, radius = 1, fill = if focused then STACKED else IDLE }
+        props[#props + 1] = ui.box{ w = w, h = cellH - 3.5, radius = w / 2, fill = fill }
     else
-        local h = (bodyHeight - (segments - 1)) / segments
-        local segRadius = math.min(radius, h / 2)
+        local h = (cellH - (segments - 1) * 1.5) / segments
         -- In the focused stacked column only the focused window's pane is
         -- accent; its siblings stay a softer accent. Past the segment cap,
         -- the last segment stands for the windows below it.
@@ -125,8 +126,8 @@ local function cell(column: Column, w: number, cellHeight: number?)
         end
         for segment = 1, segments do
             local segmentFill = if focusedSegment == 0 then fill
-                elseif segment == focusedSegment then "accent" else "accent/0.35"
-            props[#props + 1] = ui.box{ w = w, h = h, radius = segRadius, fill = segmentFill }
+                elseif segment == focusedSegment then "accent" else STACKED
+            props[#props + 1] = ui.box{ w = w, h = h, radius = math.min(w, h) / 2, fill = segmentFill }
         end
     end
     return ui.column(props)
@@ -137,34 +138,37 @@ function render(ctx: Context)
     if #list < setting(ctx, "minColumns", 2) or #list == 0 then
         return ui.box{ w = 0, h = 0 }
     end
+    local size = look.pillWidth(ctx)
+    local help = string.format("%s columns", tostring(#list))
+    -- The margin a lone row of columns leaves above and below it: the same
+    -- around more rows, or along a horizontal bar.
+    local cellH = math.round(size * HEIGHT)
+    local margin = size - cellH
     if not look.isVertical(ctx) then
-        local cellH = math.clamp(look.pillWidth(ctx) - 8, 12, CELL_HEIGHT)
-        local colW = math.clamp(math.floor(cellH * 0.38), 4, 7)
-        local row: { [any]: any } = { gap = GAP }
+        local row: { [any]: any } = { gap = 0 }
         for _, column in list do
-            row[#row + 1] = cell(column, colW, cellH)
+            row[#row + 1] = cell(column, BAR, cellH)
         end
-        return look.bar(ctx, { fit = true, side = 5, gap = 0, help = string.format("%s columns", tostring(#list)),
-            ui.row(row) })
+        return look.bar(ctx, { w = math.max(size, #list * (BAR + SPACE) + margin), help = help, ui.row(row) })
     end
-    local inner = look.pillWidth(ctx) - 8
-    local maxPerRow = math.max(2, math.floor((inner + GAP) / (2 + GAP)))
-    local perRow = math.clamp(setting(ctx, "perRow", 4), 2, math.min(6, maxPerRow))
-    local w = math.max(2, math.floor((inner - (perRow - 1) * GAP) / perRow))
-    local lines = {}
+    -- As many columns to a row as fit in the round tile, up to perRow.
+    local fit = math.max(2, math.floor((size - margin / 2) / (BAR + SPACE)))
+    local perRow = math.clamp(setting(ctx, "perRow", 4), 2, math.min(6, fit))
+    if #list > perRow then
+        cellH = math.round(size * ROWS_HEIGHT)
+    end
+    local lines: { { [any]: any } } = {}
     for index, column in list do
         if (index - 1) % perRow == 0 then
-            lines[#lines + 1] = { gap = GAP }
+            lines[#lines + 1] = { gap = 0 }
         end
         local line = lines[#lines]
-        line[#line + 1] = cell(column, w)
+        line[#line + 1] = cell(column, BAR, cellH)
     end
-    local rows = { gap = 3 }
+    local rows: { [any]: any } = { gap = ROW_GAP }
     for _, line in lines do
         rows[#rows + 1] = ui.row(line)
     end
-    -- Equal 1 pt spacers top and bottom keep the tile symmetric while letting
-    -- barButton size the capsule to the rows instead of fixed tileHeight.
-    return look.bar(ctx, { gap = 0, help = string.format("%s columns", tostring(#list)),
-        ui.box{ w = 1, h = 1 }, ui.column(rows), ui.box{ w = 1, h = 1 } })
+    local h = math.max(size, #lines * cellH + (#lines - 1) * ROW_GAP + margin)
+    return look.bar(ctx, { h = h, help = help, ui.column(rows) })
 end
