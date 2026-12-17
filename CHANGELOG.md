@@ -11,6 +11,10 @@
 - **Community previews** are wide close-ups that fill the gallery's preview strip: the meeting card, the bar across the top over the menu bar, the bar's four looks, the Sound panel and the workspaces. The tall shots of the whole bar stay in the README.
 - The docs say Mullion is made for a side bar and also works across the top or bottom, best 40 points high.
 
+### Fixed
+
+- The **keyboard layout** keycap on a side bar sits as far from the capsule's top as the volume tile does from its bottom, instead of hugging the top.
+
 ## 0.6.0 (2026-12-17)
 
 ### Changed
