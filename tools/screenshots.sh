@@ -1,0 +1,133 @@
+#!/bin/sh
+# shellcheck shell=sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 olujicz
+#
+# Takes the README and docs screenshots of the installed style:
+#   tools/screenshots.sh [out-dir]
+# It stages a neutral desktop for about half a minute, then puts everything
+# back, also when it fails or is stopped:
+#   - switches the main display to an empty workspace and opens Calculator
+#     and Chess there, so no window with private content is behind the glass
+#   - hides other workspaces' app icons (hideInactiveIcons, in shell.luau)
+#   - hides desktop icons and desktop widgets
+#   - publishes a made-up meeting for the meeting card
+# Each shot is cropped to the bar and the panel beside it. Look through every
+# PNG before you commit it: the clock and the bar's tiles are real.
+set -eu
+# shellcheck source=tools/ctl.sh
+. "$(dirname "$0")/ctl.sh"
+
+out=${1:-${TMPDIR:-/tmp}/mullion-screenshots}
+mkdir -p "$out"
+here=$(cd "$(dirname "$0")" && pwd)
+config=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$HOME/.config/omniwm/shell/shell.luau")
+APPS="Calculator Chess"
+PANEL_WIDTH=480 # points: the bar and the widest panel beside it
+
+die() { echo "screenshots: $*" >&2; exit 1; }
+
+command -v jq >/dev/null || die "needs jq"
+ioreg -n Root -d1 -a | grep -A1 CGSSessionScreenIsLocked | grep -q true &&
+    die "the screen is locked; unlock it first"
+ctl ping >/dev/null || die "OmniWM doesn't answer omniwmctl"
+
+displays=$(ctl query displays --format json)
+main=$(printf '%s' "$displays" | jq -c '.result.payload.displays[] | select(.isMain)')
+[ -n "$main" ] || die "no main display"
+bar=$(printf '%s' "$main" | jq -c '.barFrames[0] // empty')
+[ -n "$bar" ] || die "no Mullion bar on the main display"
+screen_h=$(printf '%s' "$main" | jq '.frame.height')
+bar_x=$(printf '%s' "$bar" | jq '.x - 0')
+bar_w=$(printf '%s' "$bar" | jq '.width')
+bar_h=$(printf '%s' "$bar" | jq '.height')
+bar_top=$(printf '%s' "$bar" | jq --argjson sh "$screen_h" '$sh - .y - .height')
+back_ws=$(printf '%s' "$main" | jq -r '.activeWorkspace.number')
+display_id=$(printf '%s' "$main" | jq -r '.id')
+empty_ws=$(ctl query workspaces --format json | jq -r --arg d "$display_id" \
+    '[.result.payload.workspaces[] | select(.display.id == $d and .counts.total == 0 and (.isVisible | not))][0].number // empty')
+[ -n "$empty_ws" ] || die "no empty workspace on the main display"
+
+was_dark=$(osascript -e 'tell application "System Events" to tell appearance preferences to get dark mode')
+hide_widgets=$(defaults read com.apple.WindowManager StandardHideWidgets 2>/dev/null || echo unset)
+create_desktop=$(defaults read com.apple.finder CreateDesktop 2>/dev/null || echo unset)
+running=""
+for app in $APPS; do
+    pgrep -xq "$app" && running="$running $app"
+done
+cp "$config" "$out/.shell.luau.before"
+
+set_dark() {
+    osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1" >/dev/null
+}
+
+restore_default() { # domain key value-or-unset
+    if [ "$3" = unset ]; then
+        defaults delete "$1" "$2" 2>/dev/null || true
+    else
+        defaults write "$1" "$2" -bool "$3"
+    fi
+}
+
+restore() {
+    set +e
+    sh "$here/scenario.sh" clear >/dev/null 2>&1
+    # Written over, not moved: a linked shell.luau stays a link.
+    cat "$out/.shell.luau.before" >"$config" && rm -f "$out/.shell.luau.before"
+    restore_default com.apple.finder CreateDesktop "$create_desktop"
+    restore_default com.apple.WindowManager StandardHideWidgets "$hide_widgets"
+    killall Finder 2>/dev/null
+    for app in $APPS; do
+        case " $running " in *" $app "*) ;; *) osascript -e "quit app \"$app\"" 2>/dev/null ;; esac
+    done
+    set_dark "$was_dark"
+    ctl command switch-workspace "$back_ws" >/dev/null
+    echo "Desktop restored."
+}
+trap restore EXIT
+trap 'exit 130' INT TERM HUP
+
+# Stage the neutral desktop.
+ctl command switch-workspace "$empty_ws" >/dev/null
+defaults write com.apple.finder CreateDesktop -bool false
+defaults write com.apple.WindowManager StandardHideWidgets -bool true
+killall Finder 2>/dev/null || true
+awk '{ print } /^ *widgets = \{$/ { sub(/widgets.*/, ""); print $0 "    workspaces = { hideInactiveIcons = true }," }' \
+    "$out/.shell.luau.before" >"$config"
+for app in $APPS; do
+    open -a "$app"
+done
+sleep 3
+
+shot() { # name width
+    screencapture -x -R"$bar_x,$bar_top,$2,$bar_h" "$out/$1.png"
+    echo "$out/$1.png"
+}
+
+set_dark true
+sleep 2
+shot bar-dark "$bar_w"
+set_dark false
+sleep 2
+shot bar-light "$bar_w"
+set_dark true
+sleep 2
+
+ctl shell trigger controls extras >/dev/null
+sleep 2
+shot extras "$PANEL_WIDTH"
+ctl shell trigger controls extras >/dev/null
+sleep 1
+
+ctl shell toggle control-center >/dev/null
+sleep 2
+shot control-center "$PANEL_WIDTH"
+ctl shell toggle control-center >/dev/null
+sleep 1
+
+sh "$here/scenario.sh" alert >/dev/null
+sleep 2
+shot meeting-card "$PANEL_WIDTH"
+sh "$here/scenario.sh" clear >/dev/null
+ctl shell toggle live >/dev/null 2>&1 || true
+sleep 1

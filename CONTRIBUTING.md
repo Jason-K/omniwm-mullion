@@ -37,6 +37,10 @@ To check the meeting card on screen without a real meeting, `tools/scenario.sh a
 - a click outside closes the card, and the panel then shows Now Playing
 - a click on the meeting tile opens its card, with Ignore, and Calendar for an event; a click on the media orb then shows Now Playing
 
+## Screenshots
+
+`make screenshots` retakes the bar and panel shots from the installed style. For about 30 seconds it takes over the screen: it switches to an empty workspace with Calculator and Chess, hides desktop icons, desktop widgets and other workspaces' app icons, and shows a made-up meeting. Then it puts everything back. The PNGs go to `$TMPDIR/mullion-screenshots`, or `make screenshots OUT=<dir>`. Look through each one before you commit it: the clock and the bar's tiles are real.
+
 ## CI
 
 CI runs the same checks against OmniWM's own sources at the commits listed under `matrix.omniwm` in `.github/workflows/check.yml`. Those are 0.9.5, the oldest release Mullion supports, and the newest release or canary it was tested with. Move the second one when you install a newer OmniWM. Mullion needs 0.9.5 or later (`minOmniWM` in `styles/mullion/style.luau`): it uses shell API added after 0.9.0, and Community installs packages with programs only from 0.9.5.

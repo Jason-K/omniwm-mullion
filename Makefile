@@ -21,7 +21,7 @@ ifeq ($(strip $(STYLE)),)
 $(error STYLE must not be empty)
 endif
 
-.PHONY: check check-style check-swift community-check format lint lint-swift pin test test-scripts test-swift install uninstall
+.PHONY: check check-style check-swift community-check format lint lint-swift pin screenshots test test-scripts test-swift install uninstall
 
 # check-style type-checks the style, the Luau tests and the Flex recipes
 # against OmniWM's definitions (tools/check.sh); check-swift builds the
@@ -48,6 +48,11 @@ format:
 # of check: it needs the network.
 community-check:
 	@sh tools/community-check.sh
+
+# The README and docs screenshots of the installed style, staged on a neutral
+# desktop (tools/screenshots.sh). Takes over the screen for about 30 seconds.
+screenshots:
+	@sh tools/screenshots.sh $(OUT)
 
 # After editing a file the helper's provider.zsh loads: its new SHA-256.
 pin:
