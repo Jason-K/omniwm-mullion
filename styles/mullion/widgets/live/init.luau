@@ -443,7 +443,8 @@ local function addPlayers(ctx: Context, items, size: number)
                 showPlaying(next)
             end
         end,
-        help = about .. (if p.playing then " is playing" else " is paused") .. ". Click for controls",
+        help = about .. (if p.playing then " is playing. Click for controls, middle-click to pause"
+            else " is paused. Click for controls, middle-click to play"),
         ui.stack{ key = "background-player-icon", w = size, h = size, radius = size / 2,
             fill = "foreground/0.06", opacity = if p.playing then 1 else 0.5, animate = look.gentle,
             ui.icon{ app = p.bundle, w = icon, h = icon, placeholder = "music.note" } } })))
