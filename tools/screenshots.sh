@@ -55,7 +55,8 @@ running=""
 for app in $APPS; do
     pgrep -xq "$app" && running="$running $app"
 done
-cp "$config" "$out/.shell.luau.before"
+backup=$(mktemp -d) # private (0700): restore reads only from here
+cp "$config" "$backup/shell.luau"
 
 set_dark() {
     osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1" >/dev/null
@@ -73,7 +74,7 @@ restore() {
     set +e
     sh "$here/scenario.sh" clear >/dev/null 2>&1
     # Written over, not moved: a linked shell.luau stays a link.
-    cat "$out/.shell.luau.before" >"$config" && rm -f "$out/.shell.luau.before"
+    cat "$backup/shell.luau" >"$config" && rm -rf "$backup"
     restore_default com.apple.finder CreateDesktop "$create_desktop"
     restore_default com.apple.WindowManager StandardHideWidgets "$hide_widgets"
     killall Finder 2>/dev/null
@@ -93,7 +94,7 @@ defaults write com.apple.finder CreateDesktop -bool false
 defaults write com.apple.WindowManager StandardHideWidgets -bool true
 killall Finder 2>/dev/null || true
 awk '{ print } /^ *widgets = \{$/ { sub(/widgets.*/, ""); print $0 "    workspaces = { hideInactiveIcons = true }," }' \
-    "$out/.shell.luau.before" >"$config"
+    "$backup/shell.luau" >"$config"
 for app in $APPS; do
     open -a "$app"
 done
