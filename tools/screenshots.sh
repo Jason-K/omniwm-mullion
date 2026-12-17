@@ -9,7 +9,8 @@
 # back, also when it fails or is stopped:
 #   - switches the main display to an empty workspace and opens Calculator
 #     there, so no window with private content is behind the glass
-#   - hides other workspaces' app icons (hideInactiveIcons, in shell.luau)
+#   - opens two apps on another empty workspace, so the bar shows how an
+#     inactive workspace looks; other workspaces show their app icons too
 #   - hides desktop icons and desktop widgets
 #   - publishes a made-up meeting for the meeting card
 # It takes the whole bar docked and in auto-hide, each in dark and light, for
@@ -29,6 +30,9 @@ config=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$HOME
 W=800
 H=400
 APPS="com.apple.calculator" # only: Chess titles its window with your name, Font Book lists your languages
+# The first two of these that are not running go on an inactive workspace,
+# where only their icons show; a running one would switch to its own.
+INACTIVE_APPS="com.apple.iCal com.apple.Maps com.apple.weather com.apple.Stickies"
 
 die() { echo "screenshots: $*" >&2; exit 1; }
 
@@ -50,9 +54,11 @@ bar_h=$(printf '%s' "$bar" | jq '.height')
 bar_top=$(printf '%s' "$bar" | jq --argjson sh "$screen_h" '$sh - .y - .height')
 back_ws=$(printf '%s' "$main" | jq -r '.activeWorkspace.number')
 display_id=$(printf '%s' "$main" | jq -r '.id')
-empty_ws=$(ctl query workspaces --format json | jq -r --arg d "$display_id" \
-    '[.result.payload.workspaces[] | select(.display.id == $d and .counts.total == 0 and (.isVisible | not))][0].number // empty')
-[ -n "$empty_ws" ] || die "no empty workspace on the main display"
+empties=$(ctl query workspaces --format json | jq -r --arg d "$display_id" \
+    '[.result.payload.workspaces[] | select(.display.id == $d and .counts.total == 0 and (.isVisible | not)) | .number] | .[0:2] | join(" ")')
+empty_ws=${empties%% *}
+inactive_ws=${empties#* }
+[ -n "$empty_ws" ] && [ "$inactive_ws" != "$empties" ] || die "needs two empty workspaces on the main display"
 
 was_dark=$(osascript -e 'tell application "System Events" to tell appearance preferences to get dark mode')
 hide_widgets=$(defaults read com.apple.WindowManager StandardHideWidgets 2>/dev/null || echo unset)
@@ -61,6 +67,16 @@ running=""
 for app in $APPS; do
     [ "$(osascript -e "application id \"$app\" is running")" = true ] && running="$running $app"
 done
+inactive=""
+count=0
+for app in $INACTIVE_APPS; do
+    [ "$count" -lt 2 ] || break
+    [ "$(osascript -e "application id \"$app\" is running")" = true ] && continue
+    inactive="$inactive $app"
+    count=$((count + 1))
+done
+[ "$count" -eq 2 ] || die "needs two of these apps not running: $INACTIVE_APPS"
+APPS="$APPS$inactive" # restore quits them: they were not running
 backup=$(mktemp -d) # private (0700): restore reads only from here
 cp "$config" "$backup/shell.luau"
 
@@ -97,15 +113,16 @@ trap restore EXIT
 trap 'exit 130' INT TERM HUP
 
 # Stage the neutral desktop.
-ctl command switch-workspace "$empty_ws" >/dev/null
 defaults write com.apple.finder CreateDesktop -bool false
 defaults write com.apple.WindowManager StandardHideWidgets -bool true
 killall Finder 2>/dev/null || true
-awk '{ print } /^ *widgets = \{$/ { sub(/widgets.*/, ""); print $0 "    workspaces = { hideInactiveIcons = true }," }' \
-    "$backup/shell.luau" >"$config"
-for app in $APPS; do
+ctl command switch-workspace "$inactive_ws" >/dev/null
+for app in $inactive; do
     open -b "$app"
 done
+sleep 3
+ctl command switch-workspace "$empty_ws" >/dev/null
+open -b com.apple.calculator
 sleep 3
 
 # Windows on every workspace (OmniWM's Community window, say) would show in
@@ -141,7 +158,7 @@ set_dark true
 sleep 2
 bar dark
 strip docked-dark
-crop workspaces docked-dark 0 $((W / 2)) $((H / 2)) # closer: the top has little beside it
+crop workspaces docked-dark 0 $((W * 3 / 4)) $((H * 3 / 4)) # closer: the top has little beside it
 echo "$out/workspaces.png"
 set_dark false
 sleep 2
