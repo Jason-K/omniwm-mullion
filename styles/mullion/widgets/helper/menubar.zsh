@@ -9,8 +9,9 @@
 #    "modes": {<tile>: "auto" | "always" | "never"}, "at": seconds}
 #   autohide: macOS hides the menu bar on the desktop (_HIHideMenuBar, set
 #   by Automatically hide and show the menu bar: Always). items: whether Wi-Fi and Bluetooth show in the menu
-#   bar (Control Center settings) and whether OmniWM shows its icon
-#   (statusBar.showIcon in ~/.config/omniwm/settings.luau). modes: the
+#   bar (Control Center settings) and whether OmniWM's item shows
+#   (statusBar in ~/.config/omniwm/settings.luau: enabled, and an icon,
+#   workspace name, pills or layout to draw; status-icon.awk). modes: the
 #   component's options, from OMNIWM_PROVIDER_OPTIONS (OmniWM restarts the
 #   provider when they change); widgets cannot read a component's options
 #   either. at: when it was read (Unix seconds); widgets treat a reading over
@@ -54,9 +55,9 @@ cc_flag() {
     fi
 }
 
-# OmniWM's statusBar.showIcon, true unless set to false. Reads the statusBar
-# table by brace depth, so a one-line table and nested tables both count;
-# comments are ignored. Sets icon_value; cached until settings.luau
+# Whether OmniWM's menu bar item shows (status-icon.awk), true unless the
+# statusBar table turns it off. Reads the table by brace depth, so a
+# one-line table and nested tables both count; comments are ignored. Sets icon_value; cached until settings.luau
 # changes (see file_key). Runs in the provider itself (not in $( )), so the
 # cache lasts.
 icon_key=

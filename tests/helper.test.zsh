@@ -129,7 +129,7 @@ twice='[{"start": 2000, "finish": 3000, "title": "Sync", "calendar": "Holidays",
 check "item: an invite in two calendars" "$(/usr/bin/jq -c --argjson at 1000 --argjson endless 900 -f $HELPER_DIR/meetings.jq <<<"$twice" \
     | /usr/bin/jq -c '[.meetings[] | "\(.calendar):\(.item // "-")"] | sort')" '["Holidays:A","Work:-","Work:B"]'
 
-# ---- status-icon.awk: statusBar.showIcon ----
+# ---- status-icon.awk: whether OmniWM's menu bar item shows ----
 
 icon_of() {
     print -r -- "$1" >|$WORK/settings.luau
@@ -154,6 +154,16 @@ check "icon block comment" "$(icon_of $'statusBar = { --[[ }\n showIcon = true ]
 check "icon commented-out table" "$(icon_of $'--[==[\nstatusBar = { showIcon = false }\n]==]\nstatusBar = { showIcon = true }')" "true"
 check "icon last one counts" "$(icon_of $'statusBar = { showIcon = false, showIcon = true }')" "true"
 check "icon a field of another" "$(icon_of $'statusBar = { menu.showIcon = false }')" "true"
+# enabled = false removes the item, whatever showIcon says.
+check "item turned off" "$(icon_of $'statusBar = {\n  showIcon = true,\n  enabled = false,\n}')" "false"
+check "item turned on again" "$(icon_of $'statusBar = { enabled = false, enabled = true }')" "true"
+check "item enabled of a nested table" "$(icon_of $'statusBar = { menu = { enabled = false } }')" "true"
+# Without its icon the item still shows a workspace name, pills or the layout.
+check "item: name, no icon" "$(icon_of $'statusBar = { showIcon = false, showWorkspaceName = true }')" "true"
+check "item: pills, no icon" "$(icon_of $'statusBar = { showIcon = false, pillStyle = true }')" "true"
+check "item: layout, no icon" "$(icon_of $'statusBar = { showIcon = false, showLayout = true }')" "true"
+check "item: name off, no icon" "$(icon_of $'statusBar = { showIcon = false, showWorkspaceName = false }')" "false"
+check "item: pills but off" "$(icon_of $'statusBar = { pillStyle = true, enabled = false }')" "false"
 
 # ---- The provider itself, sourced ----
 

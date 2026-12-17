@@ -52,13 +52,13 @@ zmodload -F zsh/files b:rm b:mv b:mkdir
 JQ=/usr/bin/jq
 [[ -x $JQ ]] || JQ=${commands[jq]:-}
 typeset -A SOURCE_SHA256=(
-    status-icon.awk d4cf2898f624b6175a4b8c1be47e62c7f6afe4b93f9705f470571246cea94100
+    status-icon.awk 7f32245f72c65cc7ade2326500cb21e4312985e69c85c9002f981b2f66a81394
     shortcuts.awk 5fa22f8999290cedb8473697d90480c4de52b7a42edd04803bf2da3986bfe3c1
     airpods.zsh f76b3873fb7df7efa5f64ebb77bba5312054ef2c9d7e88dc69df75ffa1d0297e
     devices.zsh 68184cf3d8da55897c7c4d01470eac265f63ef700528320e28886f0caff7786b
     hyper.zsh cdc1eefd65ff614f73dcdfcb7ce0b1873edeb6ad332fa213017325ec5960cde4
     meetings.zsh 2db001f0cc115b869ef2b1fc762355bd2345de33c88dbdd76083912b37308b5d
-    menubar.zsh 0b7682933d692c8f5a79607f579504a05576baf5383fcff0f8b1a884882a8ba5
+    menubar.zsh ef47a7000453306fc22421fc4a961f0e6b8e4faa5db958df6a8b2962ab07ce49
     meetings.jq f66501ca7365f9935990a7ef930050bcf9861d49c25350a9e26ecef46f116cee
 )
 MENU_POLL=3

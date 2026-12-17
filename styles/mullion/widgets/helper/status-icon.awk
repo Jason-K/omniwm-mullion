@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 olujicz
 #
-# Prints OmniWM's statusBar.showIcon from settings.luau: "false" when the
-# first statusBar = { } table sets it to false (the last showIcon in it
-# counts), else "true". Follows the braces from statusBar's own, so the
-# table may sit on one line or hold nested tables; only showIcon directly
-# inside it counts. Strings and comments are read as Luau reads them, so a
+# Prints whether OmniWM's item shows in the menu bar, from the first
+# statusBar = { } table in settings.luau: "false" when enabled = false
+# (OmniWM removes the item), or when the item has nothing to draw (showIcon
+# = false with no workspace name, pills or layout), else "true". The last
+# value of a key counts; unset keys take OmniWM's defaults (enabled and
+# showIcon on, the rest off). Follows the braces from statusBar's own, so
+# the table may sit on one line or hold nested tables; only keys directly
+# inside it count. Strings and comments are read as Luau reads them, so a
 # brace or -- inside a string, or anything in a comment, counts for
 # nothing (as in shortcuts.awk).
 # Used by menubar.zsh (omniwm_icon); tested in tests/helper.test.zsh.
@@ -114,7 +117,8 @@ function key(k, s) {
 { lex($0) }
 
 END {
-    hidden = 0
+    on["enabled"] = 1
+    on["showIcon"] = 1
     for (k = 1; k <= ntok; k++) {
         if (key(k, "statusBar") && is(k + 1, "=") && is(k + 2, "{")) break
     }
@@ -124,10 +128,11 @@ END {
             depth++
         } else if (is(k, "}")) {
             if (--depth == 0) break
-        } else if (depth == 1 && key(k, "showIcon") && is(k + 1, "=") && tt[k + 2] == "name") {
-            if (tv[k + 2] == "false") hidden = 1
-            else if (tv[k + 2] == "true") hidden = 0
+        } else if (depth == 1 && tt[k] == "name" && key(k, tv[k]) && is(k + 1, "=") && tt[k + 2] == "name") {
+            if (tv[k + 2] == "false") on[tv[k]] = 0
+            else if (tv[k + 2] == "true") on[tv[k]] = 1
         }
     }
-    print (hidden ? "false" : "true")
+    shown = on["enabled"] && (on["showIcon"] || on["showWorkspaceName"] || on["pillStyle"] || on["showLayout"])
+    print (shown ? "true" : "false")
 }
