@@ -1,10 +1,32 @@
-{/* Follow the system appearance only: the site has no theme switch. Inlined to avoid a flash. */}
+{/* Follow system appearance by default; respect explicit user choice when toggled. Inlined to avoid a flash. */}
 <script is:inline>
 	(() => {
-		localStorage.removeItem('starlight-theme');
-		const light = window.matchMedia('(prefers-color-scheme: light)');
-		const apply = () => (document.documentElement.dataset.theme = light.matches ? 'light' : 'dark');
-		apply();
-		light.addEventListener('change', apply);
+		const KEY = 'mullion-theme';
+		const media = window.matchMedia('(prefers-color-scheme: light)');
+		const readPref = () => {
+			try {
+				const v = localStorage.getItem(KEY);
+				return v === 'light' || v === 'dark' || v === 'auto' ? v : 'auto';
+			} catch {
+				return 'auto';
+			}
+		};
+		const resolve = (pref) => (pref === 'auto' ? (media.matches ? 'light' : 'dark') : pref);
+		const apply = (pref) => {
+			document.documentElement.dataset.theme = resolve(pref);
+			document.documentElement.dataset.themePref = pref;
+		};
+		apply(readPref());
+		media.addEventListener('change', () => {
+			if (readPref() === 'auto') apply('auto');
+		});
+		window.__mullionSetTheme = (pref) => {
+			try {
+				if (pref === 'auto') localStorage.removeItem(KEY);
+				else localStorage.setItem(KEY, pref);
+			} catch {}
+			apply(pref);
+			window.dispatchEvent(new CustomEvent('mullion-theme-change', { detail: pref }));
+		};
 	})();
 </script>

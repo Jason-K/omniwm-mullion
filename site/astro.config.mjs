@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 // The latest version, from the first heading in CHANGELOG.md.
 const version = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8').match(/^## (\S+)/m)?.[1];
-const preview = 'https://raw.githubusercontent.com/olujicz/omniwm-mullion/main/styles/mullion/previews/meeting-card.png';
+const preview = 'https://raw.githubusercontent.com/olujicz/omniwm-mullion/main/styles/mullion/previews/sound.png';
 
 export default defineConfig({
 	site: 'https://olujicz.github.io',
@@ -19,10 +19,10 @@ export default defineConfig({
 			logo: { src: './src/assets/logo.svg' },
 			favicon: '/favicon.svg',
 			head: [
-				{ tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#efe4d2' } },
-				{ tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#16152a' } },
+				{ tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f7f8fa' } },
+				{ tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#0b0c10' } },
 				{ tag: 'meta', attrs: { property: 'og:image', content: preview } },
-				{ tag: 'meta', attrs: { property: 'og:image:alt', content: 'A meeting card beside the Mullion Liquid Glass bar for OmniWM, with Ignore and Join buttons' } },
+				{ tag: 'meta', attrs: { property: 'og:image:alt', content: 'The Mullion Liquid Glass bar along the edge of the screen, with the Sound panel open' } },
 				{ tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
 				{ tag: 'meta', attrs: { name: 'twitter:image', content: preview } },
 			],
@@ -32,9 +32,16 @@ export default defineConfig({
 			components: {
 				ThemeProvider: './src/components/ThemeProvider.astro',
 				ThemeSelect: './src/components/ThemeSelect.astro',
+				Footer: './src/components/Footer.astro',
 			},
 			customCss: ['./src/styles/macos.css'],
-			expressiveCode: { styleOverrides: { borderRadius: '14px' } },
+			expressiveCode: {
+				themes: ['github-dark-default', 'github-light-default'],
+				styleOverrides: {
+					borderRadius: '12px',
+					borderColor: 'var(--m-border)',
+				},
+			},
 			sidebar: [
 				{ label: 'Get started', items: ['install', 'bar'] },
 				{ label: 'Set up', items: ['options', 'bar-size', 'optional-dependencies'] },

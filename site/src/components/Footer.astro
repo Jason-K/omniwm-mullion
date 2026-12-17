@@ -1,0 +1,21 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro';
+---
+
+<Default><slot /></Default>
+
+<div class="m-footer">
+	<div class="m-footer-brand">
+		<span>Mullion</span>
+		<span class="m-footer-sep" aria-hidden="true">·</span>
+		<span>Liquid Glass bar for OmniWM</span>
+	</div>
+	<nav class="m-footer-links" aria-label="Footer">
+		<a href="/omniwm-mullion/install/">Install</a>
+		<a href="/omniwm-mullion/bar/">What's on the bar</a>
+		<a href="/omniwm-mullion/options/">Options</a>
+		<a href="/omniwm-mullion/changelog/">Changelog</a>
+		<a href="/omniwm-mullion/credits/">Credits</a>
+		<a href="https://github.com/olujicz/omniwm-mullion">GitHub</a>
+	</nav>
+</div>
