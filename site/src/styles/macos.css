@@ -586,3 +586,8 @@ dialog.m-lightbox img {
 		transform: none;
 	}
 }
+
+/* No theme switch, so no divider after the social icons. */
+.social-icons::after {
+	display: none;
+}
