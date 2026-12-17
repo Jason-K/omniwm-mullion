@@ -16,19 +16,19 @@ const github = 'https://github.com/olujicz/omniwm-mullion/blob/main';
 // optional section takes only part of the file (from that H2 to the next
 // listed stop).
 const PAGES = [
-	{ file: 'README.md', slug: 'install', title: 'Install', from: '## Install', to: '## Help and docs' },
-	{ file: 'styles/mullion/README.md', slug: 'bar', title: "What's on the bar" },
-	{ file: 'docs/options.md', slug: 'options' },
-	{ file: 'docs/bar-size.md', slug: 'bar-size' },
-	{ file: 'docs/optional-dependencies.md', slug: 'optional-dependencies' },
-	{ file: 'docs/batteries.md', slug: 'batteries' },
-	{ file: 'docs/noise-control.md', slug: 'noise-control' },
-	{ file: 'docs/players.md', slug: 'players' },
-	{ file: 'docs/dimmerly.md', slug: 'dimmerly' },
-	{ file: 'docs/known-issues.md', slug: 'known-issues' },
-	{ file: 'docs/upstream-bugs.md', slug: 'upstream-bugs' },
-	{ file: 'CHANGELOG.md', slug: 'changelog' },
-	{ file: 'docs/credits.md', slug: 'credits' },
+	{ file: 'README.md', slug: 'install', title: 'Install', from: '## Install', to: '## Help and docs', description: 'Install, update or remove Mullion in OmniWM, and approve the Mullion helper.' },
+	{ file: 'styles/mullion/README.md', slug: 'bar', title: "What's on the bar", description: 'Overview of Mullion’s Liquid Glass capsules, clicks, gestures and keyboard shortcut commands.' },
+	{ file: 'docs/options.md', slug: 'options', description: 'Configure Mullion widgets, workspace labels, bar edge placement and auto-hide.' },
+	{ file: 'docs/bar-size.md', slug: 'bar-size', description: 'Set Mullion bar width per display for Retina and 1x monitors.' },
+	{ file: 'docs/optional-dependencies.md', slug: 'optional-dependencies', description: 'Optional tools for AirPods noise control, iOS and Logitech batteries, Hyper hints and Dimmerly.' },
+	{ file: 'docs/batteries.md', slug: 'batteries', description: 'How Mullion shows Mac, Bluetooth, iPhone, iPad, Apple Watch and Logitech battery levels.' },
+	{ file: 'docs/noise-control.md', slug: 'noise-control', description: 'Control AirPods Listening Mode and Conversation Awareness from Mullion’s sound panel.' },
+	{ file: 'docs/players.md', slug: 'players', description: 'Control Spotifast, Spotify and Music from Mullion even while a video or call holds Now Playing.' },
+	{ file: 'docs/dimmerly.md', slug: 'dimmerly', description: 'How Mullion connects to Dimmerly for external monitor brightness and stores its key.' },
+	{ file: 'docs/known-issues.md', slug: 'known-issues', description: 'Known OmniWM 0.9.5 limitations affecting Mullion and current workarounds.' },
+	{ file: 'docs/upstream-bugs.md', slug: 'upstream-bugs', description: 'Detailed OmniWM bug reports and workarounds tracked by Mullion.' },
+	{ file: 'CHANGELOG.md', slug: 'changelog', description: 'Release history and changes for Mullion.' },
+	{ file: 'docs/credits.md', slug: 'credits', description: 'Credits, third-party tools and licences used by Mullion.' },
 ];
 const slugOf = new Map(PAGES.map((p) => [p.file, p.slug]));
 // README.md links into its own sections; they all land on the install page.
@@ -58,6 +58,10 @@ function convert(page, text) {
 		const end = text.indexOf(page.to, start);
 		if (start < 0 || end < 0) throw new Error(`${page.file}: section ${page.from} not found`);
 		text = text.slice(start, end);
+		// Avoid duplicating the page H1 when the sliced section starts with the same H2.
+		if (page.title && text.startsWith(`## ${page.title}\n`)) {
+			text = text.slice(`## ${page.title}\n`.length);
+		}
 	}
 	let title = page.title;
 	const h1 = text.match(/^# (.+)\n/m);
@@ -71,7 +75,12 @@ function convert(page, text) {
 		.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)\)/g, (_, bang, label, target) =>
 			`${bang}[${label}](${rewriteTarget(target, page.file, bang === '!')})`)
 		.replace(/<img src="([^"]+)"/g, (_, target) => `<img src="${rewriteTarget(target, page.file, true)}"`);
-	return `---\ntitle: ${JSON.stringify(title)}\neditUrl: ${github.replace('/blob/', '/edit/')}/${page.file}\n---\n\n${text.trim()}\n`;
+	const frontmatter = [
+		`title: ${JSON.stringify(title)}`,
+		...(page.description ? [`description: ${JSON.stringify(page.description)}`] : []),
+		`editUrl: ${github.replace('/blob/', '/edit/')}/${page.file}`,
+	].join('\n');
+	return `---\n${frontmatter}\n---\n\n${text.trim()}\n`;
 }
 
 // Generated pages are .md; hand-written ones (the landing page) are .mdx.

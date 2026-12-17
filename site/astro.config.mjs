@@ -19,12 +19,20 @@ export default defineConfig({
 			logo: { src: './src/assets/logo.svg' },
 			favicon: '/favicon.svg',
 			head: [
+				{ tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#efe4d2' } },
+				{ tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#16152a' } },
 				{ tag: 'meta', attrs: { property: 'og:image', content: preview } },
+				{ tag: 'meta', attrs: { property: 'og:image:alt', content: 'A meeting card beside the Mullion Liquid Glass bar for OmniWM, with Ignore and Join buttons' } },
 				{ tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
+				{ tag: 'meta', attrs: { name: 'twitter:image', content: preview } },
 			],
 			description: 'A slim Liquid Glass bar for OmniWM, in native macOS colours.',
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/olujicz/omniwm-mullion' }],
 			lastUpdated: false,
+			components: {
+				ThemeProvider: './src/components/ThemeProvider.astro',
+				ThemeSelect: './src/components/ThemeSelect.astro',
+			},
 			customCss: ['./src/styles/macos.css'],
 			expressiveCode: { styleOverrides: { borderRadius: '14px' } },
 			sidebar: [

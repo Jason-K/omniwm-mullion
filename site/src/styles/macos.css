@@ -27,12 +27,13 @@
 	--sl-color-white: #ffffff;
 	--sl-color-gray-1: #ebebf0;
 	--sl-color-gray-2: #d1d1d6;
-	--sl-color-gray-3: #98989d;
+	--sl-color-gray-3: #aeaeb2;
 	--sl-color-gray-4: #636366;
 	--sl-color-gray-5: #3a3a3c;
 	--sl-color-gray-6: #2c2c2e;
 	--sl-color-black: #16161a;
 	--m-fg: 255 255 255;
+	--m-accent-text: #7cc0ff;
 	--m-glass: rgb(58 58 60 / 0.45);
 	--m-sheet: rgb(22 22 26 / 0.94);
 	--m-rim: rgb(255 255 255 / 0.16);
@@ -52,28 +53,30 @@
 	--sl-color-hairline-shade: var(--m-separator);
 	--sl-color-bg-nav: var(--m-glass);
 	--sl-color-bg-sidebar: var(--m-glass);
+	--sl-color-text-accent: var(--m-accent-text);
 }
 
 :root[data-theme='light'] {
 	--sl-color-accent-low: #d9eaff;
 	--sl-color-accent: #007aff;
-	--sl-color-accent-high: #0058c4;
+	--sl-color-accent-high: #004ea8;
 	--sl-color-white: #1d1d1f;
 	--sl-color-gray-1: #2c2c2e;
 	--sl-color-gray-2: #3a3a3c;
-	--sl-color-gray-3: #6e6e73;
+	--sl-color-gray-3: #48484a;
 	--sl-color-gray-4: #8e8e93;
 	--sl-color-gray-5: #d1d1d6;
 	--sl-color-gray-6: #ececee;
 	--sl-color-gray-7: #f5f5f7;
 	--sl-color-black: #f5f5f7;
 	--m-fg: 0 0 0;
+	--m-accent-text: #0051b3;
 	--m-glass: rgb(236 236 236 / 0.4);
 	--m-sheet: rgb(245 245 247 / 0.96);
-	--m-rim: rgb(255 255 255 / 0.7);
-	--m-highlight: rgb(255 255 255 / 0.55);
+	--m-rim: rgb(255 255 255 / 0.72);
+	--m-highlight: rgb(255 255 255 / 0.58);
 	--m-shadow: 0 10px 36px rgb(80 60 30 / 0.18), 0 1px 3px rgb(0 0 0 / 0.12);
-	--m-separator: rgb(0 0 0 / 0.12);
+	--m-separator: rgb(0 0 0 / 0.16);
 	--m-selection: rgb(0 122 255 / 0.82);
 	--m-wallpaper:
 		radial-gradient(ellipse 140% 90% at 115% 115%, transparent 58%, rgb(255 248 235 / 0.9) 58.4%, rgb(255 240 215 / 0.25) 60%, transparent 63%),
@@ -81,14 +84,25 @@
 		radial-gradient(70rem 45rem at 85% 5%, rgb(240 222 190 / 0.9), transparent 65%),
 		radial-gradient(60rem 40rem at 5% 95%, rgb(196 160 115 / 0.55), transparent 65%),
 		linear-gradient(160deg, #efe4d2 0%, #dcc8a8 55%, #b89a72 100%);
+	--sl-color-text-accent: var(--m-accent-text);
 }
 
 /* ---- The wallpaper everything floats over ---- */
 
 body {
-	background: var(--m-wallpaper) fixed, var(--sl-color-black);
+	background: var(--sl-color-black);
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
+}
+
+/* Fixed viewport layer so the wallpaper never clips on tall pages or mobile Safari. */
+body::before {
+	content: '';
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	background: var(--m-wallpaper);
+	pointer-events: none;
 }
 
 h1,
@@ -101,12 +115,19 @@ h3 {
 	vertical-align: 0.1em;
 }
 
+/* Native macOS system-blue keyboard focus ring. */
+:is(a, button, summary, select, input, [tabindex]):focus-visible {
+	outline: 2px solid var(--sl-color-accent);
+	outline-offset: 2px;
+}
+
 /* ---- Liquid Glass: the capsule material ---- */
 
 header.header,
 .card,
 .pagination-links a,
-mobile-starlight-toc nav {
+mobile-starlight-toc nav,
+.get-it-panel {
 	background: var(--m-glass);
 	-webkit-backdrop-filter: var(--m-blur);
 	backdrop-filter: var(--m-blur);
@@ -175,7 +196,6 @@ mobile-starlight-toc nav {
 	.sidebar-content {
 		padding: 0.75rem 0.6rem 1.25rem;
 	}
-
 }
 
 /* The page you read sits on a near-opaque sheet, like the bar over windows. */
@@ -194,46 +214,78 @@ mobile-starlight-toc nav {
 	}
 }
 
+/* Right sidebar TOC: floats in its own Liquid Glass capsule for contrast and symmetry. */
 .right-sidebar {
 	border-inline-start: none;
 }
 @media (min-width: 72rem) {
 	.right-sidebar {
 		padding-top: calc(var(--sl-nav-height) + 2 * var(--m-gap));
+		padding-inline-end: var(--m-gap);
+	}
+	.right-sidebar-panel {
+		padding: 0;
+	}
+	.right-sidebar-panel .sl-container {
+		background: var(--m-glass);
+		-webkit-backdrop-filter: var(--m-blur);
+		backdrop-filter: var(--m-blur);
+		box-shadow: inset 0 0 0 0.5px var(--m-rim), inset 0 1px 0 var(--m-highlight), var(--m-shadow);
+		border-radius: var(--m-panel);
+		padding: 0.9rem 0.85rem;
 	}
 }
+.right-sidebar-panel h2 {
+	font-size: var(--sl-text-xs);
+	font-weight: 600;
+	color: var(--sl-color-gray-2);
+	margin-bottom: 0.5rem;
+}
+.right-sidebar-panel a {
+	color: var(--sl-color-gray-2);
+	border-radius: var(--m-row);
+	transition: color 140ms ease, background-color 140ms ease;
+}
+.right-sidebar-panel a:hover {
+	color: var(--sl-color-white);
+}
+.right-sidebar-panel a[aria-current='true'] {
+	color: var(--m-accent-text);
+	font-weight: 600;
+}
+
 mobile-starlight-toc summary .toggle {
 	border-radius: 999px;
 	border: none;
 	background: rgb(var(--m-fg) / 0.08);
 	color: var(--sl-color-white);
 }
-.right-sidebar-panel a[aria-current='true'] {
-	color: var(--sl-color-accent);
-}
 
 /* ---- Source-list rows ---- */
 
 .sidebar-content a {
 	border-radius: var(--m-row);
-	padding: 0.28rem 0.65rem;
-	transition: background-color 160ms ease, box-shadow 160ms ease;
+	padding: 0.3rem 0.65rem;
+	color: var(--sl-color-gray-1);
+	transition: background-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
 }
 .sidebar-content a:hover {
 	background: rgb(var(--m-fg) / 0.07);
+	color: var(--sl-color-white);
 }
 /* The current page: a frosted lens with an accent label, like the active workspace. */
 .sidebar-content a[aria-current='page'],
 .sidebar-content a[aria-current='page']:hover {
 	background: rgb(var(--m-fg) / 0.12);
 	box-shadow: inset 0 0 0 0.5px rgb(var(--m-fg) / 0.16);
-	color: var(--sl-color-accent);
+	color: var(--m-accent-text);
 	font-weight: 600;
 }
 .sidebar-content .group-label .large {
 	font-size: var(--sl-text-xs);
 	font-weight: 600;
-	color: var(--sl-color-gray-3);
+	letter-spacing: 0.01em;
+	color: var(--sl-color-gray-2);
 }
 .sidebar-content ul ul li {
 	border-inline-start: none;
@@ -241,6 +293,7 @@ mobile-starlight-toc summary .toggle {
 }
 .sidebar-content .sl-badge {
 	border-radius: 999px;
+	font-variant-numeric: tabular-nums;
 }
 
 /* ---- Controls ---- */
@@ -249,15 +302,20 @@ site-search button[data-open-modal] {
 	border-radius: 999px;
 	background: rgb(var(--m-fg) / 0.08);
 	border: none;
-	box-shadow: inset 0 0 0 0.5px rgb(var(--m-fg) / 0.12);
+	box-shadow: inset 0 0 0 0.5px rgb(var(--m-fg) / 0.14);
+	color: var(--sl-color-gray-1);
+}
+site-search button[data-open-modal]:hover {
+	background: rgb(var(--m-fg) / 0.13);
 }
 starlight-theme-select select {
 	border-radius: 999px;
+	color: var(--sl-color-gray-1);
 }
 .sl-link-button,
 .pagination-links a,
 site-search button[data-open-modal] {
-	transition: transform 260ms var(--m-spring), background-color 160ms ease;
+	transition: transform 260ms var(--m-spring), background-color 160ms ease, box-shadow 160ms ease;
 }
 .sl-link-button:active,
 .pagination-links a:active {
@@ -267,14 +325,31 @@ site-search button[data-open-modal] {
 	background: var(--sl-color-accent);
 	border-color: transparent;
 	color: #fff;
+	box-shadow: 0 2px 10px rgb(10 132 255 / 0.35);
+}
+.sl-link-button.primary:hover {
+	background: color-mix(in srgb, var(--sl-color-accent) 88%, #fff);
 }
 .sl-link-button.secondary,
 .sl-link-button.minimal {
 	border: none;
 }
 .sl-link-button.secondary {
-	background: rgb(var(--m-fg) / 0.12);
+	background: var(--m-glass);
+	-webkit-backdrop-filter: var(--m-blur);
+	backdrop-filter: var(--m-blur);
+	box-shadow: inset 0 0 0 0.5px var(--m-rim), inset 0 1px 0 var(--m-highlight), 0 4px 16px rgb(0 0 0 / 0.14);
 	color: var(--sl-color-white);
+}
+.sl-link-button.secondary:hover {
+	background: rgb(var(--m-fg) / 0.14);
+}
+.sl-link-button.minimal {
+	color: var(--sl-color-white);
+	padding-inline: 0.5rem;
+}
+.sl-link-button.minimal:hover {
+	color: var(--m-accent-text);
 }
 
 /* The search window: a glass popover. */
@@ -295,11 +370,18 @@ site-search dialog {
 .card {
 	border-radius: var(--m-card);
 }
+/* Native macOS blue badge look for feature cards instead of Starlight's rainbow defaults. */
 .card .icon {
 	border-radius: var(--m-row);
+	background: color-mix(in srgb, var(--sl-color-accent) 16%, transparent) !important;
+	border: 0.5px solid color-mix(in srgb, var(--sl-color-accent) 32%, transparent) !important;
+	color: var(--m-accent-text) !important;
 }
 .pagination-links a {
 	border-radius: var(--m-card);
+}
+.pagination-links a:hover {
+	background: rgb(var(--m-fg) / 0.1);
 }
 .starlight-aside {
 	border-radius: var(--m-card);
@@ -312,12 +394,32 @@ site-search dialog {
 }
 .sl-markdown-content code:not(pre code) {
 	border-radius: 5px;
-	padding: 0.1em 0.35em;
-	background: rgb(var(--m-fg) / 0.07);
+	padding: 0.12em 0.38em;
+	background: rgb(var(--m-fg) / 0.08);
+	box-shadow: inset 0 0 0 0.5px rgb(var(--m-fg) / 0.08);
 }
+
+/* Clean macOS-styled tables with comfortable spacing and crisp hairlines. */
 .sl-markdown-content table {
 	border-radius: var(--m-row);
+	border-collapse: separate;
+	border-spacing: 0;
+	overflow: hidden;
+	box-shadow: inset 0 0 0 0.5px var(--m-separator);
 }
+.sl-markdown-content th {
+	background: rgb(var(--m-fg) / 0.05);
+	font-weight: 600;
+	color: var(--sl-color-white);
+	border-bottom: 0.5px solid var(--m-separator);
+}
+.sl-markdown-content td {
+	border-bottom: 0.5px solid var(--m-separator);
+}
+.sl-markdown-content tr:last-child td {
+	border-bottom: none;
+}
+
 ::selection {
 	background: var(--m-selection);
 	color: #fff;
@@ -328,11 +430,110 @@ site-search dialog {
 :root:not([data-has-sidebar]) .main-frame {
 	padding-top: calc(var(--sl-nav-height) + 2 * var(--m-gap));
 }
+:root:not([data-has-sidebar]) .hero {
+	padding-block: clamp(1.5rem, 3.5vw, 3rem) clamp(1.5rem, 3vw, 2.25rem);
+}
 .hero h1 {
 	font-weight: 700;
+	letter-spacing: -0.03em;
+}
+.hero .tagline {
+	color: var(--sl-color-gray-1);
+	max-width: 54ch;
 }
 :root:not([data-has-sidebar]) .sl-markdown-content h2 {
-	text-shadow: 0 1px 12px rgb(0 0 0 / 0.15);
+	text-shadow: 0 1px 12px rgb(0 0 0 / 0.12);
+}
+
+.get-it-panel {
+	border-radius: var(--m-panel);
+	padding: clamp(1.25rem, 3vw, 2rem);
+	margin-top: 1rem;
+}
+.get-it-panel > :first-child {
+	margin-top: 0;
+}
+.get-it-panel > :last-child {
+	margin-bottom: 0;
+}
+
+/* ---- Screenshot lightbox ---- */
+
+.shot-trigger {
+	display: block;
+	width: 100%;
+	padding: 0;
+	border: none;
+	background: none;
+	cursor: zoom-in;
+	border-radius: var(--m-panel);
+	text-align: left;
+	transition: transform 240ms var(--m-spring);
+}
+.shot-trigger:hover {
+	transform: translateY(-2px);
+}
+.shot-trigger:active {
+	transform: scale(0.985);
+}
+
+dialog.m-lightbox {
+	max-width: min(94vw, 1360px);
+	max-height: 92vh;
+	padding: 0.75rem;
+	margin: auto;
+	border: none;
+	border-radius: var(--m-panel);
+	background: var(--m-sheet);
+	-webkit-backdrop-filter: var(--m-blur);
+	backdrop-filter: var(--m-blur);
+	box-shadow: inset 0 0 0 0.5px var(--m-rim), 0 24px 64px rgb(0 0 0 / 0.55);
+	color: var(--sl-color-white);
+	overflow: visible;
+}
+dialog.m-lightbox::backdrop {
+	background: rgb(0 0 0 / 0.65);
+	-webkit-backdrop-filter: blur(8px);
+	backdrop-filter: blur(8px);
+}
+dialog.m-lightbox img {
+	display: block;
+	max-width: 100%;
+	max-height: calc(92vh - 5.5rem);
+	width: auto;
+	height: auto;
+	margin: 0 auto;
+	border-radius: var(--m-card);
+	box-shadow: none;
+}
+.m-lightbox-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-top: 0.65rem;
+	padding-inline: 0.25rem;
+}
+.m-lightbox-caption {
+	margin: 0;
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-2);
+}
+.m-lightbox-close {
+	flex-shrink: 0;
+	border: none;
+	border-radius: 999px;
+	padding: 0.32rem 0.85rem;
+	font: inherit;
+	font-size: var(--sl-text-xs);
+	font-weight: 600;
+	background: rgb(var(--m-fg) / 0.12);
+	color: var(--sl-color-white);
+	box-shadow: inset 0 0 0 0.5px rgb(var(--m-fg) / 0.16);
+	cursor: pointer;
+}
+.m-lightbox-close:hover {
+	background: rgb(var(--m-fg) / 0.2);
 }
 
 /* ---- What the Mac asks for ---- */
@@ -342,14 +543,46 @@ site-search dialog {
 		--m-glass: var(--sl-color-gray-6);
 		--m-sheet: var(--sl-color-black);
 	}
-	* {
+	:root[data-theme='light'] {
+		--m-glass: #e8e8ed;
+		--m-sheet: #f5f5f7;
+		--m-rim: rgb(0 0 0 / 0.18);
+	}
+	*,
+	*::backdrop {
 		-webkit-backdrop-filter: none !important;
 		backdrop-filter: none !important;
 	}
 }
+@media (prefers-contrast: more) {
+	:root {
+		--m-glass: rgb(42 42 46 / 0.88);
+		--m-sheet: #121216;
+		--m-rim: rgb(255 255 255 / 0.42);
+		--m-separator: rgb(255 255 255 / 0.34);
+		--m-accent-text: #99d1ff;
+	}
+	:root[data-theme='light'] {
+		--m-glass: rgb(245 245 247 / 0.92);
+		--m-sheet: #ffffff;
+		--m-rim: rgb(0 0 0 / 0.38);
+		--m-separator: rgb(0 0 0 / 0.32);
+		--m-accent-text: #003e8f;
+	}
+}
 @media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
 	.sl-link-button:active,
-	.pagination-links a:active {
+	.pagination-links a:active,
+	.shot-trigger:hover,
+	.shot-trigger:active {
 		transform: none;
 	}
 }

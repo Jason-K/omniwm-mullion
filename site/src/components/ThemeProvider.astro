@@ -1,0 +1,10 @@
+{/* Follow the system appearance only: the site has no theme switch. Inlined to avoid a flash. */}
+<script is:inline>
+	(() => {
+		localStorage.removeItem('starlight-theme');
+		const light = window.matchMedia('(prefers-color-scheme: light)');
+		const apply = () => (document.documentElement.dataset.theme = light.matches ? 'light' : 'dark');
+		apply();
+		light.addEventListener('change', apply);
+	})();
+</script>
