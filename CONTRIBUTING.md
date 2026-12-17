@@ -75,6 +75,12 @@ Both only carry forward an approval you already gave from this install folder. T
 
 `make install` does not select the style. Choose it in **Settings > Styles & Widgets**, or run `omniwmctl shell profile mullion`.
 
+## Branches
+
+- **`main`** holds only what works with the latest stable OmniWM. Community publishes from it.
+- **`develop`** holds work that needs an OmniWM canary: a new command, setting or shell API that no stable release has yet. Branch from `develop` for such work, and merge `main` into it often.
+- When OmniWM releases a stable version, merge `develop` into `main`, then raise `minOmniWM` in `styles/mullion/style.luau` and the oldest commit in CI's `matrix.omniwm` to that release.
+
 ## Versions and releases
 
 `version` in `styles/mullion/style.luau` follows [semantic versioning](https://semver.org); raising it offers gallery users an update. Pushing to `main` does not need a new version: changes collect there and go out together, only once they are worth an update:
