@@ -90,6 +90,17 @@ do
     host.reset()
 end
 
+-- On a vertical bar the layout keycap's tile is as tall as the volume tile,
+-- so it sits as far from the capsule's top as the speaker does from its
+-- bottom (it was shorter, and hugged the top).
+do
+    local sources = { { id = "us", name = "U.S.", short = "US" }, { id = "de", name = "German", short = "DE" } }
+    local tree = controls.render(host.ctx({ inputSource = { id = "us", name = "U.S.", short = "US", sources = sources } }))
+    local layout, volume = host.find(tree, "layout"), host.find(tree, "volume")
+    assert(layout and volume, "no layout or volume tile")
+    host.check("layout tile: as tall as volume", layout.h, volume.h)
+end
+
 -- Triggers select the panel on every bar and toggle controls once.
 do
     host.reset()

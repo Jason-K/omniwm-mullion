@@ -95,14 +95,18 @@ local function menuOnRightClick(props: { [any]: any }, panel: string): { [any]: 
 end
 
 -- Connectivity (Wi-Fi, Bluetooth when hidden from the macOS menu bar) and
--- keyboard layout: top sub-section of the unified System capsule.
+-- keyboard layout: top sub-section of the unified System capsule. On a
+-- vertical bar each tile is as tall as the battery and volume tiles, so this
+-- section's tiles sit as far from the capsule's top as the volume tile does
+-- from its bottom.
 local function addConnectivityAndInput(ctx: Context, items: { any }, size: number)
     local vertical = look.isVertical(ctx)
+    local tileH = if vertical then size else nil
     if menubar.shows(ctx, "wifi") then
         local state = wifi.state(ctx)
         if state then
             items[#items + 1] = slot(size, look.wifiIcon(ctx, state),
-                opens({ key = "wifi", help = state.help }, "wifi"), ctx)
+                opens({ key = "wifi", h = tileH, help = state.help }, "wifi"), ctx)
         end
     end
 
@@ -110,7 +114,7 @@ local function addConnectivityAndInput(ctx: Context, items: { any }, size: numbe
         local state = bluetooth.state(ctx)
         if state then
             items[#items + 1] = slot(size, look.bluetoothIcon(ctx, state),
-                opens({ key = "bluetooth", help = state.help }, "bluetooth"), ctx)
+                opens({ key = "bluetooth", h = tileH, help = state.help }, "bluetooth"), ctx)
         end
     end
 
@@ -138,7 +142,7 @@ local function addConnectivityAndInput(ctx: Context, items: { any }, size: numbe
                 borderWidth = 1,
                 ui.text{ text = layout.short, size = fontSize, weight = "semibold", style = "rounded",
                     color = glass.IDLE_SYMBOL, maxWidth = pillW - 2 } },
-            opens({ key = "layout", w = if vertical then nil else pillW + 4, help = layout.name }, "layout"), ctx)
+            opens({ key = "layout", w = if vertical then nil else pillW + 4, h = tileH, help = layout.name }, "layout"), ctx)
     end
 end
 
