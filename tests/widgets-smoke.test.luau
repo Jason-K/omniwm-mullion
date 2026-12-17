@@ -83,6 +83,25 @@ do
     check("columns: names", second and second.help, "Column 2: B, C")
 end
 
+-- columns: OmniWM numbers only windows that share a column; a window alone
+-- in its column is still a column, after the one before it.
+do
+    local function render(windows)
+        return host.widget("columns").render(context({ barWindowLayout = true,
+            bar = { style = {}, workspaces = { { focused = true, windows = windows } } } }))
+    end
+    local single = render({ { id = "a", name = "A" }, { id = "b", name = "B", focused = true } })
+    check("columns: lone windows", single and host.find(single, "column-2") and host.find(single, "column-2").onClick,
+        "window focus b")
+    local mixed = render({ { id = "a", name = "A" }, { id = "b", name = "B", column = 2 },
+        { id = "c", name = "C", column = 2 }, { id = "d", name = "D" }, { id = "e", name = "E", column = 4 },
+        { id = "f", name = "F", column = 4 }, { id = "g", name = "G", floating = true } })
+    local third, fourth = host.find(mixed, "column-3"), host.find(mixed, "column-4")
+    check("columns: lone after a stack", third and third.help, "Column 3: D")
+    check("columns: stack after a lone one", fourth and fourth.help, "Column 4: E, F")
+    check("columns: no floating column", host.find(mixed, "column-5"), nil)
+end
+
 -- tray: opens the Hidden Bar, with how many items it hides.
 do
     local tree = host.widget("tray").render(context({ hiddenBar = { available = true, enabled = true,

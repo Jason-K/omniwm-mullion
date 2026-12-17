@@ -51,19 +51,25 @@ local function columns(ctx: Context): { Column }
     if not workspace then
         return {}
     end
-    local byColumn: { [number]: { any } } = {}
+    -- OmniWM numbers only the windows that share a column (stacked or
+    -- tabbed). The rest come without a number, each alone in its column, in
+    -- layout order: such a window is the column after the one before it.
+    -- With Deduplicate App Icons on, OmniWM merges an app's lone windows
+    -- into one item, so their columns show as one.
+    local result: { Column } = {}
+    local last, numbered = 0, false
     for _, item in workspace.windows do
-        if item.column ~= nil and not item.floating then
-            local list = byColumn[item.column] or {}
-            list[#list + 1] = item
-            byColumn[item.column] = list
+        if not item.floating then
+            local column = result[#result]
+            if item.column ~= nil and numbered and column.index == item.column then
+                column.items[#column.items + 1] = item
+            else
+                local index = item.column or last + 1
+                result[#result + 1] = { index = index, items = { item } }
+                last, numbered = index, item.column ~= nil
+            end
         end
     end
-    local result: { Column } = {}
-    for index, items in byColumn do
-        result[#result + 1] = { index = index, items = items }
-    end
-    table.sort(result, function(a: Column, b: Column) return a.index < b.index end)
     return result
 end
 
