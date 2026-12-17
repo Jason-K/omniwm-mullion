@@ -131,16 +131,16 @@ out=$(run uninstall $src $cfg)
 check "uninstall twice: ok" "$?" "0"
 check "uninstall twice: says" "$out" "$NAME: not installed"
 
-# community copy: refused, nothing changed
+# community copy: left alone, nothing changed
 fresh
 run install $src $cfg >/dev/null
 $JQ '.catalog = "x"' $dir/.omniwm-style.json >|$WORK/r && mv $WORK/r $dir/.omniwm-style.json
 print -r -- '-- changed' >>$src/$NAME/init.luau
 snapshot() { (cd $cfg && find . -type f -exec shasum {} + | sort) }
 before=$(snapshot)
-run install $src $cfg >/dev/null
-check "community: refused" "$?" "1"
-check "community: says" "$(grep -c Community $WORK/err)" "1"
+out=$(run install $src $cfg)
+check "community: ok" "$?" "0"
+check "community: says" "$out" "$NAME: installed from Community, left alone; remove it there to use this copy"
 check "community: unchanged" "$(snapshot)" "$before"
 out=$(run uninstall $src $cfg)
 check "community uninstall: ok" "$?" "0"

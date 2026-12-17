@@ -109,7 +109,7 @@ install: lint check-style
 	@mkdir -p "$(BACKUPS)"
 	@if [ -e "$(DEST)" ]; then cp -Rp "$(DEST)" "$(BACKUPS)/$(PREFIX)$(STAMP)"; fi
 	@rsync -a --delete --delay-updates --exclude '.*' --exclude 'previews' "$(SRC)/" "$(DEST)/"
-	@printf 'branch=%s\ncommit=%s\n' "$(SOURCE_BRANCH)" "$$(git describe --always --dirty 2>/dev/null)" >"$(DEST)/.mullion-source"
+	@printf 'branch=%s\ncommit=%s\n' "$(SOURCE_BRANCH)" "$$(git describe --always --dirty --exclude '*' 2>/dev/null)" >"$(DEST)/.mullion-source"
 	@echo "Installed to $(DEST)"
 	@status=0; sh tools/approve.sh $(APPROVE_MODE) "$(DEST)" "$(BACKUPS)" || status=$$?; \
 		keep=$$(sh tools/approve.sh keep "$(DEST)" "$(BACKUPS)"); \

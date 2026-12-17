@@ -124,9 +124,6 @@ for package in "$src"/*/package.luau; do
         || die "$package: name must be \"$name\", its folder's name"
     package_field "$package" version | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' \
         || die "$package: version must be x.y.z, as OmniWM requires"
-    if [ "$action" = install ] && from_community "$name"; then
-        die "$name was installed from OmniWM's Community; remove it there first"
-    fi
 done
 
 row_version() {
@@ -136,6 +133,10 @@ row_version() {
 
 install_recipe() {
     name=$1 folder=$src/$1
+    if from_community "$name"; then
+        echo "$name: installed from Community, left alone; remove it there to use this copy"
+        return
+    fi
     version=$(package_field "$folder/package.luau" version)
     dir=$root/$name/$version
     wanted=$(receipt_of "$folder" "$version")
