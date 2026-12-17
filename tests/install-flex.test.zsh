@@ -48,6 +48,7 @@ check "fresh: package.luau" "$(cmp -s $src/$NAME/package.luau $dir/package.luau 
 check "fresh: receipt files" "$($JQ -cS '.files' $dir/.omniwm-style.json)" \
     "$($JQ -cnS --arg i $(sha $src/$NAME/init.luau) --arg p $(sha $src/$NAME/package.luau) \
         '{"init.luau": $i, "package.luau": $p}')"
+check "fresh: no previews" "$([[ -e $dir/previews ]] && print copied)" ""
 check "fresh: receipt source" "$($JQ -r .source $dir/.omniwm-style.json)" "$SOURCE"
 check "fresh: receipt version" "$($JQ -r .version $dir/.omniwm-style.json)" "$VERSION"
 check "fresh: no catalog" "$($JQ -r 'has("catalog") or has("origin")' $dir/.omniwm-style.json)" "false"

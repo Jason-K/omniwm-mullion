@@ -50,9 +50,10 @@ package_field() {
 }
 
 # receipt_of <folder> <version>: the receipt for the folder's files (hidden
-# ones left out, as Community leaves them out), sorted, on stdout.
+# ones and the gallery's previews/ left out, as Community leaves them out),
+# sorted, on stdout.
 receipt_of() {
-    (cd "$1" && find . -type f ! -path '*/.*' | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r file; do
+    (cd "$1" && find . -type f ! -path '*/.*' ! -path './previews/*' | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r file; do
         digest=$(shasum -a 256 "$file" | cut -d ' ' -f 1)
         [ -n "$digest" ] || die "cannot hash $1/$file"
         printf '%s\t%s\n' "$file" "$digest"
@@ -150,7 +151,7 @@ install_recipe() {
     stage=$root/$name/.install-$$
     rm -rf "$stage"
     mkdir -p "$stage"
-    rsync -a --exclude '.*' "$folder/" "$stage/"
+    rsync -a --exclude '.*' --exclude '/previews/' "$folder/" "$stage/"
     printf '%s\n' "$wanted" >"$stage/$RECEIPT"
     [ ! -d "$dir" ] || backup "$dir" "$name" "$version"
     mv "$stage" "$dir"
