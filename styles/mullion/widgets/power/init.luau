@@ -36,7 +36,9 @@ local WIDTH = 196
 
 function render(ctx: Context)
     if not menubar.shows(ctx, "power") then
-        return ui.box{ w = 1, h = 1 }
+        -- No room, so no gap under the clock; "shell toggle power" opens the
+        -- menu at the screen's top-right corner, under the menu bar's own.
+        return ui.box{ w = 0, h = 0 }
     end
     return look.bar(ctx, { onClick = ui.popout, help = "Open Power menu",
         look.barGlyph(ctx, { name = "power", size = look.controlGlyph * look.scale(ctx) * look.captionlessGlyph,

@@ -678,7 +678,7 @@ do
     check("no focused bar, retry: one opens", toggles(two, a) + toggles(two, b), 1)
 end
 
--- Now Playing orb paused state: dimmed artwork (0.55), softer ring (0.40),
+-- Now Playing orb paused state: a dark scrim over the full artwork,
 -- and centered pause.fill glyph visible only while paused; playing stays clean.
 do
     local liveOrb = host.widget("live")
@@ -690,12 +690,16 @@ do
     check("media playing: full art opacity", playingArt and playingArt.opacity, 1)
     check("media playing: pause glyph hidden", playingPause and playingPause.opacity, 0)
     check("media playing: pause glyph name", playingPause and playingPause.name, "pause.fill")
+    local playingScrim = find(playingTree, "media-scrim")
+    check("media playing: no scrim", playingScrim and playingScrim.opacity, 0)
 
     local pausedTree = liveOrb.render(host.ctx({ vars = FRESH, media = timed,
         mediaState = { title = "Song", playing = false, help = "Song" } }))
     local pausedArt = find(pausedTree, "media-art-frame")
     local pausedGlyph = find(pausedTree, "media-paused")
-    check("media paused: dimmed art opacity", pausedArt and pausedArt.opacity, 0.55)
+    check("media paused: art stays whole", pausedArt and pausedArt.opacity, 1)
+    local pausedScrim = find(pausedTree, "media-scrim")
+    check("media paused: scrim dims it", pausedScrim and pausedScrim.opacity, 1)
     check("media paused: pause glyph visible", pausedGlyph and pausedGlyph.opacity > 0, true)
     check("media paused: pause glyph opacity", pausedGlyph and pausedGlyph.opacity, 0.90)
 end

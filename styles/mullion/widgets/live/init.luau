@@ -197,7 +197,7 @@ local function addAlerts(ctx: Context, items, size: number, glyph: number)
                 local ringSize = gauges.compactRingSize(size)
                 local center = if minutes <= 99
                     then ui.text{ key = "meeting-minutes", text = tostring(minutes),
-                        size = math.max(10, math.round(ringSize * 0.40)), weight = "semibold", style = "rounded",
+                        size = math.max(11, math.round(ringSize * 0.42)), weight = "semibold", style = "rounded",
                         color = ringColor }
                     else look.barGlyph(ctx, { name = if callUrl then "video.fill" else "calendar",
                         size = math.max(10, math.round(ringSize * 0.44)), color = ringColor })
@@ -322,7 +322,9 @@ local function addMedia(ctx: Context, items, size: number)
     -- streams without duration fill the full 36 pt circle.
     local cover = if fraction ~= nil then (size - (if size < 30 then 5 else 6)) else size
     local artRadius = cover / 2
-    local opacity = if playing.playing then 1 else 0.55
+    -- Paused, a dark scrim dims the cover (below) instead of fading it, which
+    -- washed bright covers into light glass and lost the pause glyph.
+    local opacity = 1
     -- Keep one stable ui.image slot instead of re-keying per cover: OmniShell
     -- runs a single native CATransition(.fade) directly from old cover to new
     -- cover with no exiting/entering double motion.
@@ -356,9 +358,11 @@ local function addMedia(ctx: Context, items, size: number)
         animate = look.gentle,
         decorative = true,
     }
-    local orb: { [any]: any } = { w = size, h = size, artFrame, pausedGlyph }
+    local scrim = ui.box{ key = "media-scrim", w = cover, h = cover, radius = artRadius, fill = "#00000059",
+        opacity = if playing.playing then 0 else 1, animate = look.gentle, decorative = true }
+    local orb: { [any]: any } = { w = size, h = size, artFrame, scrim, pausedGlyph }
     if fraction ~= nil then
-        local ringColor = if playing.playing then "foreground/0.86" else "secondaryForeground/0.40"
+        local ringColor = if playing.playing then "foreground/0.86" else "foreground/0.55"
         orb[#orb + 1] = gauges.perimeterRing(ctx, {
             key = "media",
             size = size,

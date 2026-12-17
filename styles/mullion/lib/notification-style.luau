@@ -13,7 +13,8 @@ local menubar = require("./mullion/menubar")
 
 local function bar(ctx, props)
     if not menubar.shows(ctx, "notifications") then
-        return ui.box{ w = 1, h = 1 }
+        -- No room, so no gap; "shell toggle" opens the panel at the screen's corner.
+        return ui.box{ w = 0, h = 0 }
     end
     local vertical = look.isVertical(ctx)
     -- The count is the child whose text is a number, wherever the Default

@@ -11,6 +11,9 @@ local glass = require("./glass")
 local menubar = require("./menubar")
 
 local HOVER = glass.HOVER
+-- Captions under bar symbols (counts, the weekday): firmer than
+-- secondaryForeground, which faded over warm light glass.
+local CAPTION = "foreground/0.75"
 local IDLE_SYMBOL, IDLE_HINT = glass.IDLE_SYMBOL, glass.IDLE_HINT
 local TEXT_SHADOW, TEXT_LIFT = glass.TEXT_SHADOW, glass.TEXT_LIFT
 local pressable, presence, capsulePresence, tileHeight = glass.pressable, glass.presence, glass.capsulePresence, glass.tileHeight
@@ -127,18 +130,20 @@ function pills.captionedTile(ctx, size: number, glyph: number, symbol: string, t
     props[1] = ui.box{ w = 1, h = 2 }
     props[2] = L.barGlyph(ctx, { name = symbol, size = glyph, color = color or idle })
     props[3] = ui.text{ text = text, size = glass.CAPTION_SIZE, weight = "semibold",
-        color = color or "secondaryForeground", maxWidth = size - 2 }
+        color = color or CAPTION, maxWidth = size - 2 }
     props[4] = ui.box{ w = 1, h = 2 }
     return ui.column(props)
 end
 
--- Hook for an OmniWM bar widget that repeats a menu bar item: stays an
--- invisible 1×1 popout anchor while the helper's option for `key` hides it
--- (lib/mullion/menubar) so "shell toggle" keyboard shortcuts still work;
--- otherwise renders the matched Mullion glass tile.
+-- Hook for an OmniWM bar widget that repeats a menu bar item:
+-- nothing while the helper's option for `key` hides it
+-- (lib/mullion/menubar): a hidden tile takes no room, so it leaves no gap on
+-- the bar. "shell toggle" keyboard shortcuts still open its panel, at the
+-- screen's top-right corner, under the menu bar item that replaced it.
+-- Otherwise renders the matched Mullion glass tile.
 local function menuBarTile(ctx, key: string, child)
     if not menubar.shows(ctx, key) then
-        return pills.anchor(ctx)
+        return ui.box{ w = 0, h = 0 }
     end
     return pills.barButton(ctx, { hover = HOVER, child })
 end
@@ -206,7 +211,8 @@ function pills.wifiIcon(ctx, state)
     end
     local level = pills.steadyWifiLevel(ctx, state)
     local weak = state.connected and level == 0
-    return glass.wifiFan(level, glyph * 1.15, if weak then "warning" else idle,
+    -- 1.05: the full fan outweighed the symbols around it at 1.15.
+    return glass.wifiFan(level, glyph * 1.05, if weak then "warning" else idle,
         if weak then "warning/0.3" else nil)
 end
 
@@ -221,7 +227,7 @@ function pills.bluetoothIcon(ctx, state)
     local idle = glass.idleSymbol(ctx)
     local connected = state.power and state.connected > 0
     local runeColor = if connected then idle
-        elseif state.power then "foreground/0.68"
+        elseif state.power then "foreground/0.8"
         else IDLE_HINT
     local stack: { [any]: any } = { w = size, h = size,
         ui.path{ key = "bt-rune", w = rune, h = rune, viewBox = { 0, 0, 24, 24 },
@@ -502,7 +508,7 @@ function pills.clockBar(ctx, m)
     props[#props + 1] = rolling("hour", m.hour, { size = hourSize, weight = "bold", style = "rounded",
         shadow = shadow, shadowRadius = shadowRadius, shadowOffset = shadowOffset })
     props[#props + 1] = rolling("minute", m.minute, { size = minuteSize, weight = "medium", style = "rounded",
-        color = "foreground/0.8", shadow = shadow, shadowRadius = shadowRadius, shadowOffset = shadowOffset })
+        color = "foreground/0.86", shadow = shadow, shadowRadius = shadowRadius, shadowOffset = shadowOffset })
     if m.meridiem then
         props[#props + 1] = ui.text{ text = m.meridiem, size = smallSize, weight = "semibold", color = IDLE_HINT,
             maxWidth = w - 2 }
@@ -513,7 +519,7 @@ function pills.clockBar(ctx, m)
         props[#props + 1] = glass.insetRule(ctx, w)
         props[#props + 1] = ui.box{ w = 1, h = 3 }
         props[#props + 1] = ui.text{ text = weekday, size = smallSize, weight = "medium",
-            color = IDLE_HINT, maxWidth = w - 2 }
+            color = CAPTION, maxWidth = w - 2 }
         props[#props + 1] = ui.text{ text = monthDay, size = smallSize + 1, weight = "semibold",
             style = "rounded", color = "foreground/0.9", maxWidth = w - 2 }
         props[#props + 1] = ui.box{ w = 1, h = 1.5 }

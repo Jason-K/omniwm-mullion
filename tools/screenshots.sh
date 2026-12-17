@@ -8,11 +8,11 @@
 # It stages a neutral desktop for about half a minute, then puts everything
 # back, also when it fails or is stopped:
 #   - switches the main display to an empty workspace and opens Calculator
-#     and Chess there, so no window with private content is behind the glass
+#     there, so no window with private content is behind the glass
 #   - hides other workspaces' app icons (hideInactiveIcons, in shell.luau)
 #   - hides desktop icons and desktop widgets
 #   - publishes a made-up meeting for the meeting card
-# Each shot is cropped to the bar and the panel beside it. Look through every
+# The bar is shot docked and in auto-hide, each in dark and light. Each shot is cropped to the bar and the panel beside it. Look through every
 # PNG before you commit it: the clock and the bar's tiles are real.
 set -eu
 # shellcheck source=tools/ctl.sh
@@ -22,7 +22,7 @@ out=${1:-${TMPDIR:-/tmp}/mullion-screenshots}
 mkdir -p "$out"
 here=$(cd "$(dirname "$0")" && pwd)
 config=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$HOME/.config/omniwm/shell/shell.luau")
-APPS="Calculator Chess"
+APPS="com.apple.calculator" # only: Chess titles its window with your name, Font Book lists your languages
 PANEL_WIDTH=480 # points: the bar and the widest panel beside it
 
 die() { echo "screenshots: $*" >&2; exit 1; }
@@ -53,7 +53,7 @@ hide_widgets=$(defaults read com.apple.WindowManager StandardHideWidgets 2>/dev/
 create_desktop=$(defaults read com.apple.finder CreateDesktop 2>/dev/null || echo unset)
 running=""
 for app in $APPS; do
-    pgrep -xq "$app" && running="$running $app"
+    [ "$(osascript -e "application id \"$app\" is running")" = true ] && running="$running $app"
 done
 backup=$(mktemp -d) # private (0700): restore reads only from here
 cp "$config" "$backup/shell.luau"
@@ -66,6 +66,8 @@ restore_default() { # domain key value-or-unset
     if [ "$3" = unset ]; then
         defaults delete "$1" "$2" 2>/dev/null || true
     else
+        # defaults read prints a boolean as 1 or 0, which -bool refuses.
+        case "$3" in 1) set -- "$1" "$2" true ;; 0) set -- "$1" "$2" false ;; esac
         defaults write "$1" "$2" -bool "$3"
     fi
 }
@@ -79,7 +81,7 @@ restore() {
     restore_default com.apple.WindowManager StandardHideWidgets "$hide_widgets"
     killall Finder 2>/dev/null
     for app in $APPS; do
-        case " $running " in *" $app "*) ;; *) osascript -e "quit app \"$app\"" 2>/dev/null ;; esac
+        case " $running " in *" $app "*) ;; *) osascript -e "quit app id \"$app\"" 2>/dev/null ;; esac
     done
     set_dark "$was_dark"
     ctl command switch-workspace "$back_ws" >/dev/null
@@ -96,7 +98,7 @@ killall Finder 2>/dev/null || true
 awk '{ print } /^ *widgets = \{$/ { sub(/widgets.*/, ""); print $0 "    workspaces = { hideInactiveIcons = true }," }' \
     "$backup/shell.luau" >"$config"
 for app in $APPS; do
-    open -a "$app"
+    open -b "$app"
 done
 sleep 3
 
@@ -114,21 +116,21 @@ shot bar-light "$bar_w"
 set_dark true
 sleep 2
 
-ctl shell trigger controls extras >/dev/null
-sleep 2
-shot extras "$PANEL_WIDTH"
-ctl shell trigger controls extras >/dev/null
-sleep 1
-
-ctl shell toggle control-center >/dev/null
-sleep 2
-shot control-center "$PANEL_WIDTH"
-ctl shell toggle control-center >/dev/null
-sleep 1
-
-sh "$here/scenario.sh" alert >/dev/null
+TITLE="Team sync" sh "$here/scenario.sh" alert >/dev/null
 sleep 2
 shot meeting-card "$PANEL_WIDTH"
 sh "$here/scenario.sh" clear >/dev/null
 ctl shell toggle live >/dev/null 2>&1 || true
 sleep 1
+
+# Auto-hide, the bar's other mode (tools/autohide.sh), revealed by holding the
+# pointer at the screen's edge in the bar's empty middle.
+OMNIWM_SHELL_CONFIG=$config sh "$here/autohide.sh" on >/dev/null
+sleep 2
+osascript -l JavaScript -e "ObjC.import('CoreGraphics'); \$.CGEventPost(\$.kCGHIDEventTap,
+    \$.CGEventCreateMouseEvent(null, \$.kCGEventMouseMoved, { x: $bar_x + 1, y: $bar_top + $bar_h / 2 }, 0))" >/dev/null
+sleep 2
+shot bar-autohide-dark "$bar_w"
+set_dark false
+sleep 2
+shot bar-autohide-light "$bar_w"

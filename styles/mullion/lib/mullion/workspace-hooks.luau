@@ -134,7 +134,7 @@ hooks.hiddenIndicator = badges.hiddenIndicator
 
 -- Floating windows: a small, quiet marker instead of a full-size glyph and tray.
 function hooks.floatingGroup(icons, style, m)
-    local symbol = math.max(9, math.round(m.icon * 0.42))
+    local symbol = math.max(11, math.round(m.icon * 0.46))
     local vertical = style.vertical
     local pad = if vertical then ui.box{ w = 1, h = 2 } else ui.box{ w = 2, h = 1 }
     local group: { [any]: any } = { gap = 3,

@@ -92,4 +92,15 @@ do
     check("tray: count", tile and tile[2] and tile[2].text, "3")
 end
 
+-- A tile the macOS menu bar replaces takes no room: OmniWM leaves no gap for
+-- a 0×0 widget, where a 1×1 anchor added a gap beside the clock.
+do
+    local hidden = host.ctx({ vars = { ["mullion.menubar"] = host.encode({ at = host.now, items = {},
+        modes = { power = "never", controlCenter = "never" } }) } })
+    local power = host.widget("power").render(hidden)
+    check("power hidden: no room", power and power.w == 0 and power.h == 0, true)
+    local cc = host.lib("mullion/pills").controlCenterBar(hidden, { symbol = "switch.2" })
+    check("control center hidden: no room", cc and cc.w == 0 and cc.h == 0, true)
+end
+
 host.done("widgets-smoke")

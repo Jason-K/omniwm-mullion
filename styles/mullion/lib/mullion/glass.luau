@@ -118,14 +118,19 @@ end
 glass.SEPARATOR = "foreground/0.16"
 local OVER_WINDOW_SEPARATOR = "foreground/0.26"
 
+-- Light glass needs a firmer rule to show at all.
+local LIGHT_SEPARATOR = "foreground/0.22"
+
 function glass.separatorFor(ctx: Context?): string
-    return if glass.overWindow(ctx) then OVER_WINDOW_SEPARATOR else glass.SEPARATOR
+    return if glass.overWindow(ctx) then OVER_WINDOW_SEPARATOR
+        elseif glass.isLight(ctx) then LIGHT_SEPARATOR
+        else glass.SEPARATOR
 end
 
 -- Opacity of an empty workspace tile: quieter over wallpaper, firmer when
 -- floating over app windows in auto-hide.
 function glass.emptyWorkspaceOpacity(ctx: Context?): number
-    return if glass.overWindow(ctx) then 0.70 else 0.50
+    return if glass.overWindow(ctx) then 0.70 else 0.62
 end
 
 -- The subtle fill of a card or module inside a glass popover (look.group,
@@ -375,6 +380,12 @@ end
 -- NSGlassEffectView draws its own specular rim, so no manual border is added.
 local BAR_CAPSULE_FILL = table.freeze({ light = "#FFFFFF4A", dark = "foreground/0.055" })
 
+-- The rim of a capsule resting over the wallpaper. The macOS 27 UI Kit's glass
+-- toolbar buttons carry a 0.5 pt light rim (#A6A6A6 in Dark Mode, #DBDBDB in
+-- Light); without one a capsule's edge melts into a dark wallpaper. Light
+-- Mode takes a dark hairline instead, which holds over bright wallpaper.
+local DOCKED_RIM = table.freeze({ light = "#0000001F", dark = "#FFFFFF38" })
+
 -- ctx: the widget's context, for the appearance and bar thickness; without one
 -- the glass takes the Dark Mode tint and the 48 pt capsule radius.
 function glass.props(items: any, ctx: Context?)
@@ -391,6 +402,9 @@ function glass.props(items: any, ctx: Context?)
         items.shadow = tint(ctx, OVER_WINDOW_SHADOW)
         items.shadowRadius = if glass.isLight(ctx) then 10 else 12
         items.shadowOffset = OVER_WINDOW_SHADOW_OFFSET
+    elseif not opaqueBar then
+        items.border = tint(ctx, DOCKED_RIM)
+        items.borderWidth = glass.hairlineFor(ctx)
     end
     items.radius = glass.capsuleRadius(ctx)
     items.pad = glass.capsulePad(ctx)

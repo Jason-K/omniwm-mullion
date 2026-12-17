@@ -55,22 +55,20 @@ return {
         -- ("shell trigger controls <name>") and Now Playing through live
         -- ("shell trigger live media"), so they need no anchor widgets here.
         "system-stats",
-        -- Lock, sleep, log out, restart, shut down (kept away from the bottom
-        -- corner so the Clock keeps the Fitts's Law corner anchor).
-        "power",
         -- Hidden menu bar items, while OmniWM's Hidden Bar is on.
         "tray",
-        -- Notifications bell and Control Center (hidden while in the macOS
-        -- menu bar; kept above controls so their hidden 1x1 anchors never
-        -- widen the gap above Clock).
+        -- Notifications bell (hidden while in the macOS menu bar).
         "notifications",
-        "control-center",
         -- Unified System & Connectivity capsule (Wi-Fi, Bluetooth, keyboard
-        -- layout, batteries, volume), flowing into Clock with even spacing.
+        -- layout, batteries, volume).
         "controls",
-        -- Hours over minutes and the date; click for the calendar. Owns the
-        -- bottom corner anchor.
+        -- Control Center, by the clock as in the macOS menu bar (hidden while
+        -- the menu bar shows it; a hidden tile takes no room).
+        "control-center",
+        -- Hours over minutes and the date; click for the calendar.
         "clock",
+        -- Lock, sleep, log out, restart, shut down, last on the bar.
+        "power",
     },
     -- On a crowded bar the last ones give way first.
     priority = {

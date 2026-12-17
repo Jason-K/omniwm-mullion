@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The **power** tile sits last on the bar, under the clock.
+- **Control Center** sits between the controls capsule and the clock, as in the macOS menu bar.
+- A tile hidden because the macOS menu bar shows it takes no room, so it leaves no gap. Its keyboard shortcut opens the panel at the screen's top-right corner.
+- Capsules and orbs over the wallpaper get a hairline rim, light in Dark Mode and dark in Light Mode, so their edges stay visible on any wallpaper. Light-mode dividers, captions, the weekday, minutes, idle Bluetooth and empty workspaces are a step firmer, and the floating-windows marker is larger.
+- A paused **Now Playing** orb keeps its cover and darkens it under the pause glyph instead of fading it, and its progress ring stays visible.
+
 ## 0.5.0 (2026-12-17)
 
 Approve **Mullion helper** again after updating: its provider changed.

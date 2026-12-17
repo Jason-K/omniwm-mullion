@@ -193,7 +193,7 @@ do
     local idle = renderBt({ power = true, connected = 0, help = "Bluetooth: On" })
     local idleRune = host.find(idle, "bt-rune")
     host.check("bluetooth on-idle: full rune", idleRune and idleRune.d, glass.BT_RUNE)
-    host.check("bluetooth on-idle: dimmed color", idleRune and idleRune.border, "foreground/0.68")
+    host.check("bluetooth on-idle: dimmed color", idleRune and idleRune.border, "foreground/0.8")
     host.check("bluetooth on-idle: no slash", host.find(idle, "bt-slash"), nil)
     host.check("bluetooth on-idle: no connected dot", host.find(idle, "bt-connected-dot"), nil)
 

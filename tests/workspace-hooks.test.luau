@@ -220,7 +220,7 @@ do
     check("duo: unread dot", dot and dot.align, "topTrailing")
     -- An empty one recedes.
     local emptyTile = find(group, "ws-3")
-    check("duo: empty tile", emptyTile and emptyTile.opacity, 0.5)
+    check("duo: empty tile", emptyTile and emptyTile.opacity, 0.62)
     check("duo: empty tile height", emptyTile and emptyTile.h, math.max(22, math.round(glass.inner(M) * 0.72)))
     -- A pill without a cell keeps the strip as it came.
     local strip = { pill("1"), pill("2") }
