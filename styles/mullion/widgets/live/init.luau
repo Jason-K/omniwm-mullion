@@ -311,6 +311,13 @@ local function showPlaying(next)
     next.state.panel = nil
 end
 
+-- Whether a click came from the middle button, which plays or pauses the
+-- orb's player instead of opening the panel (OmniWM opens a popout on the
+-- left button only).
+local function middleClick(event: any?): boolean
+    return type(event) == "table" and event.button == "middle"
+end
+
 local function addMedia(ctx: Context, items, size: number)
     local playing = stabilizedMedia(ctx)
     if not playing then
@@ -371,11 +378,18 @@ local function addMedia(ctx: Context, items, size: number)
         })
     end
     local artOrb = ui.stack(orb)
+    local function click(next: any, event: any)
+        if middleClick(event) then
+            hold.toggle(playing, playing.toggle or "media toggle")(next)
+        else
+            showPlaying(next)
+        end
+    end
     if not look.isVertical(ctx) then
         local titleSize = math.max(11, look.barTextSize(ctx) - 1)
         local row: { [any]: any } = { key = "media", h = size, gap = 6,
             radius = size / 2, hover = look.controlHover,
-            onClick = showPlaying, popout = true, help = playing.help,
+            onClick = click, popout = true, help = playing.help,
             artOrb }
         if playing.title ~= nil and playing.title ~= "" then
             row[#row + 1] = look.text{ text = playing.title, size = titleSize, weight = "medium",
@@ -388,7 +402,7 @@ local function addMedia(ctx: Context, items, size: number)
     end
     items[#items + 1] = ui.stack(look.presence(look.pressable({ key = "media", w = size, h = size,
         radius = size / 2, hover = look.controlHover,
-        onClick = showPlaying, popout = true, help = playing.help,
+        onClick = click, popout = true, help = playing.help,
         artOrb })))
 end
 
@@ -399,7 +413,8 @@ end
 -- dimmed while paused. A click opens the Now Playing panel, as the media
 -- orb's does, where each player has its own row with a pause or play
 -- button (media-panel.luau reads state.playersBehind): the orb stays where
--- it is, and what a click does is written on the button.
+-- it is, and what a click does is written on the button. A middle click
+-- pauses or plays it from the bar, as it does on the media orb.
 local function addPlayers(ctx: Context, items, size: number)
     local list = hold.behind(ctx.state, vars.read(ctx, "mullion.players", hold.PLAYERS_STALE),
         ctx.select("media", "bundle"))
@@ -419,7 +434,15 @@ local function addPlayers(ctx: Context, items, size: number)
     local about = if p.title and p.title ~= "" then p.app .. ": " .. p.title else p.app
     local icon = math.round(size * 0.62)
     items[#items + 1] = ui.stack(look.presence(look.pressable({ key = "background-player", w = size, h = size,
-        radius = size / 2, hover = look.controlHover, onClick = showPlaying, popout = true,
+        radius = size / 2, hover = look.controlHover, popout = true,
+        onClick = function(next: any, event: any)
+            if middleClick(event) then
+                -- OmniWM runs a recipe command only on a mouse click.
+                pcall(hold.setPlayer, next.state, p, not p.playing)
+            else
+                showPlaying(next)
+            end
+        end,
         help = about .. (if p.playing then " is playing" else " is paused") .. ". Click for controls",
         ui.stack{ key = "background-player-icon", w = size, h = size, radius = size / 2,
             fill = "foreground/0.06", opacity = if p.playing then 1 else 0.5, animate = look.gentle,

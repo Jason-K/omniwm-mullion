@@ -2,9 +2,14 @@
 
 ## 0.6.1 (2026-12-17)
 
+### Added
+
+- A **middle click** on the Now Playing orb, or on the orb of music playing behind a video or call, pauses or plays it without opening the panel.
+
 ### Changed
 
-- **Community previews** are wide close-ups that fill the gallery's preview strip: the meeting card, the bar's four looks, the Sound panel and the workspaces. The tall shots of the whole bar stay in the README.
+- **Community previews** are wide close-ups that fill the gallery's preview strip: the meeting card, the bar across the top over the menu bar, the bar's four looks, the Sound panel and the workspaces. The tall shots of the whole bar stay in the README.
+- The docs suggest a 40-point bar across the top (`overlappingMenuBar`).
 
 ## 0.6.0 (2026-12-17)
 

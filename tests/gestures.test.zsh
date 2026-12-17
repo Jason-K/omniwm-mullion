@@ -39,6 +39,9 @@ KEPT=(
     'widgets/controls/init.luau: props.onRightClick = ui.popout'
     # Mute: the sound panel's mute button.
     'lib/audio.luau: if event.button == "middle" then'
+    # Play and pause on a Live orb's middle click: the Now Playing panel the
+    # click opens, with Play/Pause and a row for each player behind it.
+    'widgets/live/init.luau: return type(event) == "table" and event.button == "middle"'
     # Input settings: the sound panel's "Sound Settings…" (Input is a tab).
     'widgets/mic/component.luau: onRightClick = audio.openInputSettings }), ctx)'
     # The OmniWM menu: the click opens it too.
@@ -95,6 +98,7 @@ has "Displays Settings" widgets/control-center/init.luau 'actions\.row\("display
 has "the OmniWM menu" widgets/omniwm/init.luau 'onClick = "shell menu"'
 has "mute" lib/audio.luau 'mute = "volume mute"'
 has "Play and Pause" lib/mullion/media-panel.luau 'hold\.toggle\(m, m\.toggle\)'
+has "a player behind it" lib/mullion/media-panel.luau 'hold\.playerToggle\('
 has "the input source menu" widgets/controls/init.luau 'opens\(\{ key = "layout"'
 
 finish gestures

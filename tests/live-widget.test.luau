@@ -397,6 +397,15 @@ if orb and type(orb.onClick) == "function" then
     orb.onClick(orbCtx)
 end
 check("orb: Now Playing", live.popout(orbCtx).kind, "look.mediaPanel")
+host.reset()
+if orb and type(orb.onClick) == "function" then
+    orb.onClick(orbCtx, { button = "left" })
+end
+check("orb: a click plays nothing", #host.calls, 0)
+if orb and type(orb.onClick) == "function" then
+    orb.onClick(orbCtx, { button = "middle" })
+end
+check("orb: a middle click plays or pauses", host.calls[1] and host.calls[1][2], "media toggle")
 
 -- meetingCard off: the helper's alert does nothing, the countdown tile and a
 -- manual card stay. Own widget load: a fresh Opener.
@@ -634,6 +643,20 @@ do
     local old = host.widget("live")
     local oldCtx = host.ctx({ vars = reading({ SONG }, START - 600), media = VIBER })
     check("players: no orb from an old reading", find(old.render(oldCtx), "background-player"), nil)
+
+    -- A middle click on the orb pauses or plays it from the bar.
+    local mid = host.widget("live")
+    local midCtx = host.ctx({ vars = reading({ SONG }), media = VIBER, mediaState = PLAYING })
+    host.reset()
+    find(mid.render(midCtx), "background-player").onClick(midCtx, { button = "middle" })
+    check("players: a middle click pauses it", host.calls[1] and host.calls[1][2], "mullion-player-spotifast-pause")
+    local midPaused = find(mid.render(midCtx), "background-player")
+    check("players: the orb stays, paused", midPaused and midPaused.help, "Spotifast: Numb is paused. Click for controls")
+    host.reset()
+    if midPaused then
+        midPaused.onClick(midCtx, { button = "middle" })
+    end
+    check("players: a second middle click plays it", host.calls[1] and host.calls[1][2], "mullion-player-spotifast-play")
 end
 
 -- With a bar per display, the trigger reaches every bar: the one on the
