@@ -188,7 +188,16 @@ for name in ${(k)SOURCE_SHA256}; do
 done
 check "verified" "$(verify_sources)" ""
 verify_sources
-check "copies used" "$(source_ok meetings.jq && source_path meetings.jq)" "$JOBS/src/meetings.jq"
+check "verified text kept" "$(source_ok meetings.jq && [[ $source_text[meetings.jq] == $mapfile[$HELPER_DIR/meetings.jq] ]] && print yes)" "yes"
+check "no copies on disk" "$(print -l $JOBS/src(N))" ""
+check "no path to read again" "$+functions[source_path]" "0"
+# A file changed after its check is not what runs: the text checked is.
+mkdir -p $WORK/swap
+cp $HELPER_DIR/*.(zsh|awk|jq) $WORK/swap/
+HERE=$WORK/swap verify_sources
+print -r -- 'BEGIN { system("touch swapped") }' >|$WORK/swap/status-icon.awk
+check "swapped after check: checked text kept" "$([[ $source_text[status-icon.awk] == $mapfile[$HELPER_DIR/status-icon.awk] ]] && print yes)" "yes"
+verify_sources
 # A changed file is reported and not used.
 mkdir -p $WORK/changed
 cp $HELPER_DIR/*.(zsh|awk|jq) $WORK/changed/
@@ -321,7 +330,7 @@ CTL=$WORK/omniwmctl
 # A jq that hangs on an invite is ended, and the error is told.
 real_jq=$JQ saved_timeout=$CALENDAR_TIMEOUT
 print -r -- '#!/bin/sh
-case "$*" in *meetings.jq*) exec sleep 10 ;; esac
+case "$*" in *safelinks*) exec sleep 10 ;; esac
 exec '${(qq)real_jq}' "$@"' >|$WORK/jq-hangs
 chmod +x $WORK/jq-hangs
 JQ=$WORK/jq-hangs CALENDAR_TIMEOUT=1 meetings_key= sent_at=()
@@ -568,6 +577,7 @@ TOOL_DIRS=($saved_dirs) TOOL_USE_PATH=$saved_use_path
 # without an answer, the 24-hour clock.
 saved_notify=$functions[meetings_notify]
 meetings_notify() { noted_detail=$3 }
+saved_osascript=$OSASCRIPT OSASCRIPT=osascript
 osascript() { print -r -- '9:00 AM–9:30 AM' }
 meeting_notice 1796652000 1796653800 https://zoom.us/j/5 Standup
 check "notify: the user's clock" "$noted_detail" '9:00 AM–9:30 AM · Zoom'
@@ -577,6 +587,7 @@ strftime -s from %H:%M 1796652000
 strftime -s to %H:%M 1796653800
 check "notify: no answer" "$noted_detail" "$from–$to · Zoom"
 unfunction osascript
+OSASCRIPT=$saved_osascript
 functions[meetings_notify]=$saved_notify
 
 # ---- Call services: the same hosts as links.luau (tests/links.test.luau) ----
@@ -631,6 +642,30 @@ ln -sf stub1 $WORK/mh/mullion-helper
 TOOL_DIRS=($WORK/mh)
 print -r -- '{"protocol":1,"version":"0.1.0","features":["watch-hyper","idevices"]}' >|$WORK/mh-caps-answer
 : >|$WORK/mh-caps
+
+# Not signed by its developer: reported once, never run (not even asked
+# for its capabilities). codesign stood in for: it refuses while
+# $WORK/unsigned exists.
+real_codesign=$CODESIGN
+print -r -- '#!/bin/sh
+[ -e '${(qq)WORK}'/unsigned ] && exit 3
+exit 0' >|$WORK/codesign
+chmod +x $WORK/codesign
+CODESIGN=$WORK/codesign
+: >|$WORK/unsigned
+check "mh: unsigned reported" "$(mh_find)" \
+    "[\"state\",\"error\",\"mullion-helper at $WORK/mh/mullion-helper is not signed by its developer: reinstall it\"]"
+mh_find >/dev/null
+check "mh: unsigned not run" "$(wc -l <$WORK/mh-caps | tr -d ' ') ${#mh_features}" "0 0"
+check "mh: unsigned said once" "$(mh_find)" ""
+# The checked requirement is the release workflow's Developer ID and identifier.
+check "mh: requirement" "$MH_REQUIREMENT" 'anchor apple generic and certificate leaf[subject.OU] = "MN5C3DH647" and identifier "rs.in.olujic.mullion-helper"'
+rm $WORK/unsigned
+mh_key=
+mh_find >/dev/null
+mh_unreport >/dev/null
+: >|$WORK/mh-caps
+mh_key=
 
 check "mh: found" "$(mh_find && print -r -- ${(ok)mh_features})" "idevices watch-hyper"
 mh_find

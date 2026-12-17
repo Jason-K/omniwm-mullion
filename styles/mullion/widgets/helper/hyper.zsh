@@ -30,7 +30,7 @@ shortcuts_read() {
     [[ -n $REPLY ]] && source_ok shortcuts.awk || return 0
     local line parsed
     local -a fields hints
-    parsed=$(awk -f "$(source_path shortcuts.awk)" $SETTINGS 2>/dev/null)
+    parsed=$($AWK "$source_text[shortcuts.awk]" $SETTINGS 2>/dev/null)
     for line in ${(f)parsed}; do
         fields=("${(@ps:\t:)line}")
         case $fields[1] in

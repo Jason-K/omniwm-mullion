@@ -18,15 +18,16 @@
 # again now and then while missing, so installing them later works without
 # restarting OmniWM.
 # Protocol: JSON Lines over stdin/stdout, built and parsed with jq (macOS 15
-# and later ship /usr/bin/jq; without any jq the provider reports an error
-# and exits). Shell values are published with omniwmctl; only the AirPods
+# and later ship /usr/bin/jq; without it the provider reports an error and
+# exits). Shell values are published with omniwmctl; only the AirPods
 # "mode" goes out as provider state, plus "error" for a problem the
 # provider cannot work around.
 #
 # OmniWM's approval covers this file's bytes only, so every file it loads is
-# copied into the private temporary folder at start and used only when its
-# SHA-256 matches SOURCE_SHA256 below; a changed file is reported as the
-# "error" state. Without one of the .zsh files the helper does not run;
+# read once, into memory, at start and used only when its SHA-256 matches
+# SOURCE_SHA256 below; a changed file is reported as the "error" state. Only
+# that text is ever run (sourced, or given to awk and jq as their program):
+# no file is read again by path, so nothing can swap one after its check. Without one of the .zsh files the helper does not run;
 # without a .awk or .jq file only its reading is missing. After editing one,
 # run make pin, which updates its hash here (tests/helper.test.zsh checks
 # they match): so a change to any of them asks for approval again.
@@ -48,17 +49,27 @@ zmodload -F zsh/stat b:zstat
 # Built-in rm, mv and mkdir: the loop and the background readings use them
 # often, and each external one would start a process.
 zmodload -F zsh/files b:rm b:mv b:mkdir
+# The verified files are read with $mapfile: their exact bytes, no process.
+zmodload zsh/mapfile
 
+# Every program by its full path in a system folder only the system can
+# change: the provider runs with OmniWM's Full Disk Access, which whatever
+# it starts inherits, so nothing is looked up in PATH or a folder the user
+# (or a program running as the user) can write to.
 JQ=/usr/bin/jq
-[[ -x $JQ ]] || JQ=${commands[jq]:-}
+[[ -x $JQ ]] || JQ=
+AWK=/usr/bin/awk
+DEFAULTS=/usr/bin/defaults
+OSASCRIPT=/usr/bin/osascript
+CODESIGN=/usr/bin/codesign
 typeset -A SOURCE_SHA256=(
     status-icon.awk 7f32245f72c65cc7ade2326500cb21e4312985e69c85c9002f981b2f66a81394
     shortcuts.awk 5fa22f8999290cedb8473697d90480c4de52b7a42edd04803bf2da3986bfe3c1
     airpods.zsh f76b3873fb7df7efa5f64ebb77bba5312054ef2c9d7e88dc69df75ffa1d0297e
-    devices.zsh 68184cf3d8da55897c7c4d01470eac265f63ef700528320e28886f0caff7786b
-    hyper.zsh cdc1eefd65ff614f73dcdfcb7ce0b1873edeb6ad332fa213017325ec5960cde4
-    meetings.zsh 2db001f0cc115b869ef2b1fc762355bd2345de33c88dbdd76083912b37308b5d
-    menubar.zsh ef47a7000453306fc22421fc4a961f0e6b8e4faa5db958df6a8b2962ab07ce49
+    devices.zsh 62c00ac96fdc9251717b9b3a760781f996db304789b9c751c4f747f77a548d78
+    hyper.zsh 29ce54854245f88300bc3ad549c311b86d4bd74ba99065cad420e24094da03d5
+    meetings.zsh edeefbb4d38c800fac5fbcb399062d61da4c5830f05103a54e27239f29580c3e
+    menubar.zsh 977b9ec46e9573598c621f742e694b561a97cdfdab23a44d4c35663b53e43e43
     meetings.jq f66501ca7365f9935990a7ef930050bcf9861d49c25350a9e26ecef46f116cee
 )
 MENU_POLL=3
@@ -72,7 +83,7 @@ JOBS=$(/usr/bin/mktemp -d -t mullion-helper) || exit 1
 print -r -- $$ >|$JOBS/pid
 trap on_exit EXIT
 CTL=/Applications/OmniWM.app/Contents/MacOS/omniwmctl
-[[ -x $CTL ]] || CTL=${commands[omniwmctl]:-omniwmctl}
+[[ -x $CTL ]] || CTL=$HOME/Applications/OmniWM.app/Contents/MacOS/omniwmctl
 SETTINGS=$HOME/.config/omniwm/settings.luau
 HERE=${0:A:h}
 CACHE=$HOME/Library/Caches/mullion
@@ -160,29 +171,30 @@ mh_unreport() {
 
 # ---- The files this program loads ----
 
-# Copy each file this program loads into the private temporary folder and
-# keep the copy only when its SHA-256 is the one in SOURCE_SHA256; the
-# copies are what runs, so the file cannot change between check and use.
-# A file that does not match is reported and not used. Runs once, at start,
-# before the parts are loaded.
-typeset -A source_state
+# Read each file this program loads into memory (source_text) and keep it
+# only when its SHA-256 is the one in SOURCE_SHA256. The hash is taken of
+# the text in memory, and that text is what runs: no file is read again, so
+# none can change between check and use. shasum is a Perl script, so it runs
+# with an empty environment (no PERL5OPT or PERL5LIB). A file that does not
+# match is reported and not used. Runs once, at start, before the parts are
+# loaded.
+typeset -A source_state source_text
 verify_sources() {
-    local name line
-    local -A sums
-    mkdir -p $JOBS/src || return
-    for name in ${(k)SOURCE_SHA256}; do
-        rm -f $JOBS/src/$name
-        cp -f $HERE/$name $JOBS/src/$name 2>/dev/null
-    done
-    for line in ${(f)"$(cd $JOBS/src && /usr/bin/shasum -a 256 ${(k)SOURCE_SHA256} 2>/dev/null)"}; do
-        sums[${line#*  }]=${line%% *}
-    done
+    local name sum
+    source_state=()
+    source_text=()
     for name in ${(ok)SOURCE_SHA256}; do
-        if [[ ${sums[$name]:-} == $SOURCE_SHA256[$name] ]]; then
+        sum=
+        if [[ -f $HERE/$name && -r $HERE/$name ]]; then
+            source_text[$name]=$mapfile[$HERE/$name]
+            sum=$(print -rn -- "$source_text[$name]" | /usr/bin/env -i /usr/bin/shasum -a 256 2>/dev/null)
+            sum=${sum%% *}
+        fi
+        if [[ -n $sum && $sum == $SOURCE_SHA256[$name] ]]; then
             source_state[$name]=ok
         else
             source_state[$name]=bad
-            rm -f $JOBS/src/$name
+            unset "source_text[$name]"
             source_report $name
         fi
     done
@@ -193,12 +205,10 @@ source_report() {
     report "$1 is not the file this helper was approved with: reinstall Mullion"
 }
 
-# Whether a loaded file ($1) passed verify_sources, and where its copy is.
+# Whether a loaded file ($1) passed verify_sources; its text is then
+# $source_text[$1]. Callers pass that text, never the file's path.
 source_ok() {
     [[ ${source_state[$1]:-} == ok ]]
-}
-source_path() {
-    print -r -- $JOBS/src/$1
 }
 
 # A cache key for file $1 in REPLY: its modification time and size, or empty
@@ -233,12 +243,16 @@ find_bin() {
 }
 
 # An optional tool ($1: its name), printed, as find_bin: in each of
-# TOOL_DIRS (Homebrew on Apple silicon and Intel, ~/.local/bin), then any
-# other paths given ($2...), then PATH unless TOOL_USE_PATH is empty (the
-# tests empty it). The same places for every tool: pods-control,
-# terminal-notifier, OpenLogi and mullion-helper.
-TOOL_DIRS=(/opt/homebrew/bin /usr/local/bin $HOME/.local/bin)
-TOOL_USE_PATH=1
+# TOOL_DIRS (Homebrew on Apple silicon and Intel), then any other paths
+# given ($2...), then PATH only when TOOL_USE_PATH is set (it is not: the
+# provider runs with OmniWM's Full Disk Access, which a tool it starts
+# inherits, so ~/.local/bin and PATH, which anything running as the user can
+# add to, are not searched). The same places for every tool: pods-control,
+# terminal-notifier, OpenLogi and mullion-helper. These tools are not
+# covered by OmniWM's approval; mullion-helper's signature is checked
+# (mh_find).
+TOOL_DIRS=(/opt/homebrew/bin /usr/local/bin)
+TOOL_USE_PATH=
 find_tool() {
     local name=$1
     shift
@@ -341,7 +355,10 @@ stop_job() {
     local child=${run:+${run%.run}.child}
     if job_running $name; then
         rm -f $run
-        [[ -n $child && -r $child ]] && kill $(<$child) 2>/dev/null
+        local cpid=
+        [[ -n $child && -r $child ]] && cpid=$(<$child)
+        # Only a process number: nothing else in the file is passed to kill.
+        [[ $cpid == <1-> ]] && kill $cpid 2>/dev/null
     fi
     [[ -n $run ]] && rm -f $run ${run%.run}.json
     unset "job_pid[$name]" "job_run[$name]"
@@ -393,6 +410,9 @@ text() {
 
 # The parts: without one of them the helper does not run (verify_sources
 # said which).
+# Each from its verified text, through a pipe from this shell, which no
+# other process can open or replace. At the top level, not in a function,
+# so what the parts declare stays global.
 verify_sources
 for part in menubar devices airpods meetings hyper; do
     if ! source_ok $part.zsh; then
@@ -400,7 +420,7 @@ for part in menubar devices airpods meetings hyper; do
         trap - EXIT
         exit 1
     fi
-    source "$(source_path $part.zsh)"
+    source <(print -rn -- "$source_text[$part.zsh]")
 done
 unset part
 
@@ -408,16 +428,21 @@ unset part
 # actions (see airpods_action); any other asks for every reading now. It is
 # answered at once, before the readings (the meetings and the menu bar are
 # read in the loop, within their timeouts), and the readings arrive when
-# they are done.
+# they are done. Its fields come a line each, so an action with a line break
+# in any of them is dropped: it would shift the fields after it.
 handle() {
     local id= name= mode= target=
     {
-        read -r id
-        read -r name
-        read -r mode
-        read -r target
-    } < <($JQ -r 'select(type == "array" and .[0] == "action") | (.[1] | tostring), (.[2] | tostring),
-        ((.[3] | objects | .mode | strings) // ""), ((.[3] | objects | .device | strings) // "")' <<<"$1" 2>/dev/null)
+        IFS= read -r id
+        IFS= read -r name
+        IFS= read -r mode
+        IFS= read -r target
+    } < <($JQ -r 'select(type == "array" and .[0] == "action")
+        | [(.[1] | tostring), (.[2] | tostring),
+           ((.[3] | objects | .mode | strings) // ""),
+           ((.[3] | objects | .device | strings) // "")]
+        | select(all(.[]; test("[\\n\\r]") | not))
+        | .[]' <<<"$1" 2>/dev/null)
     [[ -n $id ]] || return
     case $name in
         airpods-refresh|airpods-set)
@@ -578,7 +603,7 @@ read_line() {
 
 main() {
     if [[ -z $JQ ]]; then
-        report "jq is missing: Mullion helper needs macOS 15 or later, or jq installed"
+        report "/usr/bin/jq is missing: Mullion helper needs macOS 15 or later"
         exit 1
     fi
     trap stop TERM HUP INT

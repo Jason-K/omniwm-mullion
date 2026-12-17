@@ -70,25 +70,58 @@ calendar_checked=
 # Core Data dates count from 2001-01-01.
 APPLE_EPOCH=978307200
 
-# Query Calendar's database read-only ($1: SQL; the rest: sqlite3 options)
-# into $JOBS/calendar.out, its errors into $JOBS/calendar.err; returns
-# sqlite3's status. Callers read both with calendar_read, which removes
-# them: the rows hold titles, links and descriptions (passcodes), which must
-# not stay on disk. Within CALENDAR_TIMEOUT seconds (see timed): this runs
-# in the loop, so a hung sqlite3 must not hold up actions and alerts.
+# Query Calendar's database read-only ($1: SQL; the rest: sqlite3 options),
+# its errors into $JOBS/calendar.err. Within CALENDAR_TIMEOUT seconds (see
+# timed): this runs in the loop, so a hung query must not hold up actions
+# and alerts. Without calendar_pipe, sqlite3's output goes into
+# $JOBS/calendar.out: only for queries whose rows hold no event (the column
+# lists calendar_columns reads). With calendar_pipe (a command: jq with the
+# meetings program), the rows go to it through a pipe and never to a file,
+# as they hold titles, links and descriptions (passcodes), which Calendar
+# keeps behind Full Disk Access and $TMPDIR does not; only the filter's
+# output, the reading that is published anyway, goes into calendar.out.
+# Returns sqlite3's status when it failed, else the filter's;
+# calendar_failed says which (sqlite or filter). Callers read the files with
+# calendar_read, which removes them.
+calendar_pipe=()
+calendar_failed=
 calendar_sql() {
-    local sql=$1
+    local sql=$1 st sqlite_st=
     shift
+    calendar_failed=
     # A busy timeout, so a moment's lock while Calendar writes is waited out
     # instead of reading as a failed query.
-    TOOL_TIMEOUT=$CALENDAR_TIMEOUT TIMED_ERR=$JOBS/calendar.err timed $JOBS/calendar.out \
-        /usr/bin/sqlite3 -readonly -cmd '.timeout 2000' "$@" "file:$CALENDAR_DB?mode=ro" "$sql"
+    if (( ! ${#calendar_pipe} )); then
+        TOOL_TIMEOUT=$CALENDAR_TIMEOUT TIMED_ERR=$JOBS/calendar.err timed $JOBS/calendar.out \
+            /usr/bin/sqlite3 -readonly -cmd '.timeout 2000' "$@" "file:$CALENDAR_DB?mode=ro" "$sql"
+        st=$?
+        (( st )) && calendar_failed=sqlite
+        return $st
+    fi
+    # The filter is the process timed stops; sqlite3, writing into its pipe,
+    # ends with it (SIGPIPE) or at its own busy timeout. Its status is told
+    # in calendar.status, written before the pipe closes, so the filter has
+    # read all there is by the time it is.
+    rm -f $JOBS/calendar.status
+    TOOL_TIMEOUT=$CALENDAR_TIMEOUT TIMED_ERR=/dev/null timed $JOBS/calendar.out \
+        "${calendar_pipe[@]}" <(/usr/bin/sqlite3 -readonly -cmd '.timeout 2000' "$@" \
+            "file:$CALENDAR_DB?mode=ro" "$sql" 2>|$JOBS/calendar.err
+            print -r -- $? >|$JOBS/calendar.status)
+    st=$?
+    [[ -r $JOBS/calendar.status ]] && sqlite_st=$(<$JOBS/calendar.status)
+    rm -f $JOBS/calendar.status
+    if [[ $sqlite_st == <1-> ]]; then
+        calendar_failed=sqlite
+        return $sqlite_st
+    fi
+    (( st )) && calendar_failed=filter
+    return $st
 }
 
 # calendar_sql's output ($1: out or err) into REPLY; removes both files.
 calendar_read() {
     REPLY=$(<$JOBS/calendar.$1)
-    rm -f $JOBS/calendar.out $JOBS/calendar.err
+    rm -f $JOBS/calendar.out $JOBS/calendar.err $JOBS/calendar.status
 }
 
 # The columns of a table ($1) in Calendar's database, space-separated and
@@ -190,7 +223,14 @@ meetings_refresh() {
     # button until it ends (meetings.jq drops the finished ones).
     local from=$(( EPOCHSECONDS - 12 * 3600 - APPLE_EPOCH )) to=$(( EPOCHSECONDS + 36 * 3600 - APPLE_EPOCH ))
     # Occurrences, so repeating meetings count too, with the text a link can
-    # be in. Read-only: Calendar keeps writing the database meanwhile.
+    # be in. Read-only: Calendar keeps writing the database meanwhile. The
+    # rows go straight into jq with meetings.jq's verified text (see
+    # calendar_sql); sqlite3 prints nothing for no rows, which --slurp reads
+    # as [] (.[0] is then null, which meetings.jq takes as no rows).
+    calendar_pipe=($JQ -c --slurp --argjson at $EPOCHSECONDS --argjson endless $ENDLESS
+        ".[0] | (
+$source_text[meetings.jq]
+)")
     calendar_sql "
         select cast(coalesce(oc.occurrence_start_date, oc.occurrence_date) + $APPLE_EPOCH as integer) as start,
             cast(coalesce(oc.occurrence_start_date, oc.occurrence_date) + $APPLE_EPOCH
@@ -206,20 +246,20 @@ meetings_refresh() {
         $calendar_join
         where coalesce(oc.occurrence_start_date, oc.occurrence_date) between $from and $to$calendar_where" \
         -json
-    if (( $? )); then
+    local st=$?
+    calendar_pipe=()
+    if (( st )) && [[ $calendar_failed == sqlite ]]; then
         calendar_read err
         meetings_failed $(meetings_error "$REPLY")
         return
     fi
-    # sqlite3 prints nothing for no rows. Timed like sqlite3, as the texts are
-    # other people's.
-    [[ -s $JOBS/calendar.out ]] || print -r -- '[]' >|$JOBS/calendar.out
     local reading=
-    TOOL_TIMEOUT=$CALENDAR_TIMEOUT TIMED_ERR=/dev/null timed $JOBS/meetings.out \
-        $JQ -c --argjson at $EPOCHSECONDS --argjson endless $ENDLESS \
-        -f "$(source_path meetings.jq)" $JOBS/calendar.out && reading=$(<$JOBS/meetings.out)
-    rm -f $JOBS/meetings.out
-    calendar_read out
+    if (( st )); then
+        calendar_read err
+    else
+        calendar_read out
+        reading=$REPLY
+    fi
     if [[ -z $reading ]]; then
         meetings_failed query-failed
         return
@@ -431,7 +471,7 @@ meeting_card() {
 clock_range() {
     local from to
     REPLY=
-    TOOL_TIMEOUT=$CTL_TIMEOUT TIMED_ERR=/dev/null timed $JOBS/clock.out osascript -l JavaScript -e '
+    TOOL_TIMEOUT=$CTL_TIMEOUT TIMED_ERR=/dev/null timed $JOBS/clock.out "$OSASCRIPT" -l JavaScript -e '
         function run(times) {
             ObjC.import("Foundation")
             return times.map(t => $.NSDateFormatter.localizedStringFromDateDateStyleTimeStyle(
@@ -510,7 +550,7 @@ meetings_notify() {
         "$notifier" -title "$(notifier_text "$title")" -message "$(notifier_text "$3")" \
             -open "$url" -sound default -group "mullion.meeting.$url" >/dev/null 2>&1 &!
     else
-        osascript - "$title" "$3" >/dev/null 2>&1 <<'APPLESCRIPT' &!
+        "$OSASCRIPT" - "$title" "$3" >/dev/null 2>&1 <<'APPLESCRIPT' &!
 on run argv
     display notification (item 2 of argv) with title (item 1 of argv) sound name "default"
 end run

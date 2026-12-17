@@ -38,6 +38,7 @@ provider() {
         CALENDAR_DB=$test_work/none.sqlitedb
         MENU_POLL=$test_poll
         defaults() { print -r -- "defaults $*" >>$test_calls }
+        DEFAULTS=defaults
         TOOL_DIRS=()
         TOOL_USE_PATH=
         main' provider $PROVIDER $WORK ${1:-3} $CALLS >|$WORK/out
@@ -104,7 +105,7 @@ check "term: tiles shown" "$(grep -c 'shell set mullion.menubar {"off":true}' $C
 
 out=$(zsh -c 'source "$1"; JQ=; main' zsh $PROVIDER </dev/null 2>/dev/null)
 check "no jq: exit" "$?" "1"
-check "no jq: error" "$out" '["state","error","jq is missing: Mullion helper needs macOS 15 or later, or jq installed"]'
+check "no jq: error" "$out" '["state","error","/usr/bin/jq is missing: Mullion helper needs macOS 15 or later"]'
 
 # ---- The provider sourced, for its parts ----
 
@@ -125,6 +126,7 @@ SETTINGS=$WORK/settings.luau
 print x >|$WORK/cc.plist
 print x >|$WORK/global.plist
 defaults() { print -r -- "defaults $*" >>$CALLS }
+DEFAULTS=defaults
 : >|$CALLS
 menubar_refresh
 check "menubar: first read" "$(grep -c '^defaults' $CALLS)" "2"

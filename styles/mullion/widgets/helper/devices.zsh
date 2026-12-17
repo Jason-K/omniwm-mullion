@@ -46,17 +46,28 @@ LG_OUTPUT=$JOBS/logitech.out
 # path, which a brew upgrade changes) for its capabilities:
 #   {"protocol": 1, "version": "…", "features": ["watch-hyper", "idevices", …]}
 # and only the features it lists are used, and only when it speaks
-# MH_PROTOCOL. OmniWM's approval does not cover it: like pods-control, it
-# runs because the user installed it.
+# MH_PROTOCOL. OmniWM's approval does not cover it, and it runs with
+# OmniWM's Full Disk Access, so it runs only while its code signature is
+# its developer's (MH_REQUIREMENT, see mh_signed): checked again whenever
+# the binary's path, size or time changes.
 MH_PROTOCOL=1
 # capabilities only prints a line; the handshake runs in the provider's own
 # loop, so a binary that does not answer must not hold it long.
 MH_TIMEOUT=2
+# The Developer ID and identifier the release workflow signs it with
+# (.github/workflows/helper-release.yml).
+MH_REQUIREMENT='anchor apple generic and certificate leaf[subject.OU] = "MN5C3DH647" and identifier "rs.in.olujic.mullion-helper"'
 MH=
 mh_key=
 typeset -A mh_features
+# Whether the binary at $1 is signed as MH_REQUIREMENT says, within
+# MH_TIMEOUT seconds.
+mh_signed() {
+    TOOL_TIMEOUT=$MH_TIMEOUT timed /dev/null "$CODESIGN" --verify --strict -R="$MH_REQUIREMENT" "$1"
+}
+
 mh_find() {
-    local found key answer
+    local found key answer REPLY
     found=$(find_tool mullion-helper) || found=
     if [[ -z $found ]]; then
         MH=
@@ -66,18 +77,29 @@ mh_find() {
         return 1
     fi
     MH=$found
-    key=${found:A}
+    # By its resolved path and its file's time and size, so a binary
+    # replaced in place is checked again.
+    file_key ${found:A}
+    key="${found:A} $REPLY"
     if [[ $key == $mh_key ]]; then
         (( ${#mh_features} ))
         return
     fi
     mh_key=
     mh_features=()
+    if ! mh_signed ${found:A}; then
+        # Kept, so it is said once per binary; not run.
+        MH=
+        report "mullion-helper at $found is not signed by its developer: reinstall it"
+        mh_reported=1
+        mh_key=$key
+        return 1
+    fi
     TOOL_TIMEOUT=$MH_TIMEOUT timed $JOBS/mh.out "$MH" capabilities || return 1
     answer=$($JQ -r --argjson want $MH_PROTOCOL 'select(type == "object"
         and (.protocol | type) == "number" and (.features | type) == "array")
         | if .protocol == $want then "ok \(.features | map(strings) | join(" "))"
-          else "old \(.protocol) \(.version // "?")" end' $JOBS/mh.out 2>/dev/null | head -n 1)
+          else "old \(.protocol) \(.version // "?")" end' $JOBS/mh.out 2>/dev/null | /usr/bin/head -n 1)
     case $answer in
         ok*)
             local name

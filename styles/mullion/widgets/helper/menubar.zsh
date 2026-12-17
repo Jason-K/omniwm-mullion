@@ -72,7 +72,7 @@ omniwm_icon() {
     fi
     if [[ $REPLY != $icon_key ]]; then
         icon_value=
-        source_ok status-icon.awk && icon_value=$(awk -f "$(source_path status-icon.awk)" $SETTINGS 2>/dev/null)
+        source_ok status-icon.awk && icon_value=$($AWK "$source_text[status-icon.awk]" $SETTINGS 2>/dev/null)
         [[ $icon_value == (true|false) ]] || icon_value=true
         icon_key=$REPLY
     fi
@@ -112,9 +112,9 @@ menubar_read() {
     local cc autohide wifi bluetooth REPLY
     # Within CTL_TIMEOUT seconds each, like omniwmctl: this runs in the loop,
     # so a stuck defaults would hold up actions and meeting alerts.
-    TOOL_TIMEOUT=$CTL_TIMEOUT timed $JOBS/defaults.out defaults read com.apple.controlcenter
+    TOOL_TIMEOUT=$CTL_TIMEOUT timed $JOBS/defaults.out "$DEFAULTS" read com.apple.controlcenter
     cc=$(<$JOBS/defaults.out)
-    TOOL_TIMEOUT=$CTL_TIMEOUT timed $JOBS/defaults.out defaults read -g _HIHideMenuBar
+    TOOL_TIMEOUT=$CTL_TIMEOUT timed $JOBS/defaults.out "$DEFAULTS" read -g _HIHideMenuBar
     autohide=$(<$JOBS/defaults.out)
     [[ $autohide == (1|true) ]] && autohide=true || autohide=false
     omniwm_icon
